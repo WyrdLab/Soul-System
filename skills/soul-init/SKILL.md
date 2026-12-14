@@ -225,10 +225,10 @@ or to report a problem. The tool calls already show the work.
    and stop; do not list the checks that passed (the gap-only rule, SOUL-055). Then
    only the notes that ask something of the owner, one line each, after one line about
    the secret guard on the run that first set the project up (under Codex leave it out;
-   there the guard is an opt-in): *"Soul checks each commit and push I make: a password or
-   key stops it, and in a public repo a name you listed as private gets a warning; tools
-   like husky cannot install git hooks from inside a session, so run those in your own
-   terminal."* Then:
+   there the guard is an opt-in): *"From your next session on, Soul checks each commit and
+   push I make: a password or key stops it, and in a public repo a name you listed as
+   private gets a warning. `pre-commit install` and `git lfs install` fail inside a
+   session, so run those in your own terminal."* Then:
    - after "Use default setup": what was taken by default (the stage left unset, no
      private names, upkeep on, line endings fixed, hooks and the history scan not set
      up — only the ones that applied), and that `/soul-init revisit <key>` changes any;

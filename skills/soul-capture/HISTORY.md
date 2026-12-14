@@ -31,4 +31,5 @@ estimated.
 **Amended:** 2026-12-14 (docs/release-decision.md, blocker 2) — writes only in a project
 that already uses Soul; the check is the first step. Elsewhere a capture the model
 starts is dropped in silence, and one the Body types is answered with one line and added
-by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere.
+by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere. In a subfolder of a Soul project it
+offers to add the entry to that project's record; a root record still works beside a broken link.

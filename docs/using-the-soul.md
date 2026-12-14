@@ -121,8 +121,8 @@ closes), `/soul-distill` runs by itself the next time the handoff note is
 refreshed: it compresses what the project has learned into `mind.md` — **the
 Mind**, a short always-on page carrying only what an AI couldn't re-derive on its
 own. Small changes (a new item, new evidence, a fixed citation) are applied on
-their own and you get one line — "Mind refreshed: … — say no to undo" — with the
-command that undoes it. When your project's git tracks `mind.md`, the AI does not
+their own and you get one line — "Mind refreshed: … — say no to undo". Saying no takes out
+that refresh and keeps anything you edited since. When your project's git tracks `mind.md`, the AI does not
 commit the change: the line asks you to commit it with your work. Big ones (cutting an
 item, changing what a rule says, dropping the incident behind it, merging two) wait in
 `.ai/distill/` for your yes.

@@ -49,9 +49,9 @@ new.
 - **A secret guard**: checks each commit and push the AI makes. A password or key stops
   it (this part needs [gitleaks](https://github.com/gitleaks/gitleaks) installed); a name
   you listed as private gets a warning, unless GitHub says the repo is private. In Claude
-  Code it is on in every Soul project. It changes how git finds its hooks for the whole
-  session, so tools like husky cannot install hooks during one: run those in your own
-  terminal. Details: [the secret guard](operations/secret-guard.md).
+  Code it is on in every Soul project, from the first session after `/soul-init`. It
+  changes how git finds its hooks for the whole session, so `pre-commit install` and
+  `git lfs install` fail during one: run those in your own terminal. Details: [the secret guard](operations/secret-guard.md).
 
 | Command | When |
 |---|---|

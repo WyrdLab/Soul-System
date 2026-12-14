@@ -43,7 +43,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    - **Major changes waiting** — a `.ai/distill/mind-held-<date>.md`: one Now-tier
      line, *"Mind: N changes wait for your yes — <short names> (.ai/distill/<file>)"*.
    - **It ran today** (the stamp is today, or `.ai/distill/` holds a
-     `mind-before-<today>.md`): one Later-tier line, *"Mind refreshed today: <what changed>"*.
+     `mind-before-<today>*.md`): one Later-tier line, *"Mind refreshed today: <what changed>"*.
    - **Due but not run** — the growth signal is met (≈15+ new witness entries, or a
      finding closed or an amendment accepted since the stamp): with `upkeep: off` in
      `.soul/init.md`, surface **"consider re-distilling the Mind (N new since last

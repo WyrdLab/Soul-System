@@ -31,5 +31,6 @@ automation remain deferred.
 **Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the contract is a file of its own, not an import; a
 first Mind's line goes at the top of the file `init-status.py` names.
 **Amended:** 2026-12-14 (docs/release-decision.md, blocker 6) — a Mind tracked in the project's
-own git is updated but never committed: the notice says "commit it with your work", and the undo is
-a `cp` of the saved Mind. Vault (`vault.py sync`) and untracked Minds are unchanged.
+own git is updated but never committed: the notice says "commit it with your work", and the undo
+takes out that one refresh (`git merge-file`) and keeps later edits; saved copies carry the time, so
+a second refresh on one day does not overwrite the first. Vaults still use `vault.py sync`.

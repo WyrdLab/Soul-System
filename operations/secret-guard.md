@@ -6,8 +6,8 @@ git itself checks every commit and push the AI makes in a Soul project. Credenti
 
 **On by default** in every Soul project under Claude Code (the owner's call, 2026-12-11,
 `docs/release-decision.md`); under Codex it is an opt-in. It changes how git finds its
-hooks for the whole session, so tools such as husky cannot install hooks during a session:
-run them in a terminal outside it. Read "Not covered" before relying on it.
+hooks for the whole session, so `pre-commit install` and `git lfs install` fail during a
+session: run them in a terminal outside it. Read "Not covered" before relying on it.
 
 The leaks in this system's own history came through text the AI wrote, not code: real
 project names in record entries and in a commit subject (SOUL-169, SOUL-175, SOUL-178),
@@ -378,6 +378,9 @@ The message gives the way out: write the text to a file with the editor or Write
 
 ## Not covered
 
+- The session that runs the first `/soul-init`. The guard is armed at session start, and
+  that came before the project used Soul: its commits are not checked, and nothing says
+  so. The next session is covered.
 - Commits and pushes after any of the bypasses above: a bypass is **visible, not
   prevented** (the notice is a warning on the command text; any mention of
   `SOUL_GUARD_` in a command draws it). The wrapper itself ignores a `SOUL_GUARD_ACTIVE`

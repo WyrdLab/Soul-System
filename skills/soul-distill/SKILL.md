@@ -316,27 +316,31 @@ Then the signal is the first accumulation that would fill one.
      old item number still exists and still cites every record id it cited (the
      `**Last distilled:**` stamp is not checked). It cannot see a rewording that
      bends a meaning, so the grade still matters.
-   - **Apply the minor changes.** Copy the prior Mind to
-     `.ai/distill/mind-before-<date>.md`, copy the minor-only version over the Mind,
-     then by where the Mind lives:
+   - **Apply the minor changes.** `<stamp>` is today's date and the time from the clock,
+     `YYYY-MM-DD-HHMM`; never write over a saved copy. Copy the Mind to
+     `.ai/distill/mind-before-<stamp>.md`, copy the minor-only version over the Mind, and
+     copy the result to `.ai/distill/mind-after-<stamp>.md`. Then by where the Mind lives:
      - **Tracked in this repo:** do NOT commit or stage it. The owner commits it with
        their own work; a commit made here lands on whatever branch is checked out and
-       can turn up in their pull request (docs/release-decision.md, blocker 6). Undo:
-       `cp .ai/distill/mind-before-<date>.md <mind path>`, never `git revert` or
-       `git checkout`, which could drop other edits of theirs.
+       can turn up in their pull request (docs/release-decision.md, blocker 6).
      - **In a vault** (`.soul` is a link): `python3 <root>/tools/vault.py sync . -m
-       "mind: auto-distill (minor) — <what changed>"`. Sync commits this project's
-       whole vault folder, so a revert could take other files with it; the undo is
-       `cp .ai/distill/mind-before-<date>.md .soul/mind.md` and `vault.py sync .` again.
-     - **Not in git** (an ignored record): nothing to commit; the undo is the same `cp`.
+       "mind: auto-distill (minor) — <what changed>"`.
+     - **Not in git** (an ignored record): nothing more to do.
 
-     Then one line to the Body: *"☀  Mind refreshed: <what changed> — say no to undo
-     (`<the undo above>`)"*. Tracked in this repo, it says what is left to do: *"☀  Mind
-     refreshed: <what changed> — commit it with your work, or say no to undo (`cp
-     .ai/distill/mind-before-<date>.md <mind path>`)"* (`☀  ` marks a line about
+     Then one line to the Body: *"☀  Mind refreshed: <what changed> — say no to undo"*.
+     Tracked in this repo, it says what is left to do: *"☀  Mind refreshed: <what
+     changed> — commit it with your work, or say no to undo"* (`☀  ` marks a line about
      something the Soul did on its own: `/soul-handoff` step 5; a distill the Body asked
-     for carries no mark). The first such line in a project that has no `upkeep:` answer adds "to turn this off:
-     /soul-init revisit upkeep".
+     for carries no mark). The first such line in a project that has no `upkeep:` answer
+     adds "to turn this off: /soul-init revisit upkeep".
+   - **The undo, on a no,** takes out this refresh and keeps every edit made since:
+     `git merge-file -p <mind path> .ai/distill/mind-after-<stamp>.md .ai/distill/mind-before-<stamp>.md > .ai/distill/mind-undo-<stamp>.md`.
+     Exit 0: copy the `mind-undo` file over the Mind (in a vault, `vault.py sync .`
+     again). Any other exit: the same lines were edited since; leave the Mind as it is and
+     show the Body those lines. Never copy `mind-before` over the Mind, and never
+     `git checkout` it: both drop what the Body added after the refresh. Then name what
+     was undone in `.ai/distill/mind-declined-<date>.md` (add to it if it exists), so the
+     next refresh does not bring it back.
    - **Hold the major changes.** Save the full draft as
      `.ai/distill/mind-held-<date>.md` — the name `/soul-next` looks for — opening with
      a `## Changes` heading and one `- ` line per waiting change (and the cap
@@ -347,9 +351,10 @@ Then the signal is the first accumulation that would fill one.
      behind it. Say one line to the Body: *"☀  Mind: N changes wait for your yes — <short names>, in
      .ai/distill/mind-held-<date>.md"*, the file as a link that opens on the Body's
      machine (the contract's Register). Nothing major is applied until the Body says
-     yes; on the yes, apply it the same way (copy the prior Mind first; tracked in this
-     repo, do not commit: "commit it with your work"), then delete the held file. On a
-     no, leave the Mind as it is and rename the held file to `.ai/distill/mind-declined-<date>.md`, with one line at its top naming what was
+     yes; on the yes, apply it the same way (a new `<stamp>` with its own before and after
+     copies; tracked in this repo, do not commit: "commit it with your work"), then delete
+     the held file. On a no, leave the Mind as it is and rename the held file to
+     `.ai/distill/mind-declined-<date>.md`, with one line at its top naming what was
      declined: step 1 reads it, so the same change is not proposed again. With both
      present, the minor ones apply and the major ones wait.
 

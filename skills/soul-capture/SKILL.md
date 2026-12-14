@@ -87,17 +87,20 @@ append to it on that basis.
 
 Then:
 
-- **`.soul` is a link to a folder that is not there:** write nothing. Say that Soul's
-  record is out of reach because the `.soul` link is broken, and that `/soul-init`
-  repairs it.
+- **`.soul` is a link to a folder that is not there:** with Soul's `witness.md` at the
+  root, the record is still in reach: append there, and say in the same reply that the
+  link is broken. With none, write nothing: say that Soul's record is out of reach
+  because the `.soul` link is broken, and that `/soul-init` repairs it or says what is
+  missing.
 - **It uses Soul:** go on, with the two layouts below.
-- **It does not, and the MODEL started the capture:** write nothing and say nothing.
-- **It does not, and the Body typed it:** create no file. Say one plain line: *"This
+- **It does not, but the git top level of this directory holds a Soul record** (the
+  session started in a subfolder): write nothing yet, whoever started the capture. Say in
+  one line what you would keep and where that record is, and add it there on their yes.
+- **Neither, and the MODEL started the capture:** write nothing and say nothing.
+- **Neither, and the Body typed it:** create no file. Say one plain line: *"This
   project is not set up for Soul, so nothing was saved. Run `/soul-init` and I will add
   it."* Leave their words in the conversation as typed, never reworded; `/soul-init` adds
-  the entry once the record exists (its step 5). If the git top level of this directory
-  does hold a Soul record (the session started in a subfolder), say where that record is
-  instead, and do not write there unless they ask.
+  the entry once the record exists (its step 5).
 
 *Why:* a record file is what tells Soul that a project chose it. One stray
 `.soul/witness.md` turns on the completion check and the secret guard there, and the
