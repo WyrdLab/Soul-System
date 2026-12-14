@@ -36,7 +36,7 @@ To change it later, run `/soul-init revisit record`.
 
 How careful to be about breaking things.
 
-- **Prototype**: Throwaway code to answer a question; nothing is promised to anyone.
+- **Prototype**: Finding out what to build; it may be thrown away or grow, and nothing is promised to anyone.
 - **Pre-release**: Building the real thing; still free to rename, reorganise and delete.
 - **Released**: People rely on it; changes are careful and announced.
 - **Not now (the default)**: Writes nothing; treated as released until you choose.

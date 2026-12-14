@@ -21,3 +21,11 @@ numbers in the block; the block goes in `CLAUDE.local.md` when the wiring is the
 TYPE is now one of the format's eight words, no longer an addition to its list.
 **Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — with no `@` import line in `CLAUDE.md` (usual now
 that the rules are a file of their own) the block goes at the top.
+**Amended:** 2026-12-14 (for 4.0.0; the owner's skill review, Q29-Q31) — each stage says which
+tests to keep and when to delete them. The owner: "too much effort goes into tests that end up
+being thrown away"; they wanted a few that "keep me anchored". Measured, the growth was in
+pre-release, and prototypes had almost none (the numbers are in the skill). Prototype now means
+finding out what to build, not only throwaway code: two of the owner's prototypes had grown to
+about 14,000 lines or more. No fourth stage, and no label on each test saying what it protects:
+more upkeep than they save. No outside guidance was searched for; the rules are long-standing
+general advice. `/soul-init` points out a block that still has the old text.

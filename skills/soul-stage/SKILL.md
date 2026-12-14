@@ -72,7 +72,7 @@ The prose screen below is the `claude -p` fallback only; there the stage is alre
 the argument — show the chosen one with its description, do not re-ask it.
 
 > **Which stage is this project in?**
-> - **prototype** — throwaway code to answer a question; nothing is promised to anyone
+> - **prototype** — finding out what to build; it may be thrown away or grow, and nothing is promised to anyone
 > - **pre-release** — building the real thing; still free to rename, reorganise and delete
 > - **released** — people rely on it; changes are careful and announced
 >
@@ -101,18 +101,19 @@ changes in "Owner's additions" rather than editing preset lines, so a later refr
 can tell the two apart.
 
 ### prototype
-- This code exists to answer a question. Name or place it so nobody mistakes it for the real thing.
-- Make it easy to run and skip the polish: no tests beyond what makes it run, no error handling beyond that, no abstractions.
-- Don't save state to disk unless saving is the question; if you must, name it so it's obviously disposable.
-- Nothing here is promised to anyone — change anything freely.
-- Before the code is thrown away, write down the answer it produced (`/soul-capture idea` or `witness`). The code can go; the answer can't. Main keeps only the decision.
+- We're finding out what to build. It may be thrown away or grow into the real thing. Nothing here is promised to anyone — change anything freely.
+- Make it easy to run and easy to change, and skip the polish: no extra error handling, no abstractions.
+- Save to disk only what you need, and name it so it's obviously from a prototype.
+- Keep a handful of tests that run the main thing from start to end, and none for details. When the direction changes, delete the tests for what was dropped.
+- Before code or a test is thrown away, write down what it taught (`/soul-capture idea` or `witness`). The code can go; the answer can't.
 
 *(Substance from Matt Pocock's `prototype` skill — mattpocock-skills,
 `skills/engineering/prototype` — restated here so this does not depend on that
 plugin being installed.)*
 
 ### pre-release
-- Build fast, with tests.
+- Build fast. Test what someone using the code would notice, not how it works inside. Add detailed tests only for tricky logic and the parts others rely on.
+- When behaviour changes on purpose, update or delete its tests in the same commit.
 - No backwards compatibility — except the surfaces listed in this block. Those are promises; changing one is a coordinated change with whoever relies on it.
 - Old data, not old code: code that reads files may tolerate a field that didn't exist yet; code that writes never leaves it out. Anything else that only exists to keep old code paths alive gets deleted.
 - Delete as you go: no-op flags and options, unused parameters, shims, dead code. No deprecation paths, aliases or migration layers.
@@ -123,7 +124,8 @@ plugin being installed.)*
 ### released
 - People rely on this. The surfaces listed in this block are the public contract; changing any of them is a deliberate, announced change — never a side effect.
 - Deprecate, don't delete: keep the old way working with a warning, say when it goes away, and point at the new way.
-- Every change ships with tests and a changelog line; a change to a public surface also ships with upgrade instructions.
+- Every change ships with tests and a changelog line, and every bug fix with a test that would have caught it; a change to a public surface also ships with upgrade instructions.
+- Remove a test of something people rely on only when that behaviour is deliberately changed.
 - New behaviour is opt-in; existing behaviour stays as it is unless changing it is the point.
 - Fix the symptom when the structural fix is out of scope — and record the debt (`/soul-capture idea`) so it isn't lost.
 
@@ -133,7 +135,7 @@ adopting project has needed it, so it is not a preset; add it when one does.
 
 ## The block
 
-Header, then the answers, then the preset lines, then two fixed lines. Keep it
+Header, then the answers, then the preset lines, then the fixed lines. Keep it
 under about fifteen lines; it is always-on text for every session in the project.
 
 ```
@@ -142,7 +144,7 @@ under about fifteen lines; it is always-on text for every session in the project
   discover_sensors) · src/provider.py — changing these is a
   coordinated change.
 - Rules:
-  - Build fast, with tests.
+  - Build fast. Test what someone using the code would notice, ...
   - <the rest of the preset's lines, verbatim>
 - Next stage when: a consumer beyond the viewer appears.
 - Owner's additions: none.
@@ -150,14 +152,21 @@ under about fifteen lines; it is always-on text for every session in the project
   the first release is cut, a rule above is about to be overridden, or you find yourself
   adding a deprecation path, alias or shim — one sentence, then wait; only the
   owner changes the stage.
+- Always check that a change works (rule 4). Keep a test only where this stage asks for one;
+  elsewhere a comment is enough to record a decision (rule 1).
 The contract's rules and the completion gate apply unchanged.
 ```
+
+*Why the test lines:* in four projects declared prototype, about 47,500 lines of code came
+with 19 lines of tests, because the old text ruled out even the few that show the main thing
+still works. In three pre-release ones, about 17,800 lines of tests came with 14,400 of code
+and 515 were ever removed; their only rule was "Build fast, with tests" (measured 2026-12-14).
 
 For `prototype` the "Relied on from outside" line reads `nothing — nothing is
 promised`. For `released` the "Next stage when" line reads `none — released is the
 last stage`, and the trigger line leaves out "the first release is cut" (a version tag
 in a released project fired it, mining pass 3, SOUL-234). The block holds no version
-numbers: "already released (v1.0)" goes stale at the next release. The last bullet is where the model's proposal triggers live: this skill
+numbers: "already released (v1.0)" goes stale at the next release. The "Propose" bullet is where the model's proposal triggers live: this skill
 is invisible to the model by design, so the always-on block has to carry them.
 
 ## What to do
@@ -176,8 +185,8 @@ is invisible to the model by design, so the always-on block has to carry them.
      list, trigger and additions if a block exists — or "no stage declared; treated as
      released". Then one selection through the harness's question prompt, four
      options with these exact descriptions: *Just looking* first (see the current stage
-     and change nothing — the safe default), then *prototype* (throwaway code to answer
-     a question; nothing is promised to anyone), *pre-release* (building the real
+     and change nothing — the safe default), then *prototype* (finding out
+     what to build; it may be thrown away or grow, and nothing is promised to anyone), *pre-release* (building the real
      thing; still free to rename, reorganise and delete), *released* (people rely on
      it; changes are careful and announced). With a block present, mark the current
      stage's option "(current — refreshes the block)". *Just looking* stops; nothing is
@@ -192,7 +201,8 @@ is invisible to the model by design, so the always-on block has to carry them.
      asking — the 2.2.1 run printed a hint and stopped, and the Body asked whether the
      stage should be typed or picked (same day). **Argument equal to the current stage:
      refresh** — rewrite the block from the current preset keeping the owner's
-     answers; ask nothing and write no witness entry unless the owner then asks to
+     answers. A rule line that is in no preset, old or new, is the owner's own: move it to
+     "Owner's additions" and say so. Ask nothing and write no witness entry unless the owner then asks to
      change an answer.
    **Handed a stage by `/soul-init`** (prototype or pre-release, a project with no
    block): skip steps 2 and 3. The block takes the preset's defaults — relied on from

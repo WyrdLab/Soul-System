@@ -136,6 +136,15 @@ SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a
 LINE_RE = vaultlib.ANSWER_RE
 IMPORT_RE = re.compile(r"^\s*(?:-\s+)?@(\S+)\s*$")
 STAGE_RE = re.compile(r"^\*\*Stage:\s*([A-Za-z][\w-]*)")
+# The test rule each stage block had before 4.0.0. A block /soul-stage wrote (it ends with
+# STAGE_END) that still holds its stage's old line has the old text; one whose owner took the
+# line out does not, and is left alone.
+STAGE_END = "The contract's rules and the completion gate apply unchanged."
+OLD_TEST_RULE = {
+    "prototype": "no tests beyond what makes it run, no error handling beyond that",
+    "pre-release": "- Build fast, with tests. -",
+    "released": "- Every change ships with tests and a changelog line; a change to",
+}
 PHASE_RE = re.compile(r"^\*\*Phase:")
 GUARD_RE = re.compile(r'^\s*guard="([^"]*)"', re.M)
 # Every line /soul-init's hand-hook template has held (v2.10.0, then v3.11.0's, which
@@ -215,7 +224,8 @@ QUESTIONS = {
         "options": [
             # The same descriptions as skills/soul-stage — one wording, not two.
             {"value": "prototype", "label": "Prototype",
-             "description": "throwaway code to answer a question; nothing is promised to anyone"},
+             "description": "finding out what to build; it may be thrown away or grow, and "
+                            "nothing is promised to anyone"},
             {"value": "pre-release", "label": "Pre-release",
              "description": "building the real thing; still free to rename, reorganise and delete"},
             {"value": "released", "label": "Released",
@@ -1127,6 +1137,13 @@ def check_history_scan(c):
     return _item("history-scan", "ask", value, date, src, stale)
 
 
+def _old_stage_text(lines, stage):
+    """True when the Stage block that starts at lines[0] still has its stage's old test rule."""
+    ends = [n for n, ln in enumerate(lines) if ln.strip() == STAGE_END]
+    old = OLD_TEST_RULE.get(stage)
+    return bool(ends and old) and old in " ".join(" ".join(lines[:ends[0]]).split())
+
+
 def check_stage(c, *, codex=False):
     # Every instruction file: /soul-stage writes root CLAUDE.md (AGENTS.md in a Codex-only
     # project; CLAUDE.local.md when the wiring is there), which need not be the file
@@ -1142,11 +1159,19 @@ def check_stage(c, *, codex=False):
         files = tuple("AGENTS.override.md" if f == "AGENTS.md" else f for f in IMPORTERS)
     phase = None
     for f in files:
-        for ln in (_read(os.path.join(p, f)) or "").splitlines():
+        lines = (_read(os.path.join(p, f)) or "").splitlines()
+        for n, ln in enumerate(lines):
             m = STAGE_RE.match(ln)
             if m:
-                return _item("stage", "none", m.group(1), None, "inferred",
+                item = _item("stage", "none", m.group(1), None, "inferred",
                              "{} declares the stage.".format(f))
+                if _old_stage_text(lines[n:], m.group(1)):
+                    item["notice"] = True
+                    item["detail"] = ("{0} has the {1} rules from before 4.0.0; the new ones say "
+                                      "which tests to keep and when to delete them. "
+                                      "`/soul-stage {1}` updates the block and keeps your "
+                                      "answers.".format(f.replace(os.sep, "/"), m.group(1)))
+                return item
             if phase is None and PHASE_RE.match(ln):
                 phase = f
     note = (" {}: a hand-written **Phase:** block exists — show it before asking."

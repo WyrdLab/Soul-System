@@ -581,6 +581,34 @@ def main():
           by["stage"]["action"] == "ask" and "a hand-written **Phase:** block exists — show "
           "it before asking" in by["stage"]["detail"], by["stage"])
 
+    # 17b — a block with the test rules from before 4.0.0 is pointed out, never repaired; one
+    # whose owner took the line out, a hand-written one, and the current text are left alone
+    old = {"prototype": "Make it easy to run and skip the polish: no tests beyond what makes it "
+                        "run, no error handling beyond that, no abstractions.",
+           "pre-release": "Build fast, with tests.",
+           "released": "Every change ships with tests and a changelog line; a change to a public "
+                       "surface also ships with upgrade instructions."}
+    end = "The contract's rules and the completion gate apply unchanged.\n"
+    skill = read(os.path.join(_ROOT, "skills", "soul-stage", "SKILL.md"))
+    for stage, rule in old.items():
+        head = "# App\n\n**Stage: {}** (owner, 2026-08-26)\n- Rules:\n".format(stage)
+        preset = skill.split("\n### {}\n".format(stage), 1)[1].split("\n\n", 1)[0]
+        for name, text, want in (
+                ("old", head + "  - " + rule + "\n  - Other.\n" + end, True),
+                ("wrapped", head + "  - " + rule.replace(" with ", " with\n    ") + "\n  - Other.\n"
+                 + end, True),
+                ("taken out", head + "  - Other.\n" + end + "\n- " + rule + "\n- Mine.\n", False),
+                ("hand-written", head + "  - " + rule + "\n  - Other.\n", False),
+                ("current", head + preset + "\n" + end, False)):
+            pn = repo(tmp, "oldstage-{}-{}".format(stage, name.replace(" ", "")), {"CLAUDE.md": text})
+            before = read(os.path.join(pn, "CLAUDE.md"))
+            st, by = status(env, pn)
+            check("stage text, {} {}: {}".format(stage, name, "pointed out" if want else "quiet"),
+                  bool(by["stage"].get("notice")) == want and by["stage"]["action"] == "none"
+                  and by["stage"]["value"] == stage
+                  and ("/soul-stage " + stage in by["stage"]["detail"]) == want
+                  and read(os.path.join(pn, "CLAUDE.md")) == before, by["stage"])
+
     # 18 — extras with one member is a yes/no question (the scan, asked back by --ask)
     r = run(envl, "status", p2, "--json", "--ask", "history-scan")
     st = json.loads(r.stdout)

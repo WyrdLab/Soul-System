@@ -542,6 +542,10 @@ detail says a hand-written `**Phase:` block exists, show it before asking. *Why 
 projects had the owner write "no backwards compatibility — this is beta" by hand on
 consecutive days (2026-08-24/25), into two files, in two wordings.
 
+A **notice** that the block has the rules from before 4.0.0 is an offer, never a repair: put
+it in the report as one 🙋 line. On a yes, refresh the block as that skill does for the stage
+it already has, and show what changed. A no, or no answer, changes nothing.
+
 **`upkeep`** — nothing to carry out but the answer (`on` or `off`). *On*, which is
 also what a project that was never asked gets: the session refreshes the handoff
 cursor by itself when it goes stale — about 200,000 tokens of conversation, a

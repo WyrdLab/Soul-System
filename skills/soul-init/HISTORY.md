@@ -58,3 +58,4 @@ the report of a first setup names the command, and a bare `revisit` keeps the an
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 2) — a project that only keeps
 notes (`mode: notes`) gets a first setup that keeps its record: nothing is repaired before the owner's
 go, then `init-status.py end-notes` takes the line out.
+**Amended:** 2026-12-14 (for 4.0.0) — says when a Stage block has the rules from before 4.0.0, as an offer.

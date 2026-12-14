@@ -175,7 +175,7 @@ user, a v1.0, or the day you decide the prototype is now the real thing — run
 `/soul-stage` and pick a stage (or `/soul-stage <stage>` directly). Then one short
 prompt: name anything outside the project that relies on part of it, and say what
 would move it to the next stage. It writes a short block into your `CLAUDE.md` saying what may be
-broken and what must be kept, and records the change as one entry. Undeclared
+broken, what must be kept and which tests are worth keeping, and records the change as one entry. Undeclared
 projects are treated as released: nothing is broken without asking you.
 
 **Where AI working files go.** Plans, drafts, review output, eval results and
