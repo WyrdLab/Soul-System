@@ -1,11 +1,13 @@
-# The Secret Guard (experimental)
+# The Secret Guard
 
 git itself checks every commit and push the AI makes in a Soul project. Credentials
 **block**; private names **warn**. Code: `hooks/secret-guard.py`; fence:
 `hooks/test_secret_guard.py`; design: `docs/specs/2026-10-20-secret-guard.md` (SOUL-I070).
 
-**Experimental** (the owner's call, 2026-10-20): it changes how git finds its hooks for
-the whole session. Expect rough edges, and read "Not covered" before relying on it.
+**On by default** in every Soul project under Claude Code (the owner's call, 2026-12-11,
+`docs/release-decision.md`); under Codex it is an opt-in. It changes how git finds its
+hooks for the whole session, so tools such as husky cannot install hooks during a session:
+run them in a terminal outside it. Read "Not covered" before relying on it.
 
 The leaks in this system's own history came through text the AI wrote, not code: real
 project names in record entries and in a commit subject (SOUL-169, SOUL-175, SOUL-178),
@@ -48,7 +50,10 @@ in a subfolder of a Soul repo:
 
 `PreToolUse` on Bash re-checks the folder before every command (a couple of dozen small
 reads). If a wrapper was changed or the folder is gone, it reinstalls it and says so in
-one line. It also gives two warn-only notices, and refuses a push of every ref (below).
+one line; a plugin updated in place under an open session shows the same line, which names
+an update as a possible cause. At session start wrappers from an older version are
+refreshed without a message. It also gives two warn-only notices, and refuses a push of
+every ref (below).
 
 ### Codex — opt-in
 

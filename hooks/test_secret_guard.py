@@ -318,7 +318,7 @@ def main():
         unlock(target)
         write(E.stable, "pre-commit", "#!/bin/sh\nexit 0\n")
         out = pretool(E, r1, "ls")
-        check(out is not None and "modified — reinstalled" in out["systemMessage"]
+        check(out is not None and "something changed it) — reinstalled" in out["systemMessage"]
               and sg.OWNED in slurp(target) and os.stat(target).st_mode & 0o222 == 0,
               f"REINSTALL: a modified wrapper was not restored and reported: {out!r}")
         os.chmod(E.stable, 0o700)
@@ -329,6 +329,34 @@ def main():
         if not os.path.isdir(E.stable):   # keep the rest of the fence running
             sg.install(E.data)
         check(pretool(E, r1, "ls") is None, "NOISE: an intact folder drew a PreToolUse message")
+
+        # 1g. Wrappers and an env block an older version wrote (their comments said
+        # "experimental" until 4.0.0): SessionStart refreshes them without a word and the
+        # env file still adds one entry. A plugin updated in place under an open session is
+        # refreshed before the next command, and the notice names an update as a cause.
+        def older_version():
+            os.chmod(E.stable, 0o700)
+            for name in sg.HOOK_NAMES:
+                path = os.path.join(E.stable, name)
+                text = slurp(path).replace("(SOUL-I070)", "(SOUL-I070, experimental)")
+                os.chmod(path, 0o755)
+                write(E.stable, name, text)
+                os.chmod(path, 0o555)
+            os.chmod(E.stable, 0o555)
+        current = slurp(target)
+        older_version()
+        old_block = os.path.join(tmp, "older-env.sh")
+        write(tmp, "older-env.sh", sg.env_snippet(E.stable, "s1", os.path.realpath(r1))
+              .replace("(SOUL-I070)", "(SOUL-I070, experimental)"))
+        r = session_start(E, r1, envfile=old_block)
+        check(r.stdout.strip() == "" and slurp(target) == current and "experimental" not in current,
+              f"UPDATE: SessionStart did not quietly refresh an older version's wrappers: {r.stdout!r}")
+        rc, out, _ = sh(E, r1, "echo \"N=$GIT_CONFIG_COUNT H=$(git config core.hooksPath)\"", envfile=old_block)
+        check(f"N=1 H={E.stable}" in out, f"UPDATE: an older env block plus the new one gave {out!r}")
+        older_version()
+        out = pretool(E, r1, "ls")
+        check(out is not None and "Soul was updated" in out["systemMessage"] and slurp(target) == current,
+              f"UPDATE: an older version's wrappers were not refreshed, or only called changed: {out!r}")
         for form in ("git lfs install", "pre-commit install", "npx husky init", "git config core.hooksPath .husky",
                      "lefthook install", "git lfs track '*.bin'"):
             out = pretool(E, r1, form)
@@ -562,7 +590,7 @@ def main():
         check(rc == 0 and MISSING in out and "/soul-init" in out, f"SILENT: a missing plugin path did not fail open loudly: {out!r}")
         check(os.path.exists(own_log), "CHAIN: with the plugin path missing, the repo's own hook did not run")
         out = pretool(E, r1, "ls")
-        check(out is not None and "modified — reinstalled" in out["systemMessage"], "REINSTALL: a tampered pointer was not restored")
+        check(out is not None and "something changed it) — reinstalled" in out["systemMessage"], "REINSTALL: a tampered pointer was not restored")
 
         # 10b. N2: a marker set from outside never skips the wrapper's check.
         write(r9, "cfg3.py", KEYLINE + "\n")
@@ -798,7 +826,7 @@ def main():
               "CODEX: SessionStart did not say the guard is not armed and how to opt in")
         write(E.codex_home, "config.toml", sg.codex_opt_in(E.stable) + "\n")
         ctx = (codex(ss) or [{}])[0].get("hookSpecificOutput", {}).get("additionalContext", "")
-        check("routes git hooks" in ctx and "NOT armed" not in ctx, "CODEX: the opt-in config was not recognised")
+        check("routes git hooks" in ctx and "NOT armed" not in ctx and "experimental" not in ctx, "CODEX: the opt-in config was not recognised")
         before = head(r18)
         rr = subprocess.run([os.path.join(E.base, "sh"), "-c", cmd], cwd=r18, capture_output=True, text=True,
                             env=E.env(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath",
@@ -1533,6 +1561,22 @@ def main():
         manifest = json.load(fh)
     check(manifest.get("network") == {"hosts": ["api.github.com"]},
           f"MANIFEST: plugin.json does not declare the guard's host: {manifest.get('network')!r}")
+
+    # The guard is on by default and explained, not "experimental" (the owner's call,
+    # docs/release-decision.md, blocker 8). Codex support keeps that label.
+    def description(*rel):
+        with open(os.path.join(_HERE, "..", *rel), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return (data["plugins"][0] if "plugins" in data else data)["description"]
+    for where, text in (
+            ("the wrapper", sg.wrapper_text("pre-commit", "/x")),
+            ("the env block", sg.env_snippet("/x")),
+            ("plugin.json", description(".claude-plugin", "plugin.json")),
+            ("marketplace.json", description(".claude-plugin", "marketplace.json")),
+            ("hooks.json", description("hooks", "hooks.json")),
+            ("the Codex plugin.json", description(".codex-plugin", "plugin.json").split("Codex support")[0])):
+        check("guard" in text and "experimental" not in text.lower(),
+              f"LABEL: {where} calls the guard experimental, or does not name it")
 
     joined = "\n".join(OUTPUTS)
     check(FAKE_AWS not in joined and "AK" + "IA" not in joined, "LEAK: a secret value appeared in hook output")

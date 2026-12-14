@@ -1,7 +1,7 @@
 {
   "name": "soul-system",
   "version": "3.24.0",
-  "description": "The Soul System — a living philosophy and operational framework for principled human–AI collaborative work. Ships the /soul-* commands, the pre-completion verification hook, and an experimental secret guard on git commit/push (credentials block, private names warn; needs gitleaks and git 2.31+); run /soul-init to put its rules into your project as a file that stays current (.claude/rules/soul.md).",
+  "description": "The Soul System — a living philosophy and operational framework for principled human–AI collaborative work. Ships the /soul-* commands, the pre-completion verification hook, and a secret guard on git commit/push (credentials block, private names warn; needs gitleaks and git 2.31+); run /soul-init to put its rules into your project as a file that stays current (.claude/rules/soul.md).",
   "author": {
     "name": "Scott Greenwood"
   },

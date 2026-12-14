@@ -10,7 +10,7 @@
     {
       "name": "soul-system",
       "source": "./",
-      "description": "The /soul-* commands, the pre-completion verification hook (the Stop gate), and an experimental secret guard on git commit/push (credentials block, private names warn; needs gitleaks and git 2.31+). Run /soul-init to put its rules into your project as a file that stays current (.claude/rules/soul.md)."
+      "description": "The /soul-* commands, the pre-completion verification hook (the Stop gate), and a secret guard on git commit/push (credentials block, private names warn; needs gitleaks and git 2.31+). Run /soul-init to put its rules into your project as a file that stays current (.claude/rules/soul.md)."
     }
   ]
 }

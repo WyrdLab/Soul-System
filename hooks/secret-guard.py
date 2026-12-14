@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Soul System secret guard — credentials block, private names warn (SOUL-I070).
-EXPERIMENTAL (owner's call, 2026-10-20).
+On by default in Soul projects (owner's call, 2026-12-11, docs/release-decision.md).
 
 git itself runs the check. At session start the plugin writes a STABLE, read-only
 directory of git hook wrappers and points `core.hooksPath` at it for every git the
@@ -1270,7 +1270,7 @@ def stable_dir(data_dir=None):
 # files, and the chain never runs one (a copied wrapper would otherwise call itself).
 _WRAPPER = r"""#!/bin/sh
 @OWNED@
-# Git hook wrapper for '@HOOK@' (SOUL-I070, experimental). Runs the secret guard
+# Git hook wrapper for '@HOOK@' (SOUL-I070). Runs the secret guard
 # (pre-commit, pre-applypatch, commit-msg, pre-push only), then ALWAYS the
 # repository's own hook with the same arguments and input, exiting with its status.
 hook=@HOOK@
@@ -1458,13 +1458,17 @@ def installed_ok(directory, plugin_root=None):
 
 
 def ensure_installed(data_dir=None):
-    """(dir, notice or None): reinstall when missing or modified, and say so."""
+    """(dir, notice or None): reinstall when missing or modified, and say so. A plugin
+    updated in place under an open session lands here too (its next session start would
+    refresh the folder in silence), so the notice never claims a person changed it."""
     d = stable_dir(data_dir)
     if installed_ok(d):
         return d, None
     existed = os.path.isdir(d)
     install(data_dir)
-    return d, (f"Soul secret guard: its git hook folder was {'modified' if existed else 'missing'}"
+    why = ("did not match this version (Soul was updated, or something changed it)" if existed
+           else "was missing")
+    return d, (f"Soul secret guard: its git hook folder {why}"
                f" — reinstalled ({d}). Do not edit it; run hook installers outside an AI session.")
 
 
@@ -1482,7 +1486,7 @@ def env_snippet(directory, session=None, cwd=None):
     its own entry in place adds nothing (marker SOUL_GUARD_GIT_IDX, re-validated,
     never trusted blindly). Arms only while the folder exists; if it vanished,
     Claude's PreToolUse hook reinstalls it before the command and says so."""
-    lines = [f"# Soul secret guard (SOUL-I070, experimental): git runs its hooks from {directory} "
+    lines = [f"# Soul secret guard (SOUL-I070): git runs its hooks from {directory} "
              "(operations/secret-guard.md)"]
     exports = []
     if session:
@@ -1754,7 +1758,7 @@ def codex_armed_note(cwd, directory):
     for p in (os.path.join(home, "config.toml"), os.path.join(cwd, ".codex", "config.toml")):
         try:
             if directory in Path(p).read_text(encoding="utf-8", errors="replace"):
-                return (f"Soul secret guard (experimental): {p} routes git hooks to {directory}; "
+                return (f"Soul secret guard: {p} routes git hooks to {directory}; "
                         "git checks commits and pushes.")
         except OSError:
             continue

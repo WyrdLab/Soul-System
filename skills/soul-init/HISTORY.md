@@ -46,3 +46,5 @@ replaces a line an older run wrote (only Soul's own; a project's own
 `operations/CLAUDE.md` import stays). Reverses "do not vendor a copy into the project".
 **Amended:** 2026-12-14 (docs/release-decision.md, blocker 2) — step 5 adds a capture the
 owner typed before the project was set up, which `/soul-capture` no longer saves by itself.
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 8) — the report of a first setup says
+in one line what the secret guard does; the guard is no longer called experimental.

@@ -87,7 +87,7 @@ that workflow; they do not change the contract's obligations.
 6. Review hooks in Codex using `/hooks` in the CLI or **Settings > Hooks** in
    desktop. Changed bundled scripts may require a new review after an upgrade.
    Without a demonstrated gate, use manual verification. Init does not configure
-   hook trust or enable the experimental Git secret guard.
+   hook trust or enable the Git secret guard.
 
 ## soul-resume: Codex wiring check
 

@@ -46,8 +46,12 @@ new.
   work, in order; the handoff offers it once).
 - **A completion gate**: a hook that stops a session from ending on an unverified
   "done".
-- **A secret guard** (experimental): checks the AI's commits for credentials
-  (with gitleaks installed) and for names you list as private.
+- **A secret guard**: checks each commit and push the AI makes. A password or key stops
+  it (this part needs [gitleaks](https://github.com/gitleaks/gitleaks) installed); a name
+  you listed as private gets a warning, unless GitHub says the repo is private. In Claude
+  Code it is on in every Soul project. It changes how git finds its hooks for the whole
+  session, so tools like husky cannot install hooks during one: run those in your own
+  terminal. Details: [the secret guard](operations/secret-guard.md).
 
 | Command | When |
 |---|---|
