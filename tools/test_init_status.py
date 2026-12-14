@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -1434,8 +1435,9 @@ def notes_only(tmp, env):
     # Old signs of a full setup do not turn the hooks on, and status says they are there.
     p = keeper("signs", "mode: notes\n", {"CLAUDE.md": IMPORT})
     write(os.path.join(p, RULES_COPY), "<!-- Soul System rules, version 4.0.0, sha256 x -->\n")
-    check("49 a rules line and a rules copy beside `mode: notes`: the hooks stay silent",
-          a_session(tmp, p) == set())
+    check("49 a rules line and a rules copy beside `mode: notes`: the hooks stay off, and "
+          "session start says so", a_session(tmp, p) == {"SessionStart rules-copy.py session-start"},
+          a_session(tmp, p))
     _, by = status(env, p)
     detail = by.get("mode", {}).get("detail", "")
     check("49 ... and status names both", by.get("mode", {}).get("notice") is True
@@ -1516,6 +1518,36 @@ def notes_only(tmp, env):
     r = run(env, "keep-notes", p)
     check("49 keep-notes refuses: git would list the notes", r.returncode == 2
           and not os.path.exists(os.path.join(p, ".soul")) and "does not ignore" in r.stderr, r)
+    # The settings file was ignored and the notes were not, so they were called private.
+    p = repo(tmp, "half-ignored", {".gitignore": ".soul/settings.md\n"})
+    r = run(env, "keep-notes", p)
+    write(os.path.join(p, ".soul", "ideas.md"), "x\n")
+    write(os.path.join(p, ".soul", "witness.md"), "x\n")
+    check("49 keep-notes: git ignores the notes too, not the settings file alone",
+          r.returncode == 0 and git(p, "status", "--porcelain", "-uall").stdout == "",
+          git(p, "status", "--porcelain", "-uall").stdout)
+    # A write that fails leaves the old settings: an emptied file would turn Soul on.
+    for name, argv in (("keep-notes", ["keep-notes"]), ("record", ["record"])):
+        p = repo(tmp, "full-disk-" + name, {"README.md": "x\n"})
+        write(os.path.join(p, ".git", "info", "exclude"), "/.soul/\n")
+        kept = None
+        if name == "record":
+            run(env, "keep-notes", p)
+            kept = read(os.path.join(p, ".soul", "settings.md"))
+        tail = ["plan", "off"] if name == "record" else []
+        r = subprocess.run([sys.executable, "-B", _TOOL, *argv, p, *tail], capture_output=True,
+                           text=True, env=env, preexec_fn=lambda: resource.setrlimit(
+                               resource.RLIMIT_FSIZE, (0, resource.RLIM_INFINITY)))
+        at = os.path.join(p, ".soul", "settings.md")
+        now = read(at) if os.path.exists(at) else None
+        check("49 a full disk during {}: it fails and the settings are as before".format(
+            name), r.returncode != 0 and now == kept, (now, r))
+    p = os.path.join(tmp, "bad-worktree")  # a corrupt worktree file, in nobody's Soul project
+    write(os.path.join(p, ".git"), "gitdir: " + os.path.join(tmp, "bad-gitdir") + "\n")
+    write(os.path.join(tmp, "bad-gitdir", "commondir"), "..\0/..\n")
+    r = subprocess.run([sys.executable, "-B", os.path.join(_ROOT, "hooks", "pre-completion-verify.py")],
+                       input=json.dumps({"cwd": p}), capture_output=True, text=True, env=env)
+    check("49 a corrupt worktree file: the Stop hook stays silent", (r.returncode, r.stderr) == (0, ""), r)
     other = dict(env, GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
     p = repo(tmp, "owner", {"README.md": "x\n"})
     r = run(other, "keep-notes", p)

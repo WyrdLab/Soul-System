@@ -1224,6 +1224,12 @@ def git_hook_main(hook, argv, stdin_text=""):
         gate = _gate()
         folder = repo_in_scope(root, gate) if hook in GUARD_HOOKS else None
         if folder is None:
+            # This session was armed here, so the project used Soul when it started.
+            c = os.environ.get("SOUL_GUARD_CWD")
+            if (hook in GUARD_HOOKS and hook != "pre-commit" and c and _inside(c, root)
+                    and _load("soul_vault", "tools", "vault.py").notes_only(root)):
+                print("Soul secret guard: off for this repo (mode: notes in its Soul settings), "
+                      "not checked", file=sys.stderr)
             return 0  # out of scope: the wrapper only chains
         where = guard_off(folder, root)
         if where:

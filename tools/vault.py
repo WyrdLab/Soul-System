@@ -1565,7 +1565,7 @@ def main_project(project):
         with open(os.path.join(gitdir, "commondir"), encoding="utf-8",
                   errors="surrogateescape") as f:
             common = os.path.realpath(os.path.join(gitdir, f.read().strip()))
-    except OSError:
+    except (OSError, ValueError):
         return None
     if os.path.basename(common) != ".git":  # a bare repo: no main checkout
         return None

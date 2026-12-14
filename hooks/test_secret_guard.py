@@ -212,6 +212,20 @@ def notes_only(E, tmp, r1, check):
                       f"NOTES control {text!r} {where}: armed={armed} {rc} {rc2} {notice!r}")
 
 
+    # The line arrives in a project that used Soul, under a session armed there (a pull, the
+    # AI): the check is off, and each commit says so (review, 2026-12-14).
+    rp = make_repo(tmp, "rnotes-pulled")
+    write(rp, ".git/info/exclude", "/.soul/\n")
+    write(rp, ".soul/witness.md", "# W\n")
+    own = os.path.join(tmp, "notes-env-pulled.sh")
+    session_start(E, rp, envfile=own)
+    rc, said = commit(rp, "before.py", envfile=own)
+    write(rp, ".soul/settings.md", "mode: notes\n")
+    rc2, said2 = commit(rp, "after.py", envfile=own)
+    check(rc != 0 and "BLOCKED" in said and rc2 == 0 and said2.count("not checked") == 1
+          and "mode: notes" in said2, f"NOTES mid-session: {rc} {rc2} {said2!r}")
+
+
 def slurp(path):
     return open(path).read() if os.path.exists(path) else ""
 

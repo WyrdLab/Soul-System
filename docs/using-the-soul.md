@@ -56,7 +56,7 @@ one, you will never see it, and nothing will ask you about it.
 That's the install. There is no new workflow to learn — start working.
 
 **Just keeping notes.** You can keep notes without the rest. Type `/soul-capture idea …` in
-a project that does not use Soul, and it asks one thing: just keep notes, or set up Soul.
+a project that does not use Soul, and it asks: just keep notes, or set up Soul?
 *Just keep notes* saves the entry in a `.soul/` folder in the project, in the usual format.
 Git ignores that folder, so the notes are only on this computer. Nothing else is on: no
 rules file, no check before "done", no secret guard, no reminders. From then on the AI may

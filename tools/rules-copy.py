@@ -653,15 +653,25 @@ def session_start(data):
         if main and has_record(main):
             project = cwd
     if vaultlib.notes_only(project):  # an old copy is not refreshed there either
-        return None
+        # keep-notes refuses beside a copy, so the two together mean the `mode:` line came
+        # later: by a pull, a hand edit or the AI. That switched the secret guard off, so it
+        # is said (review, 2026-12-14). A project that only ever kept notes hears nothing.
+        if not _has_soul_copy(project):
+            return None
+        return _say("Soul: {} says `mode: notes`, so Soul's checks and its secret guard are off "
+                    "here, though its rules still load from {}. Run /soul-init to turn Soul "
+                    "back on; if you only want notes, delete that rules file.".format(
+                        vaultlib.settings_file(project), COPY))
     lines = [_refresh(project)]
     # Apart from the copy, whose line must go out whatever happens here. Without git there
     # is no Soul hook to speak of, so that is not said.
     with contextlib.suppress(Exception):
         lines.append(repair_hand_hooks(project))
     text = "\n".join(ln for ln in lines if ln)
-    if not text:
-        return None
+    return _say(text) if text else None
+
+
+def _say(text):
     return {"systemMessage": text, "hookSpecificOutput": {
         "hookEventName": "SessionStart", "additionalContext": text}}
 

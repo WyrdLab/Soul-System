@@ -419,8 +419,7 @@ def _write_answers(project, lines):
             vaultlib.ignore_settings(project)
     old = _read(path) or ""
     nl = "\r\n" if "\r\n" in old else "\n"
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(nl.join(lines) + nl)
+    rulescopy._replace(os.path.realpath(path), (nl.join(lines) + nl).encode("utf-8"))
 
 
 def _line(key, value, date):
@@ -583,7 +582,11 @@ def keep_notes(project):
         raise InitError("your vault already holds this project's record ({}), and nothing here "
                         "links to it. Nothing written; /soul-init links it.".format(
                             held["vault_has"]))
-    ignored = vaultlib.ignored(project, vaultlib.SETTINGS, settings)
+    def is_ignored():  # every file the notes may be in, not the settings file alone
+        got = [vaultlib.ignored(project, os.path.join(".soul", n), ".soul/" + n)
+               for n in ("settings.md", *STORES)]
+        return None if None in got else all(got)
+    ignored = is_ignored()
     if ignored is None and top:
         raise InitError("git cannot be asked whether it ignores .soul/, so the notes might not "
                         "stay private. Nothing written.")
@@ -593,7 +596,7 @@ def keep_notes(project):
                         "/soul-init.".format(", ".join(known.splitlines()[:3])))
     if ignored is False:
         vaultlib._add_exclude(project, vaultlib.exclude_line(project, ".soul/"))
-        if not vaultlib.ignored(project, vaultlib.SETTINGS, settings):
+        if not is_ignored():
             raise InitError("git does not ignore .soul/ here, even with a line for it in "
                             ".git/info/exclude: one of the project's own ignore rules lists it "
                             "again. No notes file was written.")

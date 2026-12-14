@@ -179,7 +179,11 @@ gate's scope test), or when the session's own folder lies inside it and is one.
 Elsewhere the wrappers only run the repo's own hooks. A linked git worktree with no sign of
 Soul of its own goes by its main checkout. A project that only keeps notes (`mode: notes`
 in `.soul/settings.md`, `/soul-capture`'s *Just keep notes*) is not a Soul project here: no
-session is armed there, no commit is checked, and nothing is said.
+session is armed there, no commit is checked, and nothing is said. When that line turns up
+in a project that did use Soul (a pull, a hand edit, the AI), it is said: at each commit
+and push of a session already armed there ("Soul secret guard: off for this repo (mode:
+notes in its Soul settings), not checked"), and at session start while Soul's rules file is
+still there.
 
 ## What it checks
 
