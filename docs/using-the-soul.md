@@ -205,10 +205,10 @@ is installed — with at most two repair rounds before it comes back to you.
 Skip it for design work or anything you can only judge by reading.
 
 **Moving to another computer.** In each project, run `/soul-init` (it tidies the
-layout), then `/soul-migrate`. One round of questions and one summary box later you
+layout), then `/soul-move`. One round of questions and one summary box later you
 have a zip holding what git does not carry — gitignored records, `.ai/`, untracked
 files, unpushed branches, uncommitted work, the project's Claude memory. On the new
-computer, run `/soul-migrate receive <zip>`: it checks every file, restores the
+computer, run `/soul-move receive <zip>`: it checks every file, restores the
 project without overwriting anything, rebuilds, and runs one check. Settings that
 belong to no project (`~/.claude`, `~/.codex`) move by hand.
 

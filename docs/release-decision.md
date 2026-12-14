@@ -55,7 +55,7 @@ confirms when the release is cut.)
 ## After release
 
 - **Deep reviews of six skills** (each is touched by a blocker, but deserves a full
-  read): soul-init, soul-capture, soul-distill, soul-handoff, soul-workflow, soul-migrate.
+  read): soul-init, soul-capture, soul-distill, soul-handoff, soul-workflow, soul-move.
 - **Move incident history out of the skill bodies** into each skill's `HISTORY.md`
   (context cost on every run). 1–2 days.
 - **Claude Code and Codex in one repo:** the two installs can run different rule

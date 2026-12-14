@@ -1,10 +1,10 @@
 ---
-name: soul-migrate
-description: Move this project to another computer — packs what git does not carry (gitignored records, `.ai/`, untracked files, uncommitted work, every branch, the project's Claude memory folder) into one zip after one round of questions and one approval box; `/soul-migrate receive <zip>` restores it on the new computer, verifies every file, rebuilds and runs one smoke check. Owner-invoked; Fast mode.
+name: soul-move
+description: Move this project to another computer — packs what git does not carry (gitignored records, `.ai/`, untracked files, uncommitted work, every branch, the project's Claude memory folder) into one zip after one round of questions and one approval box; `/soul-move receive <zip>` restores it on the new computer, verifies every file, rebuilds and runs one smoke check. Owner-invoked; Fast mode.
 disable-model-invocation: true
 ---
 
-# /soul-migrate — move a project to another computer
+# /soul-move — move a project to another computer
 
 **Codex:** Read [the host integration](../../operations/codex.md) before
 following this workflow. Its Codex procedures replace Claude-specific loading,
@@ -19,11 +19,11 @@ untracked files, unpushed branches, uncommitted work, and the project's Claude m
 **How:**
 
 1. In the project, run `/soul-init` first if it is a Soul project (it tidies the
-   layout). `/soul-migrate` asks if it looks needed.
-2. Run `/soul-migrate`. Answer one round of questions, check the summary box, approve.
+   layout). `/soul-move` asks if it looks needed.
+2. Run `/soul-move`. Answer one round of questions, check the summary box, approve.
    You get one zip.
 3. Carry the zip. On the new computer, install the Soul plugin, open a fresh session
-   and run `/soul-migrate receive <path to zip>`. It asks where the project goes,
+   and run `/soul-move receive <path to zip>`. It asks where the project goes,
    checks every file, restores it, rebuilds, and runs one check.
 
 Nothing is pushed, deleted or reset on either side. The zip is **not encrypted**.
@@ -36,7 +36,7 @@ Everything below is the detail the AI follows. The helper is
 this skill's directory. It is POSIX-only (Linux, macOS, WSL). Design:
 `docs/specs/2026-10-19-soul-migrate.md`.
 
-## Pack (`/soul-migrate`)
+## Pack (`/soul-move`)
 
 1. **Wiring check.** `witness.md` or `.soul/witness.md` present → a Soul project. If
    working files sit loose in the root or `docs/` (plans, reviews, handoffs), say one
@@ -81,7 +81,7 @@ this skill's directory. It is POSIX-only (Linux, macOS, WSL). Design:
    the first live pack (SOUL-206).
 
    ```
-   ┌─ soul-migrate · <project> · Fast ────────────────────┐
+   ┌─ soul-move · <project> · Fast ───────────────────────┐
    │ GOES IN THE ZIP                                      │
    │  git history    <n> commits, <b> branches            │
    │                 (<u> unpushed)                       │
@@ -142,7 +142,7 @@ this skill's directory. It is POSIX-only (Linux, macOS, WSL). Design:
    path, its size and its sha256 — the owner can carry the sha256 separately (a
    message, a note) for an integrity check that does not ride on the same medium.
 
-## Receive (`/soul-migrate receive <zip>`)
+## Receive (`/soul-move receive <zip>`)
 
 1. **Verify:** `migrate.py verify <zip> [--sha256 <carried hash>]`. Any mismatch
    stops everything.

@@ -50,7 +50,7 @@ next session knows what this one learned.
 - `/soul-init` set up a project, or check and repair it
 - `/soul-stage` say how finished the project is, so the AI works to match
 - `/soul-distill` shorten a notebook that has grown long
-- `/soul-migrate` move a project to another computer
+- `/soul-move` move a project to another computer
 - `/soul-workflow` have other AI models build or review
 
 **Where your notes are:** in the project, usually in its `.soul` folder. They are plain text,

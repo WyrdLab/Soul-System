@@ -74,7 +74,7 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
 | `/soul-stage` | Declare prototype, pre-release or released |
 | `/soul-prompt` | Turn a rough prompt into a clear one |
 | `/soul-workflow` | Have other models (Claude, Codex, a local model) build or review; checks and judgment stay here — [how to use it](docs/workflows.md) |
-| `/soul-migrate` | Move a project to another computer |
+| `/soul-move` | Move a project to another computer |
 | `/soul-help` | A short tour |
 
 <p align="center">

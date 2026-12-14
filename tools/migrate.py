@@ -4,7 +4,7 @@
 A git clone carries only what was pushed. Moving computers loses the rest: local
 branches and the newest stash, uncommitted edits, untracked inputs, gitignored
 records (witness.md, .soul/, .ai/) and the project's Claude memory folder, which
-lives outside the repo. /soul-migrate (docs/specs/2026-10-19-soul-migrate.md) drives
+lives outside the repo. /soul-move (docs/specs/2026-10-19-soul-migrate.md) drives
 this helper; the helper does the mechanical parts and keeps the two ideas the pilot
 proved load-bearing: every member is hashed and checked on arrival, and placement
 never overwrites anything.
@@ -666,7 +666,7 @@ RECEIVE = """# Receiving {name}
 Packed {created} from `{old_path}` (HEAD `{head}`). On the new computer, with the
 Soul System plugin installed, open a fresh session and run:
 
-    /soul-migrate receive <path to {zipname}>
+    /soul-move receive <path to {zipname}>
 
 By hand, the same steps (stop at the first failure):
 
@@ -1096,7 +1096,7 @@ def place(a):
         exclude = os.path.join(dest, git(dest, "rev-parse", "--git-path", "info/exclude").strip())
         os.makedirs(os.path.dirname(exclude), exist_ok=True)
         with zipfile.ZipFile(a.zip) as zf, open(exclude, "ab") as f:
-            f.write(b"\n# carried by /soul-migrate\n" + zf.read(EXCLUDE))
+            f.write(b"\n# carried by /soul-move\n" + zf.read(EXCLUDE))
     tracked = set(git(dest, "ls-files", "-z").split("\0"))
     flagged = [(t, m) for t, m in plan if m.get("flag") in FLAGS]
     refuse(on_disk_conflicts(dest, [p for p in plan if p[1].get("flag") not in FLAGS], fold)

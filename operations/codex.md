@@ -134,7 +134,7 @@ shared rule that an inherited pointer is a claim to verify.
   started from a Claude shell inherits it), so its records carry no session id —
   view them with `delegation-check.py list` without `--session`. The verdict event's
   `delegation` counts are Claude-only for now: `hooks/codex.py` does not add them.
-- **soul-migrate:** the memory step is Claude-only — it moves Claude Code's
+- **soul-move:** the memory step is Claude-only — it moves Claude Code's
   per-project memory folder. Whether Codex keeps per-project memory is not known
   (on the 2026-10 machine it has a memory database under `~/.codex`, not opened);
   skip the step and say so. `AGENTS.md` / `.codex/` count as project instructions
