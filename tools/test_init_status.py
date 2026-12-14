@@ -1231,6 +1231,7 @@ def main():
     plan_checks(tmp, env, envl, envv, vroot, mod)
     settings_file(tmp, env)
     guard_answer(tmp, env)
+    notes_only(tmp, env)
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n{} failure(s)".format(len(FAILS)) if FAILS else "\nALL PASS")
     return 1 if FAILS else 0
@@ -1327,6 +1328,239 @@ def guard_answer(tmp, env):
     st = json.loads(run(env, "status", p, "--json", "--codex").stdout)
     check("48 guard: not shown as on under Codex, where it is an opt-in",
           not [i for i in st["items"] if i["key"] == "guard" and i["value"] == "on"], st["items"])
+
+
+NOTE = "# Witness log \u2014 proj \u00b7 IDs PROJ-001\n\nID: PROJ-001\nWHEN: 2026-12-01\nWHAT: it broke.\n"
+
+
+def a_session(tmp, p, cwd=None):
+    """One whole session in `p`, run the way the host runs it: every command hooks.json
+    holds, and the Codex adapter, with an event on stdin that each of them answers in a
+    project using Soul. Returns the names of those that said something; "armed" when git's
+    hooks path was set."""
+    cwd = cwd or p
+    base = tempfile.mkdtemp(dir=tmp)
+    cursor = os.path.join(p, ".soul", "handoff.md")
+    envfile, log = os.path.join(base, "env.sh"), os.path.join(base, "t.jsonl")
+    write(envfile, "")
+
+    def reply(tokens, path):
+        return {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": "The fix is done."},
+            {"type": "tool_use", "name": "Write", "input": {"file_path": path, "content": "x"}}],
+            "usage": {"input_tokens": 2, "cache_creation_input_tokens": 1000,
+                      "cache_read_input_tokens": tokens, "output_tokens": 300}}}
+    ask = {"type": "user", "message": {"role": "user", "content": "go on"}}
+    write(log, "".join(json.dumps(r) + "\n" for r in (
+        ask, reply(54000, cursor), ask, reply(300000, os.path.join(p, "calc.py")))))
+    env = dict(_GIT_ENV, HOME=os.path.join(tmp, "home"), TMPDIR=base, XDG_CACHE_HOME=base,
+               XDG_CONFIG_HOME=os.path.join(tmp, "config"), CLAUDE_PLUGIN_ROOT=_ROOT,
+               CLAUDE_PLUGIN_DATA=os.path.join(base, "data"), PLUGIN_DATA=os.path.join(
+                   base, "data"), CLAUDE_ENV_FILE=envfile, CLAUDE_PROJECT_DIR=cwd)
+    event = {"cwd": cwd, "session_id": "s", "transcript_path": log, "turn_id": "t",
+             "tool_use_id": "u", "tool_name": "Bash", "tool_input": {"command": "git push --tags"},
+             "stop_hook_active": False, "last_assistant_message": "The fix is done."}
+    commands = [(name, h["command"]) for name, groups in json.loads(read(os.path.join(
+        _ROOT, "hooks", "hooks.json")))["hooks"].items() for g in groups for h in g["hooks"]]
+    commands += [(name, 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/codex.py"')
+                 for name in ("SessionStart", "PreToolUse")]
+    spoke = set()
+    for name, command in commands:
+        r = subprocess.run(["sh", "-c", command], capture_output=True, text=True, env=env, cwd=cwd,
+                           input=json.dumps(dict(event, hook_event_name=name, source="startup")))
+        if r.stdout.strip() or r.stderr.strip() or r.returncode:
+            spoke.add(name + " " + command.split("/")[-1].replace('"', ""))
+    if read(envfile):
+        spoke.add("armed")
+    return spoke
+
+
+def notes_only(tmp, env):
+    """49 \u2014 `mode: notes`: a project that only keeps notes (the owner, 2026-12-14). The
+    record is in Soul's format and everything else of Soul's stays off, until /soul-init."""
+    tmp = os.path.join(tmp, "notes")
+    write(os.path.join(tmp, "home", ".keep"), "")
+    vault = os.path.join(tmp, "vault")  # holds a project of this name: a line to say, if on
+    write(os.path.join(vault, "vault.md"), "# V\n")
+    write(os.path.join(vault, "projects", "proj", "soul", "witness.md"), "# W\n")
+    write(os.path.join(vault, "projects", "proj", "project.md"), "---\nname: proj\n---\n")
+    write(os.path.join(tmp, "config", "soul", "vault"), vault + "\n")
+    everything = {"SessionStart vault.py session-start", "SessionStart upkeep.py --start",
+                  "SessionStart upkeep.py --compact", "PreToolUse secret-guard.py",
+                  "Stop pre-completion-verify.py", "Stop upkeep.py", "SessionStart codex.py",
+                  "PreToolUse codex.py", "armed"}
+
+    def keeper(kind, settings, extra=None):
+        p = repo(os.path.join(tmp, kind), "proj", dict(
+            {"README.md": "x\n", ".gitignore": ".soul/\n.ai/\n"}, **(extra or {})))
+        for name, text in (("settings.md", settings), ("witness.md", NOTE),
+                           ("ideas.md", "# Ideas\n"), ("handoff.md", "# Handoff cursor\n")):
+            write(os.path.join(p, ".soul", name), text)
+        write(os.path.join(p, ".ai", "distill", "mind-held-2026-12-01.md"), "## Changes\n- one\n")
+        os.makedirs(os.path.join(p, "sub"), exist_ok=True)
+        return p
+
+    for kind, text in (("no-mode", "upkeep: on\n"), ("typo", "mode: note\n"),
+                       ("other-word", "mode: Notes\n")):
+        p = keeper(kind, text)
+        spoke = a_session(tmp, p)
+        check("49 control, {}: every hook is on and the rules are written".format(kind),
+              spoke == everything and os.path.isfile(os.path.join(p, RULES_COPY)),
+              (everything ^ spoke, os.path.isfile(os.path.join(p, RULES_COPY))))
+    p = keeper("off", "mode:          notes        2026-12-14\n")
+    quiet = {}
+    for where in ("", "", "sub"):
+        before = tree_hash(p)
+        quiet[where] = (a_session(tmp, p, os.path.join(p, where).rstrip(os.sep)),
+                        tree_hash(p) == before)
+        check("49 notes only, {}: every hook is silent and no file changes".format(
+            where or "the project"), quiet[where] == (set(), True), quiet[where])
+    wt = os.path.join(tmp, "wt", "proj")
+    git(p, "worktree", "add", "-q", wt)
+    before = tree_hash(wt)
+    check("49 notes only, a worktree: silent by its main checkout's answer",
+          a_session(tmp, wt) == set() and tree_hash(wt) == before)
+    write(os.path.join(wt, "witness.md"), NOTE)
+    check("49 ... with an old sign of Soul in the worktree too", a_session(tmp, wt) == set())
+
+    # A worktree of a project that uses Soul, its record ignored and so not in the worktree.
+    p = keeper("full", "upkeep: on\n")
+    wt = os.path.join(tmp, "wt-full", "proj")
+    git(p, "worktree", "add", "-q", wt)
+    spoke = a_session(tmp, wt)
+    check("49 a worktree of a Soul project is guarded and checked from its first session",
+          {"armed", "Stop pre-completion-verify.py"} <= spoke, spoke)
+
+    # Old signs of a full setup do not turn the hooks on, and status says they are there.
+    p = keeper("signs", "mode: notes\n", {"CLAUDE.md": IMPORT})
+    write(os.path.join(p, RULES_COPY), "<!-- Soul System rules, version 4.0.0, sha256 x -->\n")
+    check("49 a rules line and a rules copy beside `mode: notes`: the hooks stay silent",
+          a_session(tmp, p) == set())
+    _, by = status(env, p)
+    detail = by.get("mode", {}).get("detail", "")
+    check("49 ... and status names both", by.get("mode", {}).get("notice") is True
+          and "CLAUDE.md" in detail and RULES_COPY in detail, by.get("mode"))
+    _, by = status(env, keeper("typo-status", "mode: note\n"))
+    check("49 a typo: status says Soul is fully on", by.get("mode", {}).get("notice") is True
+          and "'note' is not understood" in by["mode"]["detail"], by.get("mode"))
+
+    # keep-notes: the setting before any record, ignored by git, and only where nothing of
+    # Soul's is.
+    p = repo(tmp, "new", {"README.md": "x\n"})
+    r = run(env, "keep-notes", p)
+    check("49 keep-notes: one settings line, no record file, nothing for git to list",
+          r.returncode == 0 and names_in(p) == ["settings.md"]
+          and "mode:          notes        " + TODAY in read(os.path.join(p, ".soul", "settings.md"))
+          and git(p, "status", "--porcelain", "-uall").stdout == ""
+          and "only on this computer" in r.stdout
+          and "/.soul/" in read(os.path.join(p, ".git", "info", "exclude")).splitlines(), r)
+    before = tree_hash(p)
+    r = run(env, "keep-notes", p)
+    check("49 keep-notes again: says so, changes nothing", r.returncode == 0
+          and "already" in r.stdout and tree_hash(p) == before, r)
+    bare = os.path.join(tmp, "no-git")
+    os.makedirs(bare)
+    r = run(env, "keep-notes", bare)
+    check("49 keep-notes outside git: written, and says it is not a git repo",
+          r.returncode == 0 and names_in(bare) == ["settings.md"] and "not a git repo" in r.stdout, r)
+    sub = os.path.join(repo(tmp, "mono", {"README.md": "x\n"}), "pkg [a]")
+    os.makedirs(sub)
+    r = run(env, "keep-notes", sub)
+    check("49 keep-notes in a subfolder of a repo: that folder only", r.returncode == 0
+          and names_in(sub) == ["settings.md"]
+          and git(sub, "status", "--porcelain", "-uall").stdout == "", r)
+
+    def refused(name, p, *says):
+        before = tree_hash(p)
+        r = run(env, "keep-notes", p)
+        check("49 keep-notes refuses: " + name, r.returncode == 2 and tree_hash(p) == before
+              and all(s in r.stderr for s in says), r)
+    for name, files in (("a record", {".soul/witness.md": "# W\n"}), ("ideas", {".soul/ideas.md": "x\n"}),
+                        ("settings", {".soul/settings.md": "upkeep: on\n"}),
+                        ("older settings", {".soul/init.md": "upkeep: on\n"}),
+                        ("a root record", {"witness.md": NOTE}),
+                        ("a rules line", {"CLAUDE.md": IMPORT}),
+                        ("a Codex block", {"AGENTS.md": "Use $soul-system:soul-resume.\n"}),
+                        ("a rules copy", {RULES_COPY: "<!-- Soul System rules, version 4 -->\n"})):
+        refused("{} is there".format(name), repo(tmp, "has " + name, files), "already uses Soul",
+                list(files)[0])
+    top = repo(tmp, "soul-top", {".soul/witness.md": "# W\n", "sub/x": "x\n"})
+    refused("the repo's top folder uses Soul", os.path.join(top, "sub"), top)
+    main = keeper("main", "upkeep: on\n")
+    wt = os.path.join(tmp, "wt-main", "proj")
+    git(main, "worktree", "add", "-q", wt)
+    refused("the main checkout uses Soul", wt, main)
+    main = keeper("main-notes", "mode: notes\n")
+    wt = os.path.join(tmp, "wt-main-notes", "proj")
+    git(main, "worktree", "add", "-q", wt)
+    refused("the main checkout keeps notes: add it there", wt, main + " already keeps notes")
+    p = repo(os.path.join(tmp, "in-vault"), "proj", {"README.md": "x\n"})
+    r = run(dict(env, XDG_CONFIG_HOME=os.path.join(tmp, "config")), "keep-notes", p)
+    check("49 keep-notes refuses: the vault holds this project's record", r.returncode == 2
+          and "your vault already holds" in r.stderr
+          and not os.path.exists(os.path.join(p, ".soul")), r)
+    r = subprocess.run([sys.executable, os.path.join(_ROOT, "tools", "rules-copy.py"), "write",
+                        main], capture_output=True, text=True, env=env)
+    check("49 rules-copy write leaves a notes-only project alone", r.returncode == 1
+          and "only keeps notes" in r.stdout + r.stderr
+          and not os.path.exists(os.path.join(main, RULES_COPY)), r)
+    p = repo(tmp, "dangling", {"README.md": "x\n"})
+    os.symlink(os.path.join(tmp, "nowhere"), os.path.join(p, ".soul"))
+    refused("a broken .soul link", p, "broken link")
+    refused("Soul's own repo", repo(tmp, "source", {
+        "operations/CLAUDE.md": "x\n", "SYSTEM-VERSION.md": "x\n",
+        ".claude-plugin/plugin.json": '{"name": "soul-system"}'}), "Soul System")
+    p = repo(tmp, "tracked", {".soul/old.txt": "x\n"})
+    refused("git tracks a file under .soul/", p, ".soul/old.txt")
+    p = repo(tmp, "listed", {".gitignore": "!.soul/\n!.soul/*\n"})
+    r = run(env, "keep-notes", p)
+    check("49 keep-notes refuses: git would list the notes", r.returncode == 2
+          and not os.path.exists(os.path.join(p, ".soul")) and "does not ignore" in r.stderr, r)
+    other = dict(env, GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+    p = repo(tmp, "owner", {"README.md": "x\n"})
+    r = run(other, "keep-notes", p)
+    check("49 keep-notes refuses: git cannot say", r.returncode == 2 and "dubious" in r.stderr
+          and not os.path.exists(os.path.join(p, ".soul")), r)
+    r = run(env, "record", p, "mode", "notes")
+    check("49 `record mode notes` is not a way round the checks", r.returncode == 2
+          and not os.path.exists(os.path.join(p, ".soul")), r)
+    p = repo(tmp, "ordinary-witness", {"witness.md": "The witness of this proof is n = 3.\n"})
+    check("49 somebody else's witness.md is no sign of Soul",
+          run(env, "keep-notes", p).returncode == 0 and a_session(tmp, p) == set())
+
+    # /soul-init there: a first setup that already has a record.
+    p = os.path.join(tmp, "new")
+    write(os.path.join(p, ".soul", "witness.md"), NOTE)
+    st, by = status(env, p)
+    text = run(env, "status", p).stdout
+    plan = st.get("plan") or {"lines": [], "text": ""}
+    check("49 status: says it only keeps notes, and plans a first setup",
+          by.get("mode", {}).get("value") == "notes" and by["mode"].get("notice") is True
+          and "only keeps notes" in text.split("For you to settle")[-1]
+          and "guard" not in by and st["fresh"] is True
+          and [ln["key"] for ln in plan["lines"]][:4] == ["record", "stage", "names", "upkeep"]
+          and "**Also sets up**" in plan["text"], (by.get("mode"), text))
+    r = run(env, "revisit", p)
+    check("49 a bare revisit keeps the `mode:` line", "mode:" in read(os.path.join(
+        p, ".soul", "settings.md")), r)
+    for place in ("local", "vault", "git"):
+        q = os.path.join(tmp, "set-up-" + place, "proj")
+        shutil.copytree(p, q)
+        r = run(env, "end-notes", q, place)
+        run(env, "record", q, "record", place)
+        listed = git(q, "status", "--porcelain", "-uall").stdout
+        check("49 end-notes, record in {}: the line is gone, every entry is kept, and git "
+              "{} them".format(place, "lists" if place == "git" else "ignores"),
+              r.returncode == 0 and "mode:" not in read(os.path.join(q, ".soul", "settings.md"))
+              and read(os.path.join(q, ".soul", "witness.md")) == NOTE
+              and (".soul/witness.md" in listed) == (place == "git"), (r, listed))
+        rules_copy(q)
+        spoke = a_session(tmp, q)
+        check("49 ... and the hooks are on", {"armed", "PreToolUse secret-guard.py",
+                                              "Stop pre-completion-verify.py"} <= spoke, spoke)
+    r = run(env, "end-notes", q, "git")
+    check("49 end-notes where no `mode: notes` is: says so", r.returncode == 2
+          and "does not only keep notes" in r.stderr, r)
 
 
 def settings_file(tmp, env):
@@ -1542,6 +1776,9 @@ def tree_hash(root):
         for f in sorted(files):
             p = os.path.join(dirpath, f)
             h.update(os.path.relpath(p, root).encode() + b"\0")
+            if os.path.islink(p) and not os.path.exists(p):
+                h.update(os.readlink(p).encode() + b"\0")
+                continue
             with open(p, "rb") as fh:
                 h.update(fh.read() + b"\0")
     return h.hexdigest()
@@ -2010,7 +2247,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           "a private vault adds two steps" in page
           and "typing private names or choosing Released adds one" in page
           and "the one exception" not in page
-          and "every remembered answer but the `guard:` and `plan:` lines is forgotten; "
+          and "every remembered answer but the `guard:`, `mode:` and `plan:` lines is forgotten; "
               "answers Soul reads from the project's files stay" in page
           and "`/soul-init revisit plan` forgets it" in page
           and "every answer is asked again" not in page, page[-900:])

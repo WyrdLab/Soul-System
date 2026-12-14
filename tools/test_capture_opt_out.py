@@ -28,10 +28,14 @@ are not rewritten to pass. The test fails if:
       exemption;
   (e) /soul-help or docs/using-the-soul.md still describes the opt-in model
       ("proposes captures", "nothing is written without your yes", "answers yes/no");
-  (f) /soul-capture's frontmatter description does not say it works only in a project
-      that already uses Soul. The model starts captures from the description alone, and
-      one stray record file turns the hooks on in a project whose owner never chose Soul
-      (docs/release-decision.md, blocker 2).
+  (f) /soul-capture's frontmatter description does not say that the model starts a
+      capture only in a project that already uses Soul or keeps Soul notes. The model
+      starts captures from the description alone, and one stray record file turns the
+      hooks on in a project whose owner never chose Soul (docs/release-decision.md,
+      blocker 2). The description also says what a typed capture does there: offer to
+      just keep notes, or to set up Soul (the owner, 2026-12-14). And the skill must run
+      `init-status.py keep-notes` before any other file is written, or the hooks are on
+      between the two.
 
 Run: python3 tools/test_capture_opt_out.py  (exit 0 = PASS)
 """
@@ -126,9 +130,16 @@ def main():
 
     # (f) the description the model reads before it starts a capture.
     front = _read("skills/soul-capture/SKILL.md").split("---", 2)[1]
-    if "only in a project that already uses Soul" not in _collapse(front):
-        fails.append("(f) soul-capture's description does not limit it to a project that "
-                     "already uses Soul")
+    if ("on your own only in a project that already uses Soul or keeps Soul notes"
+            not in _collapse(front)):
+        fails.append("(f) soul-capture's description does not limit the captures the model "
+                     "starts to a project that already uses Soul or keeps Soul notes")
+    if "offers to just keep notes there or to set up Soul" not in _collapse(front):
+        fails.append("(f) soul-capture's description does not say what a typed capture does "
+                     "in a project without Soul")
+    if "keep-notes . (<root> is two levels above this skill's base directory) before writing "\
+            "any other file" not in _collapse(_read("skills/soul-capture/SKILL.md")).replace("`", ""):
+        fails.append("(f) soul-capture does not run keep-notes before writing any other file")
 
     if fails:
         for f in fails:
@@ -138,7 +149,7 @@ def main():
           "(soul-resume's compat line excepted); cursor has "
           "NEW ENTRIES, not UNCONFIRMED; opt-out wording in " + ", ".join(_OPT_OUT_SKILLS)
           + "; soul-help and the user guide describe the opt-out; soul-capture's description "
-          "limits it to projects that use Soul")
+          "limits the model's own captures to projects that use Soul, and offers notes only")
     return 0
 
 

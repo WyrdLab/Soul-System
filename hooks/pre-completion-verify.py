@@ -28,7 +28,9 @@ tool-agnostic; this is the reference implementation. Reference implementation
 for SOUL-F012; see operations/completion-gate.md for the gate doctrine.
 """
 
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -346,7 +348,52 @@ _AGENTS_FILES = ("AGENTS.md", "AGENTS.override.md")
 _RULES_COPY_MARK = "<!-- Soul System rules, version "
 
 
+@functools.lru_cache(maxsize=None)
+def _vault():
+    """tools/vault.py, which reads the project's saved answers and finds a worktree's main
+    checkout; None when this plugin copy has none that loads."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "tools", "vault.py")
+    try:
+        spec = importlib.util.spec_from_file_location("soul_vault", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:
+        return None
+
+
+def _git_file(cwd: str) -> bool:
+    """Whether the repo around `cwd` has a `.git` file, as a linked worktree does."""
+    d = os.path.realpath(cwd)
+    while not os.path.lexists(os.path.join(d, ".git")):
+        if os.path.dirname(d) == d:
+            return False
+        d = os.path.dirname(d)
+    return os.path.isfile(os.path.join(d, ".git"))
+
+
 def _is_soul_project(cwd: str) -> bool:
+    """Whether Soul's hooks act in `cwd`: this gate, upkeep, the secret guard and the Codex
+    adapter all ask here. Yes when it holds a sign of Soul (_has_soul_sign), unless the
+    project only keeps notes (`mode: notes`, the owner's ruling, 2026-12-14), which wins over
+    any sign. A linked git worktree with no sign of its own goes by its main checkout: the
+    record is not in the worktree when git ignores it, and until session start had written
+    the rules copy there, its first session ran with no gate and no guard (found while
+    building `guard: off`, 2026-12-14)."""
+    sign = _has_soul_sign(cwd)
+    if not sign and not _git_file(cwd):
+        return False  # most projects: no Soul, so nothing more is loaded (8 ms a command)
+    vault = _vault()
+    if vault is None:
+        return sign
+    if not sign:
+        main = vault.main_project(cwd)
+        sign = bool(main) and _has_soul_sign(main)
+    return sign and not vault.notes_only(cwd)
+
+
+def _has_soul_sign(cwd: str) -> bool:
     # Both store layouts count. A project that relocated its record into .soul/
     # AND dropped its CLAUDE.md matched neither arm of this predicate and ran
     # with the gate silently disabled for three months — the failure mode was

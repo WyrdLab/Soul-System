@@ -1,6 +1,6 @@
 ---
 name: soul-capture
-description: "Capture to the record, only in a project that already uses Soul, in one of three modes — idea (frictionless, forward), witness (light scaffold, backward), finding (earned scaffolder). The mode token is the first arg. Use when the Body asks to capture, OR proactively when you spot an UNGUESSABLE mid-session — a fact, decision, or convention a later session could not re-derive (F044 triage) — in idea/witness mode only: append it at once, unmarked, and say so in one line (\"say no to strike it\") — the Body's no marks it declined. A witness entry the Body types is appended the same way and shown in full. Never self-invoke finding mode; graduation is the Body's explicit call (A022)."
+description: "Capture to the record in one of three modes — idea (frictionless, forward), witness (light scaffold, backward), finding (earned scaffolder). The mode token is the first arg. Use when the Body asks to capture; in a project without Soul, a capture the Body types offers to just keep notes there or to set up Soul. Use it on your own only in a project that already uses Soul or keeps Soul notes: proactively when you spot an UNGUESSABLE mid-session — a fact, decision, or convention a later session could not re-derive (F044 triage) — in idea/witness mode only: append it at once, unmarked, and say so in one line (\"say no to strike it\") — the Body's no marks it declined. A witness entry the Body types is appended the same way and shown in full. Never self-invoke finding mode; graduation is the Body's explicit call (A022)."
 ---
 
 # /soul-capture — capture to the record
@@ -10,7 +10,8 @@ following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
 **First, before any mode: does this project use Soul?** Run the check in *Where it
-writes*. A project that does not gets no file, whoever started the capture.
+writes*. In one that does not, a capture you started gets no file and no word, and one the
+Body typed gets the offer there.
 
 `/soul-capture <mode> [text]` where **mode** is `idea`, `witness`, or `finding`.
 The mode selects three things at once: **friction**, **target store**, and **format**.
@@ -102,16 +103,49 @@ Then the first of these that matches applies:
   `.soul` link there is broken. Name that folder and `/soul-init`, run there. Do not say
   the project is not set up for Soul.
 - **Neither, and the MODEL started the capture:** write nothing and say nothing.
-- **Neither, and the Body typed it:** create no file. Say one plain line: *"This
-  project is not set up for Soul, so nothing was saved. Run `/soul-init` and I will add
-  it."* Leave their words in the conversation as typed, never reworded; `/soul-init` adds
-  the entry once the record exists (its step 5).
+- **Neither, and the Body typed it:** offer two choices (*Just keep notes*, below).
+
+**Just keep notes — the offer.** For `finding`, apply that mode's entry test first: when
+nothing would be written, say so and ask nothing. Otherwise ask ONE time, with every
+question the capture needs in the same `AskUserQuestion` call:
+
+1. *"This project does not use Soul. How should I keep this?"*
+   - **Just keep notes (Recommended)** — *"Saves it in a .soul/ folder here, on this
+     computer only. Nothing else of Soul is turned on."*
+   - **Set up Soul** — *"Saves nothing yet. You run /soul-init, and I add the entry at the
+     end of it."*
+2. *"Which short code should the entry ids start with?"* — first a code made from the
+   folder name (`thermal-kit` → `THERMAL`; capitals, the first telling word, never `SOUL`),
+   then a shorter one (`TK`); they can type their own.
+3. *"What kind of entry is it?"* (idea / witness / finding), only when no mode was typed.
+
+Then:
+
+- **Just keep notes:** run `python3 <root>/tools/init-status.py keep-notes .` (`<root>` is
+  two levels above this skill's base directory) **before writing any other file**. It
+  writes the one answer that keeps every Soul hook off here (`mode: notes` in
+  `.soul/settings.md`) and has git ignore `.soul/`. Exit 2: nothing is saved; say why in
+  its words, and stop. Exit 0: create the record file this mode needs under `.soul/`
+  with a header that names the code (`# Witness log — <project> · IDs <CODE>-001,
+  <CODE>-002, …`, or `# Ideas — <project> · IDs <CODE>-I001, …`), add the entry by the
+  mode's rules, and report it with one line more: *"This project now keeps notes in
+  .soul/, only on this computer. Nothing else of Soul is on; `/soul-init` sets up the
+  rest."* From then on the check above says yes, and captures work as usual, yours
+  included.
+- **Set up Soul:** you cannot start `/soul-init` yourself. Say: *"Run `/soul-init`; I will
+  add this entry once it is done."* Leave their words in the conversation as typed, never
+  reworded; `/soul-init` adds the entry once the record exists (its step 5).
+- **No answer** (the dialog was closed, or nobody can answer, as under `claude -p`): create
+  no file. Say: *"This project is not set up for Soul, so nothing was saved."*
 
 *Why:* a record file is what tells Soul that a project chose it. One stray
 `.soul/witness.md` turns on the completion check and the secret guard there, and the
 next session start writes Soul's rules into the project (`_is_soul_project()` in
 `hooks/pre-completion-verify.py`, `has_record()` in `tools/rules-copy.py`), all in a
-project whose owner never asked for Soul.
+project whose owner never asked for Soul. That is also why `mode: notes` is written first:
+with it, every hook stays silent whatever the record holds (`notes_only()` in
+`tools/vault.py`). The offer is the owner's ruling, 2026-12-14; before it, a typed capture
+was refused.
 
 Two layouts are valid and you must detect, never assume:
 
@@ -142,10 +176,11 @@ line with the opt-out (*Who fires this*).
 **The id rule — three lines:**
 
 - Form is `<PROJECTCODE>-I###`, where `<PROJECTCODE>` is the same code the
-  project's witness log uses (`THERMAL-001` → `THERMAL-I001`). If the project has no
-  code yet, ask for one — do not default to `SOUL-I`, which belongs to the Soul
-  System's own ideas and collides the moment a project cites an upstream idea by
-  number.
+  project's witness log uses (`THERMAL-001` → `THERMAL-I001`), or the one the header of
+  either file names. If the project has no
+  code yet, ask for one, suggesting one made from the folder name — do not default to
+  `SOUL-I`, which belongs to the Soul System's own ideas and collides the moment a project
+  cites an upstream idea by number.
 - Assigned **at capture**, never retrofitted. Scan for the highest existing id and
   increment.
 - **Permanent handle**: a closed, resolved or struck-through entry keeps its id
@@ -192,10 +227,12 @@ at once; a Body-typed one is shown in full afterwards (step 5).
    question — do not interview field-by-field. A capture the model starts asks
    nothing.
 2. Next ID: scan `witness.md` for the highest `^ID: +[CODE]-\d+`, increment. `[CODE]` is
-   this project's own code, taken from the log header. **Do NOT default to `SOUL`** —
+   this project's own code, taken from the log header, or from `ideas.md` when there is no
+   log yet. **Do NOT default to `SOUL`** —
    that prefix belongs to the Soul System's own witness log, and a project using it
    collides the moment it cites an upstream entry by number (`SOUL-178`), which
-   projects routinely do. If the header names no code, ask for one. The same rule and
+   projects routinely do. If neither names a code, ask for one, suggesting one made from
+   the folder name. The same rule and
    the same reason as the idea-id rule above; both were defaulting to the upstream
    prefix, and only the idea half was fixed in v2.1.0.
 3. **I027 protocol — re-read-verify before write.** Right before appending, re-scan to
@@ -338,7 +375,8 @@ part (ID, format, placement) — it does NOT graduate on its own.
 
 ## What not to do
 
-- Do not create any file in a project that does not already use Soul (*Where it writes*).
+- Do not create any file in a project that does not already use Soul, except after the
+  Body picks *Just keep notes* (*Where it writes*).
 - Do not guess the mode — ask if it's omitted.
 - Do not graduate witness entries to findings unilaterally — that's the Body's call.
 - Do not skip the I027 re-read-verify in witness/finding modes — silent ID-clobber is

@@ -47,7 +47,8 @@ count of commits was not used: "some agents/processes commit a lot and others no
 much" (the Body). It stays quiet in a project with no cursor yet, and when
 `.soul/settings.md` (`.soul/init.md` in a project not yet renamed; the same wherever this
 skill names the file) holds `upkeep: off` (the owner's opt-out, asked once by
-`/soul-init`). The hooks are Claude Code's; elsewhere (Codex), refresh it unasked
+`/soul-init`) or `mode: notes` (the project only keeps notes: wherever this skill says
+`upkeep: off`, that counts as it). The hooks are Claude Code's; elsewhere (Codex), refresh it unasked
 after a summary or a long stretch of work. A run that started itself does every step
 below, then reports in step 5.
 

@@ -26,3 +26,4 @@ repo's (`plan-status.py <lead>`).
 by the stamp or the saved `mind-before-<today>*.md`, since `/soul-distill` no longer commits it.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read until `/soul-init` renames it.
+**Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.

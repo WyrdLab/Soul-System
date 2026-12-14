@@ -84,10 +84,10 @@ quietly:** between questions, say nothing about the steps you are taking ("Round
 or to report a problem. The tool calls already show the work.
 
 0. **`/soul-init revisit [key ...]`** — run `python3 <root>/tools/init-status.py
-   revisit . [key ...]` first (no key: every answer but `plan:` and `guard:`, which the
-   setup never asks. `plan:` is `/soul-handoff`'s plan.md setting: `revisit plan` forgets
+   revisit . [key ...]` first (no key: every answer but `plan:`, `guard:` and `mode:`, which
+   the setup never asks. `plan:` is `/soul-handoff`'s plan.md setting: `revisit plan` forgets
    it, and the next handoff the owner runs asks again. `guard:` is asked by `revisit guard`
-   alone), say what it forgot, and in
+   alone; `mode: notes` ends with the full setup), say what it forgot, and in
    step 1 add `--ask <key>` for each named key: an answer read from the files (a
    tracked record, a Stage line) stays set otherwise, and `--ask` is the way back
    (e.g. moving a git record into the vault).
@@ -103,6 +103,13 @@ or to report a problem. The tool calls already show the work.
    changed by hand, a `soul.md` that is not Soul's, two settings files, or a `guard:`
    line that does nothing): say its `detail` once, before the questions, and go on. Never
    edit, rename or delete that file yourself.
+
+   **A `mode` item with the value `notes`:** this project only keeps notes
+   (`/soul-capture`'s *Just keep notes*). It is a first setup that already has a record:
+   say the item's `detail`, then go on as for a new project. Two things differ. No repair
+   is carried out before the owner's go: accepting the plan is the go, and when `plan` is
+   null ask once, *"Set up the rest of Soul here? Every entry is kept."* And step 4 starts
+   with `end-notes`. On *Not now* nothing changes and the project goes on keeping notes.
 
 2. **Stop items first.** Show each one's `detail` and end the run there: TWO COPIES
    (which record is current is the owner's call — do not scaffold or link until they
@@ -193,6 +200,12 @@ or to report a problem. The tool calls already show the work.
    `triaged <sha12>`, and as `declined` when it was not chosen).
    A `no` is final until `revisit`; `layout` keeps its own list. Mechanics are in the
    next section.
+   0. **Only where the project kept notes:** `python3 <root>/tools/init-status.py
+      end-notes . <git|local|vault>`, with the place just chosen for the record. It takes
+      the `mode: notes` line out, which turns Soul's hooks on, and for `git` also the line
+      that had git ignore `.soul/` (for the other two that line stays). It prints
+      what it did; a warning that another ignore rule still covers `.soul/` is the `record`
+      section's to fix. The entries are never moved, rewritten or scaffolded over.
    1. **Line endings first** (a yes, or a repair), while nothing else has touched
       tracked files: `eol.py fix` refuses when tracked files have other edits.
    2. **The files:** `settings` (rename the settings file), `import` (write the rules copy, or replace the old rules line with

@@ -504,6 +504,22 @@ def _add_exclude(project, line):
     return True
 
 
+def _drop_exclude(project, line):
+    """Take `line` out of .git/info/exclude; True when it was there."""
+    path = _git(project, "rev-parse", "--git-path", "info/exclude")
+    path = path and os.path.join(project, path)
+    if not path or not os.path.isfile(path):
+        return False
+    with open(path, "rb") as f:
+        lines = f.read().splitlines(keepends=True)
+    kept = [ln for ln in lines if ln.rstrip(b"\r\n") != os.fsencode(line)]
+    if len(kept) == len(lines):
+        return False
+    with open(path, "wb") as f:
+        f.write(b"".join(kept))
+    return True
+
+
 def _read_settings(project):
     """The project's .claude/settings.local.json, or {}; raises on invalid JSON."""
     path = os.path.join(project, ".claude", "settings.local.json")
@@ -1477,6 +1493,28 @@ def answer(project, key):
     return None
 
 
+def ignored(folder, path, shown=None):
+    """Whether git ignores `path` (from `folder`): True, False, or None where there is no git
+    repo, or no git. VaultError, with git's words, when git cannot say."""
+    try:
+        r = subprocess.run(["git", "-C", folder, "check-ignore", "-q", "--", path],
+                           capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"))
+    except OSError:
+        return None
+    if r.returncode in (0, 1):
+        return r.returncode == 0
+    if "not a git repository" in r.stderr:
+        return None
+    raise VaultError("git cannot say whether it ignores {}: {}".format(
+        shown or path, " ".join(r.stderr.split())))
+
+
+def exclude_line(folder, name):
+    """The .git/info/exclude line for `name` in `folder`, from the top of its repo."""
+    prefix = _git(folder, "rev-parse", "--show-prefix") or ""
+    return "/" + re.sub(r"([\\*?\[])", r"\\\1", prefix) + name
+
+
 def ignore_settings(project):
     """Where git ignores the old name, have it ignore settings.md too, whichever file the
     rule is in: a private file must not turn up as a new one under its new name. The rule
@@ -1485,30 +1523,73 @@ def ignore_settings(project):
     from the folder `.soul` really is, so a vault link gives the vault's answer."""
     soul = os.path.realpath(os.path.join(project, ".soul"))
 
-    def ignored(path):
-        try:
-            r = subprocess.run(["git", "-C", soul, "check-ignore", "-q", "--",
-                                os.path.basename(path)], capture_output=True, text=True,
-                               env=dict(os.environ, LC_ALL="C"))
-        except OSError:  # no git on this machine
-            return None
-        if r.returncode in (0, 1):
-            return r.returncode == 0
-        if "not a git repository" in r.stderr:
-            return None
-        raise VaultError("git cannot say whether it ignores {}: {}".format(
-            path, " ".join(r.stderr.split())))
+    def is_ignored(path):
+        return ignored(soul, os.path.basename(path), path)
 
-    if not ignored(OLD_SETTINGS) or ignored(SETTINGS):
+    if not is_ignored(OLD_SETTINGS) or is_ignored(SETTINGS):
         return False
-    prefix = _git(soul, "rev-parse", "--show-prefix") or ""
-    _add_exclude(soul, "/" + re.sub(r"([\\*?\[])", r"\\\1", prefix)
-                 + os.path.basename(SETTINGS))
-    if not ignored(SETTINGS):
+    _add_exclude(soul, exclude_line(soul, os.path.basename(SETTINGS)))
+    if not is_ignored(SETTINGS):
         raise VaultError("git ignores {} but does not ignore {}, even with a line for it in "
                          ".git/info/exclude: one of the project's own ignore rules lists it "
                          "again".format(OLD_SETTINGS, SETTINGS))
     return True
+
+
+def _git_entry(path):
+    """(top folder, its `.git`) of the repo around `path`, read from disk; (None, None)
+    outside one."""
+    d = os.path.realpath(path)
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return d, os.path.join(d, ".git")
+        if os.path.dirname(d) == d:
+            return None, None
+        d = os.path.dirname(d)
+
+
+def main_project(project):
+    """The same project in the main checkout, when `project` is in a linked git worktree,
+    else None. Read from the files git keeps, with no git process. A submodule's `.git`
+    is a file too, but its folder in the parent's git dir has no `commondir`: it is a
+    repo of its own and borrows nothing from its parent."""
+    top, entry = _git_entry(project)
+    if not entry or not os.path.isfile(entry):
+        return None
+    try:
+        with open(entry, encoding="utf-8", errors="surrogateescape") as f:
+            text = f.read()
+        if not text.startswith("gitdir:"):
+            return None
+        gitdir = os.path.join(top, text[len("gitdir:"):].strip())
+        with open(os.path.join(gitdir, "commondir"), encoding="utf-8",
+                  errors="surrogateescape") as f:
+            common = os.path.realpath(os.path.join(gitdir, f.read().strip()))
+    except OSError:
+        return None
+    if os.path.basename(common) != ".git":  # a bare repo: no main checkout
+        return None
+    here = os.path.realpath(project)
+    main = os.path.normpath(os.path.join(os.path.dirname(common), os.path.relpath(here, top)))
+    return main if main != here and os.path.isdir(main) else None
+
+
+def notes_only(project):
+    """True when the project only keeps notes: exactly `mode: notes` among its saved answers
+    (`init-status.py keep-notes`; the owner's ruling, 2026-12-14). Its record is in Soul's
+    format, and everything else of Soul's stays off there, whatever else in the project
+    names Soul. Every hook asks this one function. A linked worktree with no `mode:` line of
+    its own goes by its main checkout's: an ignored `.soul/` is not in the worktree. No
+    line, another value or a file that cannot be read: not notes-only.
+    Fence: tools/test_init_status.py 49."""
+    try:
+        value = answer(project, "mode")
+        if value is None:
+            main = main_project(project)
+            value = answer(main, "mode") if main else None
+    except OSError:
+        return False
+    return value == "notes"
 
 
 def lead_of(project):
@@ -1544,6 +1625,8 @@ def lead_line(project):
 def session_start(data):
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else os.getcwd()
     project = _session_project(cwd)
+    if notes_only(project):
+        return None
     st = check(project)
     line = check_line(st)
     lead = lead_line(project)

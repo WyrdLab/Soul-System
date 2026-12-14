@@ -55,3 +55,6 @@ this skill renames it.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 8) — `/soul-init revisit guard`
 turns the secret guard off in one project (`guard: off`, the owner's ruling). The setup never asks;
 the report of a first setup names the command, and a bare `revisit` keeps the answer.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 2) — a project that only keeps
+notes (`mode: notes`) gets a first setup that keeps its record: nothing is repaired before the owner's
+go, then `init-status.py end-notes` takes the line out.

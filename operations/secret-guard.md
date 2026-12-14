@@ -176,7 +176,10 @@ forms that broke the earlier command-parsing build.
 
 **Scope:** a repository is checked when its top folder is a Soul project (the completion
 gate's scope test), or when the session's own folder lies inside it and is one.
-Elsewhere the wrappers only run the repo's own hooks.
+Elsewhere the wrappers only run the repo's own hooks. A linked git worktree with no sign of
+Soul of its own goes by its main checkout. A project that only keeps notes (`mode: notes`
+in `.soul/settings.md`, `/soul-capture`'s *Just keep notes*) is not a Soul project here: no
+session is armed there, no commit is checked, and nothing is said.
 
 ## What it checks
 

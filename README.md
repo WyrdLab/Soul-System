@@ -33,6 +33,10 @@ change (the stage stays unset), and the answers are kept in `.soul/settings.md`.
 it again any time: it says what is set, repairs what broke, and asks only what is
 new.
 
+Only want to write something down? Type `/soul-capture` in a project without Soul and pick
+*Just keep notes*: the entry goes into a `.soul/` folder that git ignores, and nothing else
+is turned on. `/soul-init` sets up the rest later and keeps every entry.
+
 ## What you get
 
 - **One page of rules the AI reads**: ten rules, such as "nothing is done until

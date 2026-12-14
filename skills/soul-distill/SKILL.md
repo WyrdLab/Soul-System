@@ -60,7 +60,8 @@ Then the signal is the first accumulation that would fill one.
      before drafting, and leave out what the Body already said no to — otherwise the
      next refresh re-proposes the same change every day.
    - **Upkeep off** — `.soul/settings.md` (`.soul/init.md` in a project not yet renamed)
-     holds `upkeep: off` (the owner's opt-out, asked once by `/soul-init`): never run it by itself. Propose instead — state the
+     holds `upkeep: off` (the owner's opt-out, asked once by `/soul-init`) or `mode: notes`
+     (the project only keeps notes): never run it by itself. Propose instead — state the
      signal ("N witness entries and M finding closures since the last distill — want
      me to refresh the Mind?") and wait for the yes, as before A032.
 

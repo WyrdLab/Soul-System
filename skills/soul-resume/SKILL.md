@@ -15,7 +15,10 @@ source of truth; this loads them and continues.
 
 ## What to do
 
-0. **Wiring check — one line, before anything else.** The system's failure mode
+0. **Wiring check — one line, before anything else.** Skip it, and say nothing about it,
+   when `.soul/settings.md` holds `mode: notes`: that project only keeps notes, so the
+   rules, the checks and the reminders are off on purpose (`/soul-capture`, *Just keep
+   notes*). Go to step 1. Otherwise: the system's failure mode
    for "you are not actually wired in" has been silence, so say it out loud:
 
    - **Contract loaded?** State, from context alone and WITHOUT opening any file:

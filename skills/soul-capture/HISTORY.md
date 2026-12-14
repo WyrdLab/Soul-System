@@ -38,3 +38,7 @@ the new name of `.soul/init.md`, counts as a project that uses Soul; so does the
 **Amended:** 2026-12-14 (review of the blocker 2 work) — in *Where it writes* the first case that matches
 applies; a root `ideas.md` with Soul ids counts beside a broken link; a subfolder of a Soul project whose
 record is missing or behind a broken link is told that.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 2; the owner's ruling) — a
+capture the owner types in a project without Soul is no longer refused: one dialog offers *Just keep
+notes* (`init-status.py keep-notes` writes `mode: notes` first, so no hook turns on) or *Set up Soul*. A
+capture the model starts there still saves nothing. The id code is asked in that same dialog.

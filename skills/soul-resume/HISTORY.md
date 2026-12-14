@@ -27,3 +27,4 @@ wiring check says why it might not be loaded (`rules-copy.py status`), and the g
 names it.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read.
+**Amended:** 2026-12-14 (for 4.0.0) — no wiring check in a project that only keeps notes (`mode: notes`).

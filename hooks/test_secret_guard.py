@@ -176,6 +176,42 @@ def sh(E, cwd, command, shell="sh", envfile=None, **envkw):
     return r.returncode, out, time.monotonic() - t0
 
 
+def notes_only(E, tmp, r1, check):
+    """38. `mode: notes` (the owner's ruling, 2026-12-14): a project that only keeps notes is
+    out of scope, so nothing is armed, checked or said there. A wrong value is no such line."""
+    def commit(repo, name, cwd=None, **kw):
+        plain_git(repo, "reset", "-q")
+        write(repo, name, KEYLINE + "\n")
+        plain_git(repo, "add", name)
+        return sh(E, cwd or repo, f"git commit -qm {name}", **kw)[:2]
+    rn = make_repo(tmp, "rnotes")  # with a tracked root witness.md, a sign of Soul
+    write(rn, ".git/info/exclude", "/.soul/\n")
+    write(rn, ".soul/witness.md", "# W\n")
+    write(rn, ".soul/ideas.md", "# I\n")
+    os.makedirs(os.path.join(rn, "sub"))
+    wt = os.path.join(tmp, "rnotes-w")
+    plain_git(rn, "worktree", "add", "-q", wt)
+    for n, (text, quiet) in enumerate((("upkeep: on\n", False), ("mode: note\n", False),
+                                       ("mode: NOTES\n", False), ("mode: notes 2026-12-14\n", True))):
+        write(rn, ".soul/settings.md", text)
+        for where, cwd in (("top", rn), ("sub", os.path.join(rn, "sub")), ("worktree", wt)):
+            own = os.path.join(tmp, f"notes-env-{n}-{where}.sh")
+            repo = wt if cwd == wt else rn
+            out = session_start(E, cwd, envfile=own).stdout
+            armed = slurp(own) != ""
+            write(tmp, os.path.basename(own), slurp(own))  # an unarmed session's is empty
+            rc, said = commit(repo, f"own-{n}-{where}.py", cwd, envfile=own)
+            rc2, said2 = commit(repo, f"other-{n}-{where}.py", cwd)  # armed elsewhere
+            notice = pretool(E, cwd, "git push --tags")
+            if quiet:
+                check(not armed and out.strip() == "" and (rc, said, rc2, said2) == (0, "", 0, "")
+                      and notice is None, f"NOTES {where}: armed={armed} {out!r} {rc} {said!r} "
+                      f"{rc2} {said2!r} {notice!r}")
+            else:
+                check(armed and rc != 0 and "BLOCKED" in said and rc2 != 0 and notice is not None,
+                      f"NOTES control {text!r} {where}: armed={armed} {rc} {rc2} {notice!r}")
+
+
 def slurp(path):
     return open(path).read() if os.path.exists(path) else ""
 
@@ -1745,6 +1781,7 @@ def main():
                       f"HAND-LFS: the hand pre-push uploaded {uploaded!r}: {res.stderr!r}")
 
         guard_off(E, tmp, r1, check)
+        notes_only(E, tmp, r1, check)
 
     # 21. No secret value in any output; this file carries no detectable credential.
     # The guard runs `gh repo view`, so the plugin manifest must name the host it reaches

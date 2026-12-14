@@ -46,8 +46,8 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    - **It ran today** (the stamp is today, or `.ai/distill/` holds a
      `mind-before-<today>*.md`): one Later-tier line, *"Mind refreshed today: <what changed>"*.
    - **Due but not run** — the growth signal is met (≈15+ new witness entries, or a
-     finding closed or an amendment accepted since the stamp): with `upkeep: off` in
-     `.soul/settings.md`, surface **"consider re-distilling the Mind (N new since last
+     finding closed or an amendment accepted since the stamp): with `upkeep: off` or
+     `mode: notes` (the project only keeps notes) in `.soul/settings.md`, surface **"consider re-distilling the Mind (N new since last
      distill) → `/soul-distill`"** as a Next-tier item, as before. Otherwise the
      Next-tier line is *"Mind due (N new) — it runs at the next cursor refresh"*; run
      it now only if the Body asks.

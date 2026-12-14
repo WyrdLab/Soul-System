@@ -38,3 +38,4 @@ a second refresh on one day does not overwrite the first. Vaults still use `vaul
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read.
 **Amended:** 2026-12-14 (review of the blocker 6 work) — a draft, minor or held, is redone when the Mind
 changed since it was written; the undo says it also stops at neighbouring lines and at a later refresh.
+**Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.

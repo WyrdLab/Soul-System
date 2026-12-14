@@ -298,42 +298,6 @@ def old_lines(project):
     return out
 
 
-def _git_entry(path):
-    """(top folder, its `.git`) of the repo around `path`, read from disk; (None, None)
-    outside one."""
-    d = os.path.realpath(path)
-    while True:
-        if os.path.lexists(os.path.join(d, ".git")):
-            return d, os.path.join(d, ".git")
-        if os.path.dirname(d) == d:
-            return None, None
-        d = os.path.dirname(d)
-
-
-def main_project(project):
-    """The same project in the main checkout, when `project` is in a linked git worktree,
-    else None. Read from the files git keeps, with no git process. A submodule's `.git`
-    is a file too, but its folder in the parent's git dir has no `commondir`: it is a
-    repo of its own and borrows nothing from its parent."""
-    top, entry = _git_entry(project)
-    if not entry or not os.path.isfile(entry):
-        return None
-    try:
-        text = os.fsdecode(_bytes(entry))
-        if not text.startswith("gitdir:"):
-            return None
-        gitdir = os.path.join(top, text[len("gitdir:"):].strip())
-        common = os.path.realpath(os.path.join(
-            gitdir, os.fsdecode(_bytes(os.path.join(gitdir, "commondir"))).strip()))
-    except OSError:
-        return None
-    if os.path.basename(common) != ".git":  # a bare repo: no main checkout
-        return None
-    here = os.path.realpath(project)
-    main = os.path.normpath(os.path.join(os.path.dirname(common), os.path.relpath(here, top)))
-    return main if main != here and os.path.isdir(main) else None
-
-
 def has_record(project):
     """A Soul record under `.soul/`. Never a `witness.md` at the root: that is an ordinary
     file name in other people's projects, and Soul writes nothing into a project that did
@@ -353,17 +317,20 @@ def chose_soul(project):
     """True when session start may write a missing copy here: the project has a record, or
     an old rules line whose target is gone. A git worktree has no record when git ignores
     it, so its main checkout is asked (a record, or Soul's copy): a worktree does not
-    load the main checkout's .claude/rules (measured, ADR 0002)."""
+    load the main checkout's .claude/rules (measured, ADR 0002). Never in a project that
+    only keeps notes (vault.py notes_only)."""
+    if vaultlib.notes_only(project):
+        return False
     if has_record(project) or any(not ln["live"] for ln in old_lines(project)):
         return True
-    main = main_project(project)
+    main = vaultlib.main_project(project)
     return bool(main) and (has_record(main) or _has_soul_copy(main))
 
 
 def _left(project):
     """True when the owner chose to keep Soul's rules out of this project (or, for a git
     worktree that records no answer, out of its main checkout)."""
-    for place in (project, main_project(project)):
+    for place in (project, vaultlib.main_project(project)):
         try:
             value = vaultlib.answer(place or project, "import")
         except OSError:
@@ -463,7 +430,7 @@ def write(project):
 def tracked(project, path):
     """Whether git tracks the file: True, False, or None when git cannot tell (it is not
     installed, or refuses the repo, as it does for a folder another user owns)."""
-    if _git_entry(os.path.dirname(path))[0] is None:
+    if vaultlib._git_entry(os.path.dirname(path))[0] is None:
         return False
     try:
         r = subprocess.run(["git", "-C", project, "--literal-pathspecs", "ls-files",
@@ -682,9 +649,11 @@ def session_start(data):
     if os.path.realpath(project) != os.path.realpath(cwd):
         # A project in a subfolder of its repo is known by its own record; in a worktree
         # without one, by the record the same folder has in the main checkout.
-        main = main_project(cwd)
+        main = vaultlib.main_project(cwd)
         if main and has_record(main):
             project = cwd
+    if vaultlib.notes_only(project):  # an old copy is not refreshed there either
+        return None
     lines = [_refresh(project)]
     # Apart from the copy, whose line must go out whatever happens here. Without git there
     # is no Soul hook to speak of, so that is not said.
@@ -726,6 +695,15 @@ def main():
         print("rules-copy: no project directory at {}".format(args.project), file=sys.stderr)
         return 2
     try:
+        if vaultlib.notes_only(project):
+            why = ("this project only keeps notes (`mode: notes` in .soul/settings.md), so "
+                   "Soul's rules stay out of it. /soul-init sets up the rest.")
+            if args.cmd == "status":
+                print(json.dumps({"state": "notes", "version": None, "files": [], "dead": "",
+                                  "detail": why}) if args.json else "notes: " + why)
+                return 0
+            print("nothing written \u2014 " + why)
+            return 1
         if args.cmd == "migrate":
             return migrate(project, args.dry_run)
         before = state(project)

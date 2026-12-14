@@ -96,6 +96,10 @@ To change it later, run `/soul-init revisit history-scan`.
 
 Hand-commit hooks and the history scan are not set up by the default setup; the plan lists them under "Not set up", and **Modify setup** can add them.
 
+## Only keeping notes
+
+A project can keep notes without the rest of Soul. Typing `/soul-capture` in a project that does not use Soul offers *Just keep notes*: the entry is saved in `.soul/`, git ignores that folder, and Soul's rules, checks, secret guard and reminders stay off (`mode: notes` in `.soul/settings.md`). Running `/soul-init` there shows the setup on this page as for a new project. When you accept it, the `mode:` line goes, every entry is kept, and you choose where the log lives. *Not now* changes nothing.
+
 ## The secret guard
 
 Soul checks the commits and pushes Claude makes in a project that uses Soul. This is on from the next session after the setup, with no question. To turn it off in one project, run `/soul-init revisit guard`, which asks:
@@ -142,4 +146,4 @@ Soul then shows what would move, moving nothing yet, and asks (with the folder y
 
 ## Changing an answer later
 
-Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `guard:` and `plan:` lines is forgotten; answers Soul reads from the project's files stay. The setup does not ask about those two. `/soul-handoff` offers a `plan.md` once and records your answer there: `/soul-init revisit plan` forgets it, and the next handoff you run asks again. `/soul-init revisit guard` asks about the secret guard (above).
+Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `guard:`, `mode:` and `plan:` lines is forgotten; answers Soul reads from the project's files stay. The setup does not ask about those three. `/soul-handoff` offers a `plan.md` once and records your answer there: `/soul-init revisit plan` forgets it, and the next handoff you run asks again. `/soul-init revisit guard` asks about the secret guard (above).
