@@ -35,3 +35,6 @@ by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere.
 offers to add the entry to that project's record; a root record still works beside a broken link.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — a lone `.soul/settings.md`,
 the new name of `.soul/init.md`, counts as a project that uses Soul; so does the old name.
+**Amended:** 2026-12-14 (review of the blocker 2 work) — in *Where it writes* the first case that matches
+applies; a root `ideas.md` with Soul ids counts beside a broken link; a subfolder of a Soul project whose
+record is missing or behind a broken link is told that.

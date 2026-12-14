@@ -36,3 +36,5 @@ takes out that one refresh (`git merge-file`) and keeps later edits; saved copie
 a second refresh on one day does not overwrite the first. Vaults still use `vault.py sync`.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read.
+**Amended:** 2026-12-14 (review of the blocker 6 work) — a draft, minor or held, is redone when the Mind
+changed since it was written; the undo says it also stops at neighbouring lines and at a later refresh.

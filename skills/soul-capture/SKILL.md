@@ -85,10 +85,11 @@ search upward for a place to write).
 A root `ideas.md` **alone is not evidence**: it may be the owner's own file. Never
 append to it on that basis.
 
-Then:
+Then the first of these that matches applies:
 
 - **`.soul` is a link to a folder that is not there:** with Soul's `witness.md` at the
-  root, the record is still in reach: append there, and say in the same reply that the
+  root, or a root `ideas.md` with Soul ids (like `THERMAL-I001`), the record is still in
+  reach: append there, and say in the same reply that the
   link is broken. With none, write nothing: say that Soul's record is out of reach
   because the `.soul` link is broken, and that `/soul-init` repairs it or says what is
   missing.
@@ -96,6 +97,10 @@ Then:
 - **It does not, but the git top level of this directory holds a Soul record** (the
   session started in a subfolder): write nothing yet, whoever started the capture. Say in
   one line what you would keep and where that record is, and add it there on their yes.
+- **It does not, and that top level uses Soul (the same check, run there) but has no
+  record in reach:** write nothing. Say which it is: the record file is missing, or the
+  `.soul` link there is broken. Name that folder and `/soul-init`, run there. Do not say
+  the project is not set up for Soul.
 - **Neither, and the MODEL started the capture:** write nothing and say nothing.
 - **Neither, and the Body typed it:** create no file. Say one plain line: *"This
   project is not set up for Soul, so nothing was saved. Run `/soul-init` and I will add

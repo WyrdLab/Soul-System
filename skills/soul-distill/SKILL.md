@@ -305,6 +305,11 @@ Then the signal is the first accumulation that would fill one.
        the cap kept twelve minor changes waiting a day and a half at one adopter while
        the Mind fell 28 entries behind (field report, 2026-11-18; SOUL-243). A first Mind is major too: it
        adds an always-on file and an import line in the Body's `CLAUDE.md` (below).
+   - **Never apply a draft older than the Mind.** Before applying any draft, the minor one
+     or a held one after a yes, check that the Mind is still what the draft was written
+     from. If it changed since, redo the draft from the Mind as it is now and run the
+     brake again. Copying an old draft over the Mind drops what the Body edited in
+     between.
    - **Run the brake before applying anything.** Write the minor-only version (the
      prior Mind plus the minor changes alone) to `.ai/distill/mind-minor-<date>.md`
      and run `python3 <root>/tools/mind-guard.py <mind path> .ai/distill/mind-minor-<date>.md`
@@ -336,8 +341,9 @@ Then the signal is the first accumulation that would fill one.
    - **The undo, on a no,** takes out this refresh and keeps every edit made since:
      `git merge-file -p <mind path> .ai/distill/mind-after-<stamp>.md .ai/distill/mind-before-<stamp>.md > .ai/distill/mind-undo-<stamp>.md`.
      Exit 0: copy the `mind-undo` file over the Mind (in a vault, `vault.py sync .`
-     again). Any other exit: the same lines were edited since; leave the Mind as it is and
-     show the Body those lines. Never copy `mind-before` over the Mind, and never
+     again). Any other exit: the same or neighbouring lines were edited since, or a later
+     refresh changed them (undo that one first); leave the Mind as it is and show the Body
+     those lines. Never copy `mind-before` over the Mind, and never
      `git checkout` it: both drop what the Body added after the refresh. Then name what
      was undone in `.ai/distill/mind-declined-<date>.md` (add to it if it exists), so the
      next refresh does not bring it back.
@@ -351,8 +357,8 @@ Then the signal is the first accumulation that would fill one.
      behind it. Say one line to the Body: *"☀  Mind: N changes wait for your yes — <short names>, in
      .ai/distill/mind-held-<date>.md"*, the file as a link that opens on the Body's
      machine (the contract's Register). Nothing major is applied until the Body says
-     yes; on the yes, apply it the same way (a new `<stamp>` with its own before and after
-     copies; tracked in this repo, do not commit: "commit it with your work"), then delete
+     yes; on the yes, apply it the same way (redone first if the Mind changed since it was
+     written; a new `<stamp>` with its own before and after copies; tracked in this repo, do not commit: "commit it with your work"), then delete
      the held file. On a no, leave the Mind as it is and rename the held file to
      `.ai/distill/mind-declined-<date>.md`, with one line at its top naming what was
      declined: step 1 reads it, so the same change is not proposed again. With both
