@@ -33,7 +33,10 @@ _GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                 GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
                 GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 TODAY = datetime.date.today().isoformat()
+# The rules line /soul-init wrote before 4.0.0; since then the rules are a copy in the
+# project (docs/adr/0002-rules-copy.md) and a file still holding the line is a repair.
 IMPORT = "@{}/operations/CLAUDE.md\n".format(_ROOT)
+RULES_COPY = ".claude/rules/soul.md"
 RULES = "* text=auto eol=lf\n"
 HOOK = ("#!/bin/sh\n# Soul System secret check ({0}), installed by /soul-init "
         "(operations/secret-guard.md).\nexit 0\n")
@@ -97,16 +100,22 @@ def install_hooks(p, hooks=("pre-commit", "commit-msg", "pre-push")):
         os.chmod(path, 0o755)
 
 
+def rules_copy(p, *args):
+    return subprocess.run([sys.executable, os.path.join(_HERE, "rules-copy.py"), *(
+        args or ("write",)), p], capture_output=True, text=True, env=_GIT_ENV)
+
+
 def set_up(root, name):
-    """A finished project: import, tracked .soul/ stores, ignored runtime state, a stage,
+    """A finished project: the rules copy, tracked .soul/ stores, ignored runtime state, a stage,
     a private-name list, Soul hooks, the line-ending rule, history scanned at HEAD."""
     p = repo(root, name, {
-        "CLAUDE.md": IMPORT + "\n**Stage: prototype** (owner)\n",
+        "CLAUDE.md": "# Notes\n\n**Stage: prototype** (owner)\n",
         ".soul/witness.md": "# Witness\n", ".soul/ideas.md": "# Ideas\n",
         ".gitignore": ".soul/handoff.md\n.soul/events.jsonl\n.soul/private-names.txt\n",
         ".gitattributes": RULES, "README.md": "x\n"})
     write(os.path.join(p, ".soul", "private-names.txt"), "Acme\n")
     install_hooks(p)
+    rules_copy(p)
     head = git(p, "rev-parse", "--short=12", "HEAD").stdout.strip()
     write(os.path.join(p, ".soul", "init.md"),
           "# header\nhistory-scan:  clean {}   2026-10-23\n"
@@ -350,9 +359,12 @@ def main():
     st, by = status(env, p7)
     check("old project: inferred, not recorded",
           all(by[k]["source"] == "inferred" and by[k]["action"] == "none"
-              for k in ("import", "record", "names", "hand-hooks", "stage", "line-endings"))
+              for k in ("record", "names", "hand-hooks", "stage", "line-endings"))
           and by["record"]["value"] == "git" and by["stage"]["value"] == "released",
           {k: (by[k]["source"], by[k]["value"]) for k in by})
+    check("old project: the rules line in CLAUDE.md is a repair, not asked",
+          by["import"]["action"] == "repair" and by["import"]["value"] == "CLAUDE.md"
+          and "take the old line out" in by["import"]["detail"], by["import"])
     check("old project: not fresh, layout scanned", st["fresh"] is False
           and by["layout"]["action"] == "none", by.get("layout"))
     check("old project: status wrote no init.md", not os.path.exists(
@@ -397,16 +409,61 @@ def main():
     check("a broken .soul link, no vault registered: vault-link stop",
           by.get("vault-link", {}).get("action") == "stop", by.get("vault-link"))
 
-    # 9 — CLAUDE.md without the import: ask, alone and first; recorded leave → none
-    p9 = repo(tmp, "noimport", {"CLAUDE.md": "# My project\n"})
+    # 9 — the rules copy: written with no question, nothing goes into CLAUDE.md; a recorded
+    #     leave holds; what only the owner can settle is said, never repaired over
+    p9 = repo(tmp, "nocopy", {"CLAUDE.md": "# My project\n"})
     st, by = status(env, p9)
-    check("CLAUDE.md without import: ask, first round alone",
-          by["import"]["action"] == "ask" and st["rounds"][0] == ["import"]
-          and by["import"]["question"]["group"] == "single", st["rounds"])
-    run(env, "record", p9, "import", "leave")
+    check("CLAUDE.md, no rules copy: a repair, no question",
+          by["import"]["action"] == "repair" and st["rounds"] == []
+          and "Write the rules copy" in by["import"]["detail"], (by["import"], st["rounds"]))
+    rules_copy(p9)
     st, by = status(env, p9)
-    check("recorded leave: import none", by["import"]["action"] == "none"
-          and by["import"]["source"] == "recorded", by["import"])
+    check("the copy is there: none, and CLAUDE.md untouched", by["import"]["action"] == "none"
+          and by["import"]["value"] == RULES_COPY
+          and read(os.path.join(p9, "CLAUDE.md")) == "# My project\n", by["import"])
+    check("a project holding only Soul's rules copy is not fresh", st["fresh"] is False)
+    full = read(os.path.join(p9, RULES_COPY))
+    write(os.path.join(p9, RULES_COPY), re.sub(r"version \S+,", "version 0.1.0,", full, count=1))
+    _, by = status(env, p9)
+    check("an older copy: a repair", by["import"]["action"] == "repair"
+          and "version 0.1.0" in by["import"]["detail"], by["import"])
+    write(os.path.join(p9, RULES_COPY), re.sub(r"version \S+,", "version 999.0.0,", full, count=1))
+    _, by = status(env, p9)
+    check("a newer copy: none", by["import"]["action"] == "none"
+          and not by["import"].get("notice"), by["import"])
+    write(os.path.join(p9, RULES_COPY), full + "mine\n")
+    _, by = status(env, p9)
+    text9 = run(env, "status", p9).stdout
+    check("a copy changed by hand: not a repair; said under its own heading",
+          by["import"]["action"] == "none" and by["import"].get("notice") is True
+          and "For you to settle\n  rules: .claude/rules/soul.md was changed by hand" in text9,
+          (by["import"], text9))
+    p9b = repo(tmp, "foreigncopy", {RULES_COPY: "# Soul, our music app\n"})
+    st, by = status(env, p9b)
+    check("a fresh project with its own soul.md: still fresh, told to rename it",
+          st["fresh"] is True and by["import"].get("notice") is True
+          and by["import"]["action"] == "none"
+          and "cannot put its rules there. Rename it" in by["import"]["detail"], by["import"])
+    p9c = set_up(tmp, "linkedcopy")
+    os.replace(os.path.join(p9c, RULES_COPY), os.path.join(tmp, "linked-soul.md"))
+    os.symlink(os.path.join(tmp, "linked-soul.md"), os.path.join(p9c, RULES_COPY))
+    _, by = status(env, p9c)
+    text9 = run(env, "status", p9c).stdout
+    check("a linked copy: said, and the screen does not end 'nothing to do'",
+          by["import"].get("notice") is True and "through a link" in by["import"]["detail"]
+          and "nothing to do" not in text9, (by["import"], text9))
+    for name, text in (("leave-plain", "# My project\n"), ("leave-oldline", IMPORT)):
+        p = repo(tmp, name, {"CLAUDE.md": text})
+        run(env, "record", p, "import", "leave")
+        _, by = status(env, p)
+        check("recorded leave ({}): import none".format(name), by["import"]["action"] == "none"
+              and by["import"]["source"] == "recorded", by["import"])
+    p9d = repo(tmp, "sourcerepo", {
+        "CLAUDE.md": "@operations/CLAUDE.md\n", "operations/CLAUDE.md": "# contract\n",
+        "SYSTEM-VERSION.md": "x\n", ".claude-plugin/plugin.json": '{"name": "soul-system"}\n'})
+    _, by = status(env, p9d)
+    check("the Soul System's own repo: none, no copy", by["import"]["action"] == "none"
+          and by["import"]["value"] == "source-repo", by["import"])
 
     # 10 — a Mind nothing imports: repair; imported relative to the file: omitted
     p10 = repo(tmp, "mind", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n",
@@ -477,18 +534,19 @@ def main():
           r.returncode == 2 and "link the vault record first" in r.stderr
           and not os.path.lexists(os.path.join(p13, ".soul")), (r.returncode, r.stderr))
 
-    # 16 — a dead contract import is a repair; ~ and relative imports resolve
+    # 16 — the old rules line is a repair whether or not its path still works
     p16 = repo(tmp, "deadimport", {
         "CLAUDE.md": "@/nonexistent/plugins/cache/m/soul/3.4.0/operations/CLAUDE.md\n"})
     st, by = status(env, p16)
-    check("dead import: repair naming the path", by["import"]["action"] == "repair"
-          and "the import points at /nonexistent/plugins/cache/m/soul/3.4.0/operations/"
-              "CLAUDE.md, which does not exist" in by["import"]["detail"], by["import"])
+    check("old line, dead path: repair naming the file", by["import"]["action"] == "repair"
+          and by["import"]["detail"].startswith("CLAUDE.md still loads Soul's rules by the old "
+                                                "line"), by["import"])
     home = os.path.join(tmp, "home")
     write(os.path.join(home, "soulroot", "operations", "CLAUDE.md"), "# contract\n")
     p16b = repo(tmp, "tildeimport", {"CLAUDE.md": "@~/soulroot/operations/CLAUDE.md\n"})
     st, by = status(dict(env, HOME=home), p16b)
-    check("~ import that resolves: none", by["import"]["action"] == "none", by["import"])
+    check("old line, live ~ path: a repair too", by["import"]["action"] == "repair",
+          by["import"])
 
     # 17 — the stage is read from every instruction file; a **Phase:** block is named
     p17 = repo(tmp, "stagedot", {".claude/CLAUDE.md": IMPORT,
@@ -683,7 +741,7 @@ def main():
     r = run(envl, "status", p2, "--json", "--ask", "import", "--ask", "layout")
     st = json.loads(r.stdout) if r.returncode == 0 else {"items": []}
     by = {i["key"]: i for i in st["items"]}
-    check("--ask import/layout: warned and ignored, never a second import question",
+    check("--ask import/layout: warned and ignored, never an import question",
           r.returncode == 0 and "--ask ignores import, layout" in r.stderr
           and by.get("import", {}).get("action") == "none", (r.stderr, by.get("import")))
     r = run(envl, "status", p2, "--json", "--ask", "record")
@@ -699,7 +757,7 @@ def main():
     p29 = repo(tmp, "addlater", {"CLAUDE.md": "# notes\n", "README.md": "x\n"})
     run(env, "record", p29, "import", "add")
     st, by = status(env, p29)
-    check("recorded import add, line not written: repair, not asked again",
+    check("recorded import add, no copy yet: repair, not asked again",
           by["import"]["action"] == "repair" and ["import"] not in st["rounds"],
           (by["import"], st["rounds"]))
 
@@ -827,15 +885,32 @@ def main():
                                 ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n",
                                 ".gitignore": "CLAUDE.local.md\n"})
     st, by = status(env, p32)
-    check("CLAUDE.local.md holds the import: found, not asked",
-          by["import"]["action"] == "none" and by["import"]["value"] == "CLAUDE.local.md",
+    check("CLAUDE.local.md holds the old rules line: the repair names that file",
+          by["import"]["action"] == "repair" and by["import"]["value"] == "CLAUDE.local.md",
           by["import"])
     check("CLAUDE.local.md holds the stage: found",
           by["stage"]["action"] == "none" and by["stage"]["value"] == "pre-release", by["stage"])
     check("the Mind repair writes into CLAUDE.local.md",
           by.get("mind", {}).get("action") == "repair"
-          and "after the contract import in CLAUDE.local.md" in by["mind"]["detail"],
+          and "at the top of CLAUDE.local.md" in by["mind"]["detail"],
           by.get("mind"))
+    write(os.path.join(p32, "CLAUDE.md"), "# Public notes\n")
+    r = rules_copy(p32, "migrate")
+    st, by = status(env, p32)
+    check("... and still does once the old rules line is gone (its Stage line marks the file)",
+          r.returncode == 0 and by["import"]["action"] == "none"
+          and "at the top of CLAUDE.local.md" in by.get("mind", {}).get("detail", ""),
+          (r.stderr, by.get("mind")))
+    p32b = repo(tmp, "localmind", {"CLAUDE.local.md": "@gone/mind.md\n", "CLAUDE.md": "# P\n",
+                                   ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})
+    _, by = status(env, p32b)
+    check("a Mind import that loads nothing marks the file too",
+          "at the top of CLAUDE.local.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
+    p32c = repo(tmp, "agentsstage", {"AGENTS.md": "**Stage: released**\n",
+                                     ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})
+    _, by = status(env, p32c)
+    check("a Stage line in AGENTS.md does not: Claude Code does not read that file",
+          "at the top of CLAUDE.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
 
     # 33 — `triaged <sha>`: every hit read, none real
     p33 = repo(tmp, "triaged", {"README.md": "x\n"})
@@ -1426,7 +1501,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
         if answers:
             write(os.path.join(p, ".soul", "init.md"), answers)
         return p
-    fx = [("the Soul line in CLAUDE.md", env, fixture("fix-import", {"README.md": "x\n"})),
+    fx = [("Soul's rules file", env, fixture("fix-import", {"README.md": "x\n"})),
           ("hand-commit hooks", env,
            fixture("fix-hooks", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
                    "hand-hooks:    yes          2026-10-23\n")),
@@ -1514,7 +1589,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           r.returncode == 0 and os.path.isfile(page) and r.stdout == read(page)
           and cur not in r.stdout, r.stderr)
     cp = os.path.join(tmp, "doc-copy")
-    for rel in ("tools/init-status.py", "tools/eol.py", "tools/vault.py",
+    for rel in ("tools/init-status.py", "tools/eol.py", "tools/vault.py", "tools/rules-copy.py",
                 "docs/setup-choices.md"):
         if os.path.isfile(os.path.join(_ROOT, rel)):
             write(os.path.join(cp, rel), read(os.path.join(_ROOT, rel)))

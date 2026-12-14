@@ -28,3 +28,5 @@ runs itself, graded, from SOUL-A032 (2026-11-12).
 automation remain deferred.
 **Amended:** 2026-11-13 (v3.13.0) — `☀  ` starts the two lines a self-run distill says.
 **Amended:** 2026-12-09 (v3.22.0, PL35) — the held-changes notice names its file as a link that opens on the Body's side (the contract's Register).
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the contract is a file of its own, not an import; a
+first Mind's line goes at the top of the file `init-status.py` names.

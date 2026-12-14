@@ -25,12 +25,13 @@ nothing about the completion gate or the record's rules.
 **Where it writes.** The project's `CLAUDE.md` in the directory the session started
 in — never the Soul System source repo (unless the session is running in that repo,
 whose own `CLAUDE.md` is then the target, the same exception `/soul-capture` makes).
-When the Soul wiring (the contract import) is in `CLAUDE.local.md` — the local file,
-normally gitignored — the block goes there instead, never into a tracked public
+When Soul's lines (an existing Stage block, the Mind import, or the old line that loaded
+the rules) are in `CLAUDE.local.md` — the local file, normally gitignored — the block goes
+there instead, never into a tracked public
 `CLAUDE.md` (mining pass 3, SOUL-234). First run `git check-ignore -q CLAUDE.local.md`:
 not ignored, it may be tracked and public — say so and ask before writing there.
 The block goes directly under the `**Register:**` line if there is one, otherwise
-directly under the `@` import lines. One block per file. A nested `CLAUDE.md` — a
+directly under the `@` import lines, otherwise at the top. One block per file. A nested `CLAUDE.md` — a
 sub-deliverable with a different stage, such as a library living inside a larger
 project — may carry its own block; Claude Code loads nested files when it works in
 that directory and concatenates them with the root file.
@@ -208,8 +209,8 @@ is invisible to the model by design, so the always-on block has to carry them.
 3. **Compose the block** from the template and show it. Wait for go / edit / cancel.
 4. **Write it:** replace the existing block in place, or insert it directly under
    the `**Register:**` line, or — with no Register line — directly under the last
-   `@` import line. If `CLAUDE.md` is absent, or has neither (the import may live in
-   `.claude/CLAUDE.md`), put the block at the top of `CLAUDE.md`, creating the file
+   `@` import line. If `CLAUDE.md` is absent, or has neither (usual since 4.0.0: the
+   rules are a file of their own, `.claude/rules/soul.md`), put the block at the top of `CLAUDE.md`, creating the file
    if needed, and say so. Touch nothing else in the file. A sub-deliverable's own
    block is written by a session started in that directory; this skill never
    searches upward or downward.

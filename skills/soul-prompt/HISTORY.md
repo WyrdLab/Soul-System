@@ -15,3 +15,5 @@ unreadable in the terminal. The shape now mandates markdown (numbered parts, bul
 sections) printed unfenced so it renders; the Body chose rendering over byte-exact
 terminal copy, and declined a `.soul/prompt.md` save as premature (revisit if the
 copy-edit loop proves common). **Status:** draft, unproven in use.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the contract is read from the project's
+`.claude/rules/soul.md`.

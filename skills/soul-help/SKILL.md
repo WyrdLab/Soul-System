@@ -16,7 +16,8 @@ wants the lay of the land). Not a deep philosophy dump — point to depth, don't
 ## What to do
 
 1. **One-paragraph what-it-is.** The Soul is one plain contract the AI reads every
-   session (`operations/CLAUDE.md`, ~10 rules) plus a durable record that accumulates
+   session (~10 rules; `operations/CLAUDE.md` here, kept as a copy at
+   `.claude/rules/soul.md` in each project) plus a durable record that accumulates
    across sessions (`witness.md`, `findings/`, `ideas.md`, `amendments/`). The contract
    orients; the record remembers what a later session couldn't re-derive. The book for
    humans: `philosophy/the-soul.md`.

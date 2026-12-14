@@ -61,8 +61,8 @@ that workflow; they do not change the contract's obligations.
    Obtain the owner's consent and hold it until the shared setup plan is approved.
    When the block is already current, skip the wiring question and write.
 3. Follow shared steps 0–6. Add `--codex` to every `init-status.py status`,
-   `explain`, and `revisit` call. This leaves Claude's contract and Mind imports
-   out of the Codex plan and keeps Claude's saved import preference on revisit.
+   `explain`, and `revisit` call. This leaves Claude's rules copy and Mind import
+   out of the Codex plan and keeps Claude's saved `import` answer on revisit.
    Honor stop items and resolve duplicate records before writing. Show each
    preliminary round in order. When `plan` is present, send its complete
    `plan.prompt` field verbatim as one message, then end your turn. It includes

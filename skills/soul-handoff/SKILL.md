@@ -172,11 +172,11 @@ own record, as always.
    the rest of 1b, and never create an `upstream.md` here (SOUL-187).
 
    **The test is a lookup, not a judgement: name the file that would change.**
-   The surface is small and you can read it — your `CLAUDE.md` imports the contract
-   from the installed plugin, and the rest of it sits beside that path: the contract
-   `operations/CLAUDE.md`, every `skills/*/SKILL.md`, a doc in `operations/` or
-   `docs/` (witness-log format, completion gate, …), a `tools/*` helper, and the
-   hooks `hooks/pre-completion-verify.py`, `upkeep.py`, `secret-guard.py` and
+   The surface is small and you can read it in the installed plugin, two levels above
+   this skill's base directory: the contract `operations/CLAUDE.md` (your project's
+   `.claude/rules/soul.md` is a copy of it), every `skills/*/SKILL.md`, a doc in
+   `operations/` or `docs/` (witness-log format, completion gate, …), a `tools/*` helper,
+   and the hooks `hooks/pre-completion-verify.py`, `upkeep.py`, `secret-guard.py` and
    `codex.py`. Name one of those, or it is not upstream,
    however sharp the lesson. (The docs and `tools/*` entries were added after three
    notes in mining pass 2 correctly named an operations doc the old list left out —
@@ -188,9 +188,8 @@ own record, as always.
    engineering lessons with no Soul file to change.** (b) The lookup fails the other
    way too: `operations/CLAUDE.md` is a plausible answer to almost any
    doctrine-shaped lesson, so naming it is not enough — say what in it would change.
-   And if you are running under `claude -p`, where cross-project imports fail
-   silently and get confabulated (F038), you cannot see the surface at all: say so
-   rather than naming a file you did not read.
+   And if you cannot open that folder (a confined or headless run), you cannot see the
+   surface at all: say so rather than naming a file you did not read.
 
    **If it passes:** append it to `upstream.md` (beside `witness.md`; create the
    file if absent), in the project's own words, under a dated `### ` heading. Do

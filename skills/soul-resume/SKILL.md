@@ -22,35 +22,38 @@ source of truth; this loads them and continues.
      how many numbered rules the contract has, and what rule 3 requires. A sentinel
      must ask for something this skill does not itself contain — an earlier version
      asked you to quote rule 10's name and printed that name in this very file, so a
-     session whose import had silently failed could read the answer here and pass
+     session whose rules had silently failed to load could read the answer here and pass
      (caught by fresh-context review, 2026-08-20). Do not add the answers to this
      file; that re-breaks it.
-     If you cannot answer, the `@import` did not resolve: it names a path that does
-     not exist on this machine, or the external-import approval dialog was declined
-     once and will not ask again, or this is a `claude -p` run where cross-project
-     imports fail silently and get confabulated (SOUL-F038). Say which, and do not
-     proceed as if doctrine were loaded. Confabulation is the expected failure —
-     a plausible answer that is wrong reads exactly like a correct one, so if you
-     are not certain the text is in context, treat that as a NO.
+     If you cannot answer, the rules did not load. They live in `.claude/rules/soul.md`,
+     a copy Soul writes and keeps current at session start (ADR 0002). `python3
+     <root>/tools/rules-copy.py status .` says which it is (`<root>` is two levels above
+     this skill's base directory): the copy is missing, was changed by hand, or is
+     another tool's file; or an older project still loads the rules by a line in
+     `CLAUDE.md` whose path may be gone, or whose one-time approval dialog was declined;
+     or `import: leave` keeps them out on purpose. If it says `current`, the copy may
+     have been written after this session loaded its rules: a new session has them. Say
+     which, and do not proceed as if doctrine were loaded. Confabulation is the
+     expected failure — a plausible answer that is wrong reads exactly like a correct
+     one, so if you are not certain the text is in context, treat that as a NO.
    - **Vault link?** Only if a vault is in play — `.soul` is a link (`test -L .soul`),
      or this machine names one (`vault.py where` exits 0): run
-     `python3 <root>/tools/vault.py check .` (`<root>` is two levels above this
-     skill's base directory). Exit 1 means a problem — report its one line: BROKEN
-     (the vault folder is missing; fix: clone the vault there, or re-run
+     `python3 <root>/tools/vault.py check .`. Exit 1 means a problem — report its one
+     line: BROKEN (the vault folder is missing; fix: clone the vault there, or re-run
      `/soul-init`) or TWO COPIES (the project and the vault each hold a record — the
      owner picks which is current). A broken link hides every file behind it — the
      whole record, or only `.soul/` for a sidecar link (`--sidecar`: the record
      stays at the project root) — and git stays quiet, and the completion gate
-     stays on only if `CLAUDE.md` carries the Soul import (the I079 link test,
-     2026-10-22). With no record here, it also says when
-     the vault already holds this project's record and only the link is missing (a
-     fresh clone).
+     stays on only through the rules copy or a Soul marker in an instruction file (the
+     next item but one). With no record here, it also says when the vault already
+     holds this project's record and only the link is missing (a fresh clone).
    - **Stores found?** Name where they are — project root or `.soul/`. Both are
      valid; a project with neither has never been initialized.
    - **Gate armed?** Check exactly what the hook checks — `_is_soul_project()` in
      `hooks/pre-completion-verify.py`, which scopes on **`witness.md` or
-     `.soul/witness.md`, or a specific Soul marker in `CLAUDE.md`,
-     `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, or `AGENTS.override.md`**.
+     `.soul/witness.md`, a specific Soul marker in `CLAUDE.md`, `CLAUDE.local.md`,
+     `.claude/CLAUDE.md`, `AGENTS.md`, or `AGENTS.override.md`, or a
+     `.claude/rules/soul.md` whose first line is Soul's own header**.
      Nothing else counts. In particular `.soul/events.jsonl` proves only that the
      gate fired at some point in the past, NOT that it still scopes — a project that
      later deleted its `CLAUDE.md` keeps a stale event log and would report armed
@@ -60,8 +63,11 @@ source of truth; this loads them and continues.
      nothing imports it, or the import path is wrong. An `@` path resolves against
      the file that holds it, so `@.soul/mind.md` written into `.claude/CLAUDE.md`
      points at `.claude/.soul/mind.md` — MODEL-TEST's Mind sat unloaded
-     that way, invisible to the checks above (mining pass 2, SOUL-202). Same
-     confabulation caution as the contract sentinel. No `mind.md`: say nothing.
+     that way, invisible to the checks above (mining pass 2, SOUL-202). With a vault
+     link the path also leads outside the project: the approval dialog may have been
+     declined once and will not ask again, or this is a `claude -p` run, where such imports fail
+     silently and get confabulated (SOUL-F038). Same confabulation caution as the
+     contract sentinel. No `mind.md`: say nothing.
 
    Report only what is BROKEN — one line, and the repair is `/soul-init`, which is
    idempotent and backfills whatever is missing. All green: say "wiring ok" and

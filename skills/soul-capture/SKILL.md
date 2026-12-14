@@ -77,7 +77,7 @@ search upward). Two layouts are valid and you must detect, never assume:
 If neither exists, create the `.soul/` form — a freshly `soul-init`'d or
 hand-wired project may have no store yet, and its absence never means "write
 elsewhere." **Never write the record into the Soul System source repo** (where the
-imported contract and skills physically live) — that is the bug this rule
+contract and skills come from) — that is the bug this rule
 prevents. *Exception:* when the current project **is** the Soul System repo, that
 repo's own record is the target.
 

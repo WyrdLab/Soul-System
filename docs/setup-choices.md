@@ -7,7 +7,7 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
 ## How it goes
 
 1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/init.md` inside the project, so a setting you answered before is not asked again.
-2. A few projects get a short question first: for example, whether to add Soul's line to a `CLAUDE.md` you already have.
+2. A few projects get a short question first: for example, whether to use a log of decisions you already keep in another folder.
 3. Then one dialog shows the plan: a line for each setting never answered, saying what it is and what Soul would do. When where Soul's log lives is not settled, that question is in the same dialog.
 4. The dialog asks: "Here is the rest of the setup I'd make. Nothing is written until you say go. What next?"
    - **Use default setup**: Writes the setup shown in the plan.
@@ -100,7 +100,7 @@ Hand-commit hooks and the history scan are not set up by the default setup; the 
 
 Some things need no question: they follow from answers already given, or from what Soul finds in the project. The plan names them on its "Also fixes" line ("Also sets up" in a project new to Soul).
 
-- **The Soul line in CLAUDE.md**: The one line that loads Soul's rules is added to CLAUDE.md (made if missing), or pointed at where Soul is now.
+- **Soul's rules file**: Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **Hand-commit hooks**: Hooks you chose before are put back, or pointed at where Soul is now.
 - **The project-notes import**: A line is added so Claude reads the project notes (mind.md).
 - **The record's git state**: The log is committed, or kept out of git, as your answer says.

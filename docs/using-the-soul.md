@@ -20,19 +20,29 @@ verify hook trust and operation before relying on automatic completion reminders
 
 Run `/soul-init` in your project. The first time, it shows the whole setup it would
 make as one plan, before it writes anything: each line says what the thing is and what
-Soul would do. (If the project already has a `CLAUDE.md`, it first asks whether
-to add the Soul line to it.) One question waits for you — where Soul's log of the project's decisions
+Soul would do. One question waits for you — where Soul's log of the project's decisions
 and ideas lives (in the repo's git, in a private vault, or only on this machine) — and
 then you choose *Use default setup*, *Modify setup*, *Explain a line* or *Not now*. The
 defaults leave the stage unset (treated as released), list no private names, keep
 upkeep on and fix line endings; *Modify setup* changes any of them. Each choice is
-explained in [Setup choices](setup-choices.md). On go, it writes one import line into
-your `CLAUDE.md`, creates two empty record files, `.soul/ideas.md` and
+explained in [Setup choices](setup-choices.md). On go, it puts a copy of the rules at
+`.claude/rules/soul.md` (your `CLAUDE.md` is left alone), creates two empty record files, `.soul/ideas.md` and
 `.soul/witness.md`, and keeps your answers in `.soul/init.md`.
 Running it again asks only what is new. To change an answer, name it:
 `/soul-init revisit record` (or `stage`, `names`, …) asks that question again. If your project already keeps its record at its root, it stays there; both
-layouts work. Automated runs (`claude -p`) do not load the rules by import: pass them
-with `--append-system-prompt-file <soul-system>/operations/CLAUDE.md`.
+layouts work.
+
+**The rules file.** Claude Code loads `.claude/rules/soul.md` by itself, in automated
+runs (`claude -p`) and in sessions started in a subfolder too. Each session start brings it up to date
+with the installed plugin, and git ignores it, so it never shows up among your changes.
+Put your own rules in `CLAUDE.md`, not here: Soul never overwrites a file you changed, so
+an edited copy stops updating. Each session then says so, and deleting the file brings
+the current rules back. To keep Soul's rules out of a project altogether, ask for that
+(it is kept as `import: leave` in `.soul/init.md`) and delete the file. If you remove the
+plugin, the file stays and keeps loading until you delete it.
+
+A project set up before 4.0.0 loads the rules by a line in `CLAUDE.md` instead; run
+`/soul-init` once to replace it.
 
 Findings and amendments are NOT created locally. Those are records of changes to
 the Soul System itself and live upstream; anything your project learns about the

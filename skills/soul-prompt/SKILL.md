@@ -46,15 +46,17 @@ never merged.
    in doubt, spawn. A wasted subagent costs a few thousand tokens; a rewrite the Body
    needed and did not get costs a whole misdirected task.
 
-3. **Resolve the doctrine paths.** Read the project's root `CLAUDE.md` (small) and take
-   the absolute paths from its import lines — typically `<soul-root>/operations/CLAUDE.md`
-   and a project-local `mind.md`. Pass **paths**, not pasted content: the subagent reads
+3. **Resolve the doctrine paths.** The contract is the project's `.claude/rules/soul.md`
+   (Soul's own copy; in a project not yet re-run through `/soul-init`, the
+   `operations/CLAUDE.md` path in an import line of its `CLAUDE.md`). Read the project's
+   root `CLAUDE.md` (small) and take the paths from its import lines, typically a
+   project-local `mind.md`. Make each path absolute. Pass **paths**, not pasted content: the subagent reads
    them itself, which keeps them out of this session's context and makes a bad path fail
    loudly instead of silently. That is the SOUL-F038 lesson applied — an `@`-import into
    a foreign context can vanish and get confabulated at ~43%; an explicit `Read` either
    returns the file or errors.
 
-   If the project has no Soul import (a non-Soul project), fall back to whatever project
+   If the project has neither (a non-Soul project), fall back to whatever project
    context exists — `CLAUDE.md`, `AGENTS.md`, `README.md` — and say in the reply that the
    doctrine was not found, so the Body knows the artifact is less informed than usual.
 

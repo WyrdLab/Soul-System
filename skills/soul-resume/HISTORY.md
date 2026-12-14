@@ -22,3 +22,6 @@ not run through plan-status, and a link is not fetched.
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — a `lead:` line: read the lead repo's cursor
 and plan (say which; its relative paths read from the lead's folder), and this repo's own
 witness tail.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at `.claude/rules/soul.md`: the
+wiring check says why it might not be loaded (`rules-copy.py status`), and the gate list
+names it.

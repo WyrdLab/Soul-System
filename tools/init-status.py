@@ -39,7 +39,8 @@ Exit 0 ok, 1 doc --check found a difference, 2 usage or error. Set SOUL_INIT_NO_
 to skip the `gh` visibility lookup (the tests do, so they never reach the network).
 
 Values the skill records, per key (the option `value` fields in QUESTIONS):
-  import add|leave · vault-link link (recorded after linking; "Not now" is not
+  import add|leave (never asked since 4.0.0: `leave` keeps Soul's rules out of the
+  project, `add` is an older run's answer and changes nothing) · vault-link link (recorded after linking; "Not now" is not
   recorded) · sidecar move|keep (move recorded after linking) · record git|local|vault ·
   public yes|no (still read, never asked) · names none|listed · hand-hooks yes|no ·
   history-scan `clean <sha12>`|`findings <sha12>`|`triaged <sha12>`|declined ·
@@ -60,6 +61,7 @@ Values the skill records, per key (the option `value` fields in QUESTIONS):
 
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -74,6 +76,10 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 import eol  # noqa: E402  (tools/eol.py — line-endings facts)
 import vault as vaultlib  # noqa: E402  (tools/vault.py — where / check)
+_spec = importlib.util.spec_from_file_location(
+    "rules_copy", os.path.join(_HERE, "rules-copy.py"))
+rulescopy = importlib.util.module_from_spec(_spec)  # tools/rules-copy.py — the `import` item
+_spec.loader.exec_module(rulescopy)
 
 LAYOUT = os.path.join(_HERE, "layout-cleanup.py")
 GUARD = os.path.join(ROOT, "hooks", "secret-guard.py")
@@ -91,11 +97,10 @@ CLAUDE_INIT_ITEMS = ("import", "mind")
 NOT_INIT = ("plan",)
 # The status screen's name for a key, where the key alone misleads: `plan` sat on the
 # same screen as "The plan", the setup plan (v3.19.0, PL23). JSON keys never change.
-LABELS = {"plan": "plan.md setting", "lead": "lead repo"}
-# CLAUDE.local.md: the gitignored local file; a project going public keeps its wiring
-# there, and /soul-init then writes there, never into a tracked CLAUDE.md (mining pass 3,
-# SOUL-234; tools/dispatch.py already read it).
-IMPORTERS = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "AGENTS.md", "CLAUDE.local.md")
+# `import` is Soul's rules copy since 4.0.0 (docs/adr/0002-rules-copy.md); the key keeps
+# the name recorded answers use.
+LABELS = {"import": "rules", "plan": "plan.md setting", "lead": "lead repo"}
+IMPORTERS = rulescopy.IMPORTERS  # the instruction files, in order
 STORES = ("witness.md", "ideas.md")
 HOOKS = ("pre-commit", "commit-msg", "pre-push")
 HOOK_MARK = "Soul System secret check"
@@ -104,7 +109,7 @@ HOOK_MARK = "Soul System secret check"
 LAYOUT_SKIP = (".soul/init.md", ".soul/private-names.txt")
 EXTRAS = ("hand-hooks", "history-scan", "line-endings")
 MAIN = ("record", "stage", "names", "upkeep")
-SINGLE = ("vault-link", "import", "existing-store", "layout", "sidecar")
+SINGLE = ("vault-link", "existing-store", "layout", "sidecar")
 SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a sidecar
 
 LINE_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]+(.*?)(?:[ \t]+(\d{4}-\d{2}-\d{2}))?[ \t]*$")
@@ -250,17 +255,6 @@ QUESTIONS = {
             {"value": "yes", "label": "Yes", "description": None},  # the member's own
             {"value": "no", "label": "No",
              "description": "not asked again; /soul-init revisit to change"},
-        ],
-    },
-    "import": {
-        "group": "single", "multi": False,
-        "text": "Add the Soul line to your existing CLAUDE.md?",
-        "options": [
-            {"value": "add", "label": "Add it",
-             "description": "one line at the top loads the Soul's rules; your notes stay as "
-                            "they are"},
-            {"value": "leave", "label": "Leave it",
-             "description": "nothing changes; the Soul stays off in this project"},
         ],
     },
     "vault-link": {
@@ -510,17 +504,33 @@ def _imports(project):
     return out
 
 
+def _home(project, old, imports):
+    """The instruction file Soul's other lines (the Mind import) go into: the one holding
+    the old rules line, else one already holding a Mind import or a Stage line, else
+    CLAUDE.md. A project going public keeps its wiring in the gitignored CLAUDE.local.md,
+    and a line put into a tracked CLAUDE.md there would publish it (mining pass 3,
+    SOUL-234). Never AGENTS.md for its Stage line: Claude Code does not read that file,
+    so a Mind import in it loads nothing."""
+    minds = [f for f, target, _ in imports
+             if os.path.basename(target) == "mind.md" and f != "AGENTS.md"]
+    stages = [f for f in IMPORTERS if f != "AGENTS.md" and any(
+        STAGE_RE.match(ln) for ln in (_read(os.path.join(project, f)) or "").splitlines())]
+    return (old + minds + stages + ["CLAUDE.md"])[0]
+
+
 def gather(project):
     c = {"project": project}
     c["answers"] = read_answers(project)[1]
     c["git"] = _git(project, "rev-parse", "--is-inside-work-tree") == "true"
     c["top"] = _git(project, "rev-parse", "--show-toplevel") if c["git"] else None
     c["imports"] = _imports(project)
-    contract = [i for i in c["imports"] if ("/" + i[1]).endswith("/operations/CLAUDE.md")]
-    c["importer"], c["import_target"], c["import_real"] = contract[0] if contract else (None,) * 3
+    c["rules"] = rulescopy.inspect(project)
+    old = c["rules"]["files"]  # the files still holding the old rules line
     c["stores"] = [p for p in STORES + tuple(os.path.join(".soul", s) for s in STORES)
                    if os.path.isfile(os.path.join(project, p))]
-    c["fresh"] = not c["importer"] and not c["stores"]
+    copied = c["rules"]["state"] in ("current", "stale", "newer", "edited")
+    c["fresh"] = not old and not copied and not c["stores"]
+    c["home"] = _home(project, old, c["imports"])
     # A sidecar link (vault.py link --sidecar): only .soul/ is in the vault; the record
     # stays at the project root, so its state is read there as if nothing were linked.
     c["sidecar"] = (os.path.islink(os.path.join(project, ".soul"))
@@ -535,26 +545,29 @@ def gather(project):
 # ---------------------------------------------------------------- the decisions
 
 def check_import(c):
+    """Soul's rules in this project: the copy at .claude/rules/soul.md (tools/rules-copy.py
+    works out its state; docs/adr/0002-rules-copy.md)."""
     rec = c["answers"].get("import")
-    if c["importer"]:
-        if not os.path.isfile(c["import_real"]):  # a dead import fails silently (F038)
-            return _item("import", "repair", c["importer"], None, "inferred", "{}: the import "
-                         "points at {}, which does not exist — rewrite it to the current Soul "
-                         "root (skill: import).".format(c["importer"], c["import_target"]))
-        return _item("import", "none", c["importer"], None, "inferred", "{} imports the "
-                     "contract ({}).".format(c["importer"], c["import_target"]))
-    claude = [p for p in IMPORTERS[:2] if os.path.isfile(os.path.join(c["project"], p))]
-    if not claude:
-        return _item("import", "repair", detail="No CLAUDE.md here — the skill creates one "
-                                                "holding the import line (skill: import).")
-    if rec and rec[0] == "leave":
-        return _recorded("import", rec, detail="You chose to leave {} without the Soul line."
-                         .format(claude[0]))
-    if rec and rec[0] == "add":  # answered this run; the line is written in step 4
-        return _recorded("import", rec, "repair", "Recorded add; the import line is not "
-                         "written in {} yet (skill: import).".format(claude[0]))
-    return _item("import", "ask", detail="{} exists without the Soul import line."
-                 .format(claude[0]))
+    st, detail = c["rules"]["state"], c["rules"]["detail"]
+    detail = detail[0].upper() + detail[1:]
+    if rec and rec[0] == "leave" and st in ("old-import", "left"):
+        # The owner's no holds over an old line too: it is theirs to take out.
+        return _recorded("import", rec, detail=detail)
+    if st == "old-import":
+        return _item("import", "repair", ", ".join(c["rules"]["files"]), None, "inferred",
+                     "{} Write the copy, then take the old line out (`rules-copy.py migrate`; "
+                     "skill: import).".format(detail))
+    if st in ("missing", "stale"):
+        return _item("import", "repair", detail=detail + " Write the rules copy "
+                     "(`rules-copy.py write`; skill: import).")
+    if st in ("edited", "foreign", "unsafe"):
+        # Nothing to repair or ask: only the owner can settle it, so the line is marked
+        # for them rather than left among the settled ones.
+        it = _item("import", detail=detail)
+        it["notice"] = True
+        return it
+    return _item("import", "none", rulescopy.COPY if st != "source-repo" else st, None,
+                 "inferred", detail)
 
 
 def _vault_holds(c, target):
@@ -821,7 +834,7 @@ def check_hand_hooks(c):
 
 
 # Files /soul-init itself writes. A later commit touching only these is not new work
-# to scan: recording the scan, then committing init's own edits (the import line, a
+# to scan: recording the scan, then committing init's own edits (the Mind import, a
 # stage block, an ignore line), must not make the next run ask again.
 INIT_FILES = (".soul/init.md", "CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".gitignore")
 
@@ -873,7 +886,7 @@ def check_history_scan(c):
 def check_stage(c, *, codex=False):
     # Every instruction file: /soul-stage writes root CLAUDE.md (AGENTS.md in a Codex-only
     # project; CLAUDE.local.md when the wiring is there), which need not be the file
-    # holding the import.
+    # the Mind import is in.
     # Codex reads the same files in the same order, so a Stage kept in CLAUDE.local.md
     # is found and never asked again into a tracked CLAUDE.md (review of the Codex
     # branch); a non-empty AGENTS.override.md takes AGENTS.md's place, because Codex
@@ -1005,10 +1018,10 @@ def check_mind(c):
     loaded = {real for _, _, real in c["imports"]}
     if any(os.path.realpath(os.path.join(p, m)) in loaded for m in minds):
         return None
-    f = c["importer"] or "CLAUDE.md"
+    f = c["home"]
     rel = os.path.relpath(os.path.join(p, minds[0]), os.path.dirname(os.path.join(p, f)))
     return _item("mind", "repair", minds[0], None, "inferred", "{} exists but nothing imports "
-                 "it — add `@{}` after the contract import in {} (skill: mind)."
+                 "it — add `@{}` at the top of {} (skill: mind)."
                  .format(minds[0], rel.replace(os.sep, "/"), f))
 
 
@@ -1176,8 +1189,8 @@ def render_question(key, public=None, vault=None, path=None, n=None, members=(),
 
 
 # Keys --ask may force: a choice the owner can sensibly make again. The rest
-# (import, vault-link, existing-store, layout) are asked only when the files call for
-# it — forcing them asks about something that is not there (a second import line).
+# (vault-link, existing-store, layout) are asked only when the files call for it —
+# forcing them asks about something that is not there. `import` is never asked.
 FORCEABLE = ("record", "names", "hand-hooks", "history-scan", "stage", "line-endings",
              "upkeep")
 
@@ -1312,9 +1325,10 @@ EXTRA_NO = {
 }
 # The "Also fixes" line: each repair in everyday words, then its explanation.
 REPAIRS = (
-    ("import", "the Soul line in CLAUDE.md",
-     "The one line that loads Soul's rules is added to CLAUDE.md (made if missing), or "
-     "pointed at where Soul is now."),
+    ("import", "Soul's rules file",
+     "Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, "
+     "git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load "
+     "them is taken out."),
     ("hand-hooks", "hand-commit hooks",
      "Hooks you chose before are put back, or pointed at where Soul is now."),
     ("mind", "the project-notes import",
@@ -1693,8 +1707,8 @@ def doc_text():
         "1. Soul looks at the project and works out what is already in place. Your "
         "answers are kept in `.soul/init.md` inside the project, so a setting you "
         "answered before is not asked again.",
-        "2. A few projects get a short question first: for example, whether to add "
-        "Soul's line to a `CLAUDE.md` you already have.",
+        "2. A few projects get a short question first: for example, whether to use a "
+        "log of decisions you already keep in another folder.",
         "3. Then one dialog shows the plan: a line for each setting never answered, saying "
         "what it is and what Soul would do. When where Soul's log lives is not settled, "
         "that question is in the same dialog.",
@@ -1859,12 +1873,17 @@ def print_text(st):
     items = st["items"]
     by = {i["key"]: i for i in items}
     stops = [i for i in items if i["action"] == "stop"]
-    done = [i for i in items if i["action"] == "none"]
+    notices = [i for i in items if i.get("notice")]
+    done = [i for i in items if i["action"] == "none" and i not in notices]
     repairs = [i for i in items if i["action"] == "repair"]
     print("/soul-init status: {}{}".format(st["project"], " (fresh)" if st["fresh"] else ""))
     if stops:
         print("\nStop")
         for i in stops:
+            print("  {}: {}".format(LABELS.get(i["key"], i["key"]), i["detail"]))
+    if notices:
+        print("\nFor you to settle")
+        for i in notices:
             print("  {}: {}".format(LABELS.get(i["key"], i["key"]), i["detail"]))
     if done:
         print("\nAll set")
@@ -1904,7 +1923,7 @@ def print_text(st):
                 print("    - {} — {}{}".format(o["label"], o["description"],
                                               "  (recommended)" if j == q["recommended"]
                                               else ""))
-    if not repairs and not st["rounds"] and not stops and not plan:
+    if not (repairs or st["rounds"] or stops or notices or plan):
         print("\nAll set — nothing to do.")
 
 
@@ -1935,7 +1954,7 @@ def main():
     v.add_argument("keys", nargs="*")
     for command in (s, e, v):
         command.add_argument("--codex", action="store_true",
-                             help="leave Claude instruction imports to Claude Code")
+                             help="leave Claude's rules copy and Mind import to Claude Code")
     try:
         args = ap.parse_args()
     except SystemExit as exc:

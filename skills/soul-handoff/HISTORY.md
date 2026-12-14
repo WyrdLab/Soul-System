@@ -61,3 +61,5 @@ instead of "add a line"; the header date is read from the clock, never estimated
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — with a `lead:` line the plan and cursor are
 the lead repo's: plan-status, the link test and the sync run on the lead's path, and no
 cursor or plan offer is written in the inner repo; entries stay in this repo's record.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — step 1b finds Soul's files from this skill's own
+folder, since `CLAUDE.md` no longer names the plugin's path.

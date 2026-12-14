@@ -39,3 +39,7 @@ step changes something; `layout`: `apply` untracks a tracked file it moves into 
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — in a repo inside another Soul project (the
 first parent folder whose `.soul` holds a record), ask once whether that project keeps
 this repo's plan and cursor; recorded as `lead: <path>` or `lead: off`.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at
+`.claude/rules/soul.md`, kept current at session start; no rules line goes into
+`CLAUDE.md` any more, the question about it is gone, and `rules-copy.py migrate`
+replaces a line an older run wrote. Reverses "do not vendor a copy into the project".

@@ -19,3 +19,5 @@ numbers in the block; the block goes in `CLAUDE.local.md` when the wiring is the
 **Status:** active.
 **Amended:** 2026-12-08 (v3.18.0, SOUL-I103) — the stage-change entry's `Decision`
 TYPE is now one of the format's eight words, no longer an addition to its list.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — with no `@` import line in `CLAUDE.md` (usual now
+that the rules are a file of their own) the block goes at the top.

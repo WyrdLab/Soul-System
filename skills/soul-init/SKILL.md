@@ -1,6 +1,6 @@
 ---
 name: soul-init
-description: Bring the current project under the Soul System, or check one that already is — wires a live contract reference into the host's project instructions, keeps the project's record (in git, local, or a Soul vault behind a `.soul` link), repairs what broke on this machine, and asks only the decisions never answered, remembering every answer in `.soul/init.md`.
+description: Bring the current project under the Soul System, or check one that already is — puts Soul's rules into the project as a file that keeps itself current, keeps the project's record (in git, local, or a Soul vault behind a `.soul` link), repairs what broke on this machine, and asks only the decisions never answered, remembering every answer in `.soul/init.md`.
 disable-model-invocation: true
 ---
 
@@ -40,37 +40,40 @@ symlink to the cloned repo (SOUL-F029); a plugin-installed skill resolves to the
 plugin's installed copy, which ships the whole repo — so **plugin install +
 `/soul-init` is a complete setup with no clone**. Below, `<root>` is that path.
 
-**Version-pin guard (measured on the first live install):** a plugin-cache root
-looks like `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/` — that path
-DIES at the next plugin update, and a dead `@import` fails silently (F038). When the
-root matches that pattern, prefer the UNVERSIONED marketplace clone —
-`~/.claude/plugins/marketplaces/<marketplace>/` — if it contains
-`operations/CLAUDE.md`; it is updated in place. If only the versioned path exists,
-use it but TELL the Body: "this import is pinned to plugin version <v>; re-run
-/soul-init after plugin updates." Wherever a path is written into the project (the
-import line, the hook script), `<root>` means the root this guard chose.
+**Version-pin guard (measured on the first live install)** — for the hand-commit
+hooks, the one place a project still names this path (the rules are a copy since
+4.0.0, below). A plugin-cache root looks like
+`~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`, and that path DIES after
+a plugin update. When the root matches that pattern, prefer the UNVERSIONED
+marketplace clone — `~/.claude/plugins/marketplaces/<marketplace>/` — if it contains
+`operations/CLAUDE.md`; it is updated in place. If only the versioned path exists, use
+it: session start corrects the path after an update (`tools/rules-copy.py`, the same
+choice). In the hook script, `<root>` means the root this guard chose.
 
-**Write the import path home-relative.** CLAUDE.md `@` imports accept absolute and
-relative paths, resolve relative ones against the importing file, and support `~/`;
-they do **not** expand environment variables, so there is no `${CLAUDE_PLUGIN_ROOT}`
-option (Claude Code's memory documentation, verified 2026-08-20). So replace a
-literal home prefix with `~`: `/home/<user>/.claude/plugins/...` →
-`@~/.claude/plugins/...`. Five of six adopting projects carried the hard-coded form
-and worked only on the machine that wrote them (2026-08-20 retrospective).
+**VERIFY before writing:** the root must contain `operations/CLAUDE.md` (resolve
+symlinks first, e.g. `realpath`). If it does not, say so and ask the Body where the
+Soul System lives.
 
-**VERIFY before writing:** the chosen root must contain `operations/CLAUDE.md`
-(resolve symlinks first, e.g. `realpath`). If it does not, say so and ask the Body
-where the Soul System lives — never write an import line you have not verified.
+**The rules are a copy in the project** ([ADR 0002](../../docs/adr/0002-rules-copy.md)):
+`.claude/rules/soul.md`, the exact text of `operations/CLAUDE.md` under one header line,
+which Claude Code loads by itself. `tools/rules-copy.py` writes it, has git ignore it,
+and refreshes it at session start; never write or edit it by hand. *This reverses the
+old rule here, "do not vendor a copy into the project; a copy never receives contract
+upgrades":* a copy that session start refreshes does receive them, while the line it
+replaces (an `@` import in `CLAUDE.md` of a path in the plugin's install folder) went
+stale and then stopped loading with no warning once an update removed that folder. The
+copy also loads in a session started in a subfolder (4 of 4, against 0 of 4 for a line
+in `CLAUDE.md`) and under `claude -p` (both measured 2026-12-14, ADR 0002). An automated
+run with no project folder, such as an eval case, still needs
+`--append-system-prompt-file <root>/operations/CLAUDE.md` (SOUL-F038).
 
-**The external-import dialog.** An import that resolves outside the project is
-"external", and Claude Code shows a one-time approval dialog. Per the
-documentation: *"If you decline, the imports stay disabled and the dialog doesn't
-appear again."* One mis-click silences the contract for good, and it looks exactly
-like a session that ignores doctrine (`/soul-resume` step 0 catches it). **Headless
-runs never get the dialog**: under `claude -p` this import did not load in 3 of 3
-sentinel runs (2026-10-19, Claude Code 2.1.303); automated runs need
-`--append-system-prompt-file <root>/operations/CLAUDE.md` (SOUL-F038). Do not
-vendor a copy into the project; a copy never receives contract upgrades.
+**The outside-files dialog** now concerns only a Mind reached through a vault link: the
+rules are inside the project and ask for nothing. `@.soul/mind.md` then resolves outside
+the project, and Claude Code shows a one-time approval dialog. Per its documentation:
+*"If you decline, the imports stay disabled and the dialog doesn't appear again."* One
+mis-click keeps the Mind out for good, with no warning (`/soul-resume` step 0 catches
+it). Headless runs (`claude -p`) never get the dialog; an import from outside the project
+did not load in 3 of 3 such runs (2026-10-19, Claude Code 2.1.303).
 
 ## What to do
 
@@ -95,6 +98,10 @@ or to report a problem. The tool calls already show the work.
    minutes (over 2 measured, SITE-WATCH): run it once, reuse that output until a step
    changes something (`--choose`, step 5), and tell the owner why it is slow.
 
+   An item with `notice: true` is something only the owner can settle (a rules file
+   changed by hand, or a `soul.md` that is not Soul's): say its `detail` once, before the
+   questions, and go on. Never edit, rename or delete that file yourself.
+
 2. **Stop items first.** Show each one's `detail` and end the run there: TWO COPIES
    (which record is current is the owner's call — do not scaffold or link until they
    decide); a vault named on this machine but not cloned, or a `.soul` link pointing
@@ -107,7 +114,7 @@ or to report a problem. The tool calls already show the work.
    for word**; add "(Recommended)" only to the option at index `recommended` (null:
    none); `multi: true` allows several. Never reword, add or drop an option.
    1. **`rounds`, in order**, one `AskUserQuestion` call each: the single questions
-      whose answer shapes the setup (`vault-link`, `import`, `existing-store`,
+      whose answer shapes the setup (`vault-link`, `existing-store`,
       `sidecar`, `layout`) and any key the owner asked to revisit (step 0). Hold the
       answers. Two of them are orders, not answers, and are carried out at once:
       `vault-link` *Link it* (link, then record `link`) and `sidecar`'s *Move it to the
@@ -186,9 +193,8 @@ or to report a problem. The tool calls already show the work.
    next section.
    1. **Line endings first** (a yes, or a repair), while nothing else has touched
       tracked files: `eol.py fix` refuses when tracked files have other edits.
-   2. **The files:** `import` (create `CLAUDE.md`; add the line; or rewrite an import
-      whose path no longer exists — e.g. a plugin version folder an update removed —
-      to `<root>`), `existing-store`, `record` (the scaffold and `.gitignore` lines,
+   2. **The files:** `import` (write the rules copy, or replace the old rules line with
+      it), `existing-store`, `record` (the scaffold and `.gitignore` lines,
       or the fix a disagreeing record's detail names), `mind`, `hand-hooks` (install
       the missing ones; repair a Soul hook as its detail says), the `names`
       file.
@@ -196,13 +202,15 @@ or to report a problem. The tool calls already show the work.
    4. **The vault move**, if that was the answer, so the stage entry and the names
       file move with the record; then `vault.py sync .` (below).
    5. **One commit**, when the record is in git: what this run wrote — the record
-      files, `.gitignore`, the `CLAUDE.md` lines, the stage block — named in the
+      files, `.gitignore`, the Mind import, the stage block, and a `CLAUDE.md` the old
+      rules line was taken out of (never the rules copy: git ignores it) — named in the
       report (the owner chose git; a record neither committed nor ignored is one
       `git add -A` from an accidental commit).
    6. **The history scan last**, so it covers every commit this run made.
 
    A repair that changes tracked files the owner did not choose (untracking a
-   record) is put to the owner first, in one line, with the detail as the reason.
+   record; taking the old rules line out of a tracked `CLAUDE.md`) is put to the owner
+   first, in one line, with the detail as the reason.
 
 5. **Check.** Run `status` again. Nothing should be left to repair or ask; if
    something is, say what and why.
@@ -216,9 +224,6 @@ or to report a problem. The tool calls already show the work.
      up — only the ones that applied), and that `/soul-init revisit <key>` changes any;
    - a vault with no remote: `vault.py sync .` printed `NOT PUSHED` — the vault is one
      copy on this disk until it has a private remote;
-   - the import is pinned to a plugin version (the version-pin guard);
-   - `CLAUDE.md` itself is gitignored: a fresh clone loads no contract — a choice,
-     not a gap; let the owner confirm;
    - gitleaks missing: the credential check is not running until it is installed;
    - a public repo with a GitHub remote (no remote: say nothing): whether push
      protection is on —
@@ -234,12 +239,13 @@ or to report a problem. The tool calls already show the work.
      nothing: its CLI refreshes Git marketplaces at start. The Body asked for this
      line, 2026-12-07: the owner turns updates on, Soul only says how.
 
-   **The outside-files dialog goes in the bottom line on the run that wrote the
-   import or moved the record into the vault** — as its own 🙋 item ("approve the
-   outside-files dialog the next session shows; declining turns it off for good"),
-   not only in the body. A session once never told the owner about it at all
-   (SOUL-218); a required bottom-line item is harder to drop than a bullet. On a
-   re-run that wrote neither, leave it out: the dialog has already been shown.
+   **The outside-files dialog goes in the bottom line on the run after which a Mind is
+   loaded through a vault link for the first time** (this run moved the record into the
+   vault and a `mind.md` is imported, or added the Mind import with `.soul` a link) — as
+   its own 🙋 item ("approve the outside-files dialog the next session shows; declining
+   keeps the project notes from loading, for good"), not only in the body. A session once
+   never told the owner about it at all (SOUL-218); a required bottom-line item is harder
+   to drop than a bullet. On any other run leave it out: nothing asks.
 
    *Why short:* the owner, on the v3.6.0 live trial (2026-10-26): "is soul-init,
    logs are still pretty verbose and i'm not sure as a user i wound understand what
@@ -248,15 +254,25 @@ or to report a problem. The tool calls already show the work.
 
 ## How each answer is carried out
 
-**`import`** — the contract import. No `CLAUDE.md`: create it holding only the
-import line, `@<root>/operations/CLAUDE.md` (home-relative). An existing `CLAUDE.md`
-without it is the owner's file: on *Add it*, put the line at the top and change
-nothing else; *Leave it* writes nothing. The wording is plain by default and the
-contract carries that default, so nothing else is written (the `fluent` register
-was dropped in v3.6.0, SOUL-A030).
-**Wiring in `CLAUDE.local.md`** (status names it as the importer): write the Mind
-import and the Stage block there too, never into a tracked `CLAUDE.md` — in a repo
-going public that would publish them (mining pass 3, SOUL-234). First run `git
+**`import`** — Soul's rules (the key keeps its old name, because recorded answers use
+it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the detail names:
+- *`rules-copy.py write`*: run `python3 <root>/tools/rules-copy.py write .`. Exit 1 says
+  why nothing was written: relay that line.
+- *`rules-copy.py migrate`* (an instruction file still holds the old line that loaded the
+  rules): run `python3 <root>/tools/rules-copy.py migrate . --dry-run`. When it names a
+  file tracked by git, put that to the owner first, in one line ("CLAUDE.md no longer
+  needs the line that loads Soul's rules; take it out?"); a no leaves everything as it
+  is, and the old line goes on loading the rules while its path exists. Then run it
+  without `--dry-run`: it writes the copy, checks it, and only then takes out exactly
+  that line. Relay what it prints. Exit 1: nothing changed; say why.
+
+A project whose owner wants Soul's records but not its rules keeps `import: leave` in
+`.soul/init.md` (`init-status.py record . import leave`, only when the owner asks for
+it); nothing then writes the copy, and an existing copy is theirs to delete.
+**Wiring in `CLAUDE.local.md`** (the old rules line, a Mind import or a Stage line is
+there): write the Mind import and the Stage block there too, never into a tracked
+`CLAUDE.md` — in a repo going public that would publish them (mining pass 3, SOUL-234).
+That holds for the rest of a run that took the old line out of it. First run `git
 check-ignore -q CLAUDE.local.md`: not ignored, it may be tracked and public — say so
 and ask before writing there.
 
@@ -474,8 +490,8 @@ defaults and its witness entry, with no further questions, as
 `<root>/skills/soul-stage/SKILL.md` describes for a stage handed over by
 `/soul-init`; say in one line that `/soul-stage <stage>` refines it. *Released*
 continues in that skill as if it had been the argument (its screen, block and
-witness entry): what outsiders rely on has no default. The block lands under the
-import. The live trial asked three follow-up questions here (the next-stage
+witness entry): what outsiders rely on has no default. The block lands where
+that skill says. The live trial asked three follow-up questions here (the next-stage
 trigger, additions, a confirm) on a fresh project (2026-10-26). *Not now* writes nothing but the answer: no stage line means
 released-grade caution, the contract's default. Carried out after the record
 exists, because a chosen stage ends in a witness entry (the 2.2.0–2.2.2 order had it
@@ -538,8 +554,8 @@ eol issues after it checks and then fixes it. so i am trying to preempt it."
 (SOUL-219: about 114 vault files and 2 project files rewritten by hand.)
 
 **`mind`** (repair) — a `mind.md` that nothing imports does nothing (one adopting
-project carried a 164-line Mind no file imported). Add the import directly after the
-contract import, **relative to the file the line goes into**: from a root
+project carried a 164-line Mind no file imported). Add the import at the top of the file
+the detail names (create it if missing), **relative to the file the line goes into**: from a root
 `CLAUDE.md` or `CLAUDE.local.md`, `@.soul/mind.md` or `@mind.md`; from `.claude/CLAUDE.md`,
 `@../.soul/mind.md` or `@../mind.md`. A fixed `@.soul/mind.md` once pointed at
 `.claude/.soul/mind.md` and MODEL-TEST's Mind went unloaded (SOUL-202).
@@ -552,10 +568,13 @@ contract import, **relative to the file the line goes into**: from a root
   a tracked-file repair to the owner. The lead question (step 3) is the one this skill
   finds itself. Do not record or write anything before the owner
   chooses to go (step 3). Do not re-ask a recorded answer — `revisit` is the owner's way back.
-- Do not copy Soul doctrine (the contract, the philosophy) into the project; it is
-  referenced by import so it stays current. The empty record scaffold is not a copy.
-- Beyond the import line and the record, write project content only where an answer
-  says to: step `layout`'s moves, `line-endings`' commit, `existing-store`'s pointer.
+- Do not write Soul's rules into the project any other way than `rules-copy.py`: not into
+  `CLAUDE.md`, not a second copy elsewhere, and no edit to `.claude/rules/soul.md` (an
+  edited copy stops updating). This bullet used to forbid any copy, because a copy went
+  stale; the one session start refreshes does not (ADR 0002). The philosophy is never
+  copied.
+- Beyond the rules copy, the Mind import and the record, write project content only where
+  an answer says to: step `layout`'s moves, `line-endings`' commit, `existing-store`'s pointer.
 - Do not classify layout files yourself: move only what the scan flagged and the
   owner chose, and never delete one.
 - Do not modify the Soul System repo from this command.

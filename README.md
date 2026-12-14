@@ -28,8 +28,7 @@ Then, in your project:
 ```
 
 The first run shows the whole setup as one plan before it writes anything, and
-asks one question: where the record lives (and, if the project already has a
-`CLAUDE.md`, whether to add the Soul line to it). Everything else has a default you can
+asks one question: where the record lives. Everything else has a default you can
 change (the stage stays unset), and the answers are kept in `.soul/init.md`. Run
 it again any time: it says what is set, repairs what broke, and asks only what is
 new.
@@ -37,8 +36,10 @@ new.
 ## What you get
 
 - **One page of rules the AI reads**: ten rules, such as "nothing is done until
-  it is verified by running it" and "never invent history". `/soul-init` links the page into your
-  project, so it updates with the plugin.
+  it is verified by running it" and "never invent history". `/soul-init` puts a copy at
+  `.claude/rules/soul.md`, which Claude Code loads by itself. Soul keeps the copy current
+  when the plugin updates and git ignores it. Put your own rules in `CLAUDE.md`: Soul
+  never overwrites a copy you changed, so an edited one stops updating.
 - **A record in your project**: `.soul/witness.md` (what happened, and why),
   `.soul/ideas.md` (what might), and later `mind.md` (the few facts a new session
   cannot work out for itself) and, if you want one, `.soul/plan.md` (the agreed
@@ -119,6 +120,17 @@ Each release raises the plugin's version number; that is the change both tools l
   `codex plugin marketplace upgrade soul-system-codex` and start a new session. An
   update can ask for a fresh hook review (`/hooks`).
 
+**Set up before 4.0.0?** Run `/soul-init` once in each project. It writes the rules copy
+and takes out the line in `CLAUDE.md` that used to load the rules, which could stop
+working after an update.
+
+## Uninstalling
+
+Removing the plugin leaves `.claude/rules/soul.md` in each project, and Claude Code keeps
+loading it until you delete it. If you set up the hand-commit hooks, delete
+`pre-commit`, `commit-msg` and `pre-push` from `.git/hooks` too (the ones marked "Soul
+System secret check"; keep any lines of your own). Your record in `.soul/` is yours to keep.
+
 ## The philosophy
 
 The rules came out of a longer book for people, `philosophy/the-soul.md`, with
@@ -129,8 +141,9 @@ draws the roles and how they fit together near its start.
 ## Contributing
 
 Clone the repo to a stable place and point your skills at the clone (a symlinked
-skills folder); `/soul-init` then writes each project's import against the clone,
-so your edits to the rules reach every project at once.
+skills folder); `/soul-init` then copies the rules from the clone. After you edit the
+rules, run it again in a project to bring them there: without the plugin's hooks, no
+session start refreshes the copy.
 
 ```
 operations/   The page of rules the AI reads (operations/CLAUDE.md)

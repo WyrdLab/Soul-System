@@ -19,9 +19,9 @@ store what happened and the contract that carries doctrine.
 not a replacement. It holds this PROJECT's generators — rules that produce its
 recurring decisions — while **obligations** (specific commitments at specific
 times) stay in the records. It does NOT hold *system* doctrine: rules that apply
-to any Soul project live in the contract and arrive by import, and restating them
-here pays the always-on cost twice (A021; step 3). The word "doctrine" used to
-appear here unqualified, which read as a licence to carry exactly what A021
+to any Soul project live in the contract, which every session loads by itself, and
+restating them here pays the always-on cost twice (A021; step 3). The word "doctrine"
+used to appear here unqualified, which read as a licence to carry exactly what A021
 moved out.
 Tier 2 evidence: Mind-only reasoning was ~41% cheaper than full-record on
 doctrinal questions; arms disagreed on obligation-shaped questions exactly where
@@ -102,9 +102,9 @@ Then the signal is the first accumulation that would fill one.
      tool.
 
    **Doctrine does NOT go here.** Rules that apply to any Soul project live in
-   the contract (`operations/CLAUDE.md`) and arrive by import; restating them in
-   `mind.md` pays the always-on cost twice. This is the A021 line: the always-on
-   layer is one plain contract plus this project's unguessables, and nothing else.
+   the contract, which every session loads by itself (`.claude/rules/soul.md`, Soul's
+   copy of `operations/CLAUDE.md`); restating them in `mind.md` pays the always-on cost
+   twice. This is the A021 line: the always-on layer is one plain contract plus this project's unguessables, and nothing else.
 
    > **Why slim, and why this changed (2026-08-20).** A021 (2026-06-11) shrank
    > the Soul System's own Mind to this form on measured evidence: doctrine prose
@@ -382,9 +382,9 @@ Then the signal is the first accumulation that would fill one.
    `repair` whose detail names the line and the file. It reads only a `mind.md` that
    exists, so for a first Mind run it again right after the file is written. When it
    reports that repair — for a first Mind, expect it; a first Mind is always held —
-   the Body's yes covers two writes: `mind.md` and that import line, placed by `/soul-init`'s `mind` rule (right
-   after the contract import, relative to the file it goes into, in `CLAUDE.local.md`
-   when the wiring is there). Say so in the draft's one-line summary ("first Mind: the
+   the Body's yes covers two writes: `mind.md` and that import line, placed by `/soul-init`'s `mind` rule (at
+   the top of the file the detail names, relative to it; that is `CLAUDE.local.md` when
+   Soul's lines are there). Say so in the draft's one-line summary ("first Mind: the
    yes also adds `@.soul/mind.md` to CLAUDE.md"). Step 8 used to stop at the draft and
    the yes; CAPTURE-RIG's note was that a first Mind is not live until imported
    (upstream mining, 2026-11-12).
