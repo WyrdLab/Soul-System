@@ -36,8 +36,8 @@ layouts work.
 runs (`claude -p`) and in sessions started in a subfolder too. Each session start brings it up to date
 with the installed plugin, and git ignores it, so it never shows up among your changes.
 Put your own rules in `CLAUDE.md`, not here: Soul never overwrites a file you changed, so
-an edited copy stops updating. Each session then says so, and deleting the file brings
-the current rules back. To keep Soul's rules out of a project altogether, ask for that
+an edited copy stops updating. Each session then says so, and how to get the current
+rules back. To keep Soul's rules out of a project altogether, ask for that
 (it is kept as `import: leave` in `.soul/init.md`) and delete the file. If you remove the
 plugin, the file stays and keeps loading until you delete it.
 

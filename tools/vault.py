@@ -492,10 +492,15 @@ def _add_exclude(project, line):
         return False
     path = os.path.join(project, path) if not os.path.isabs(path) else path
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-    if line not in text.splitlines():
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
+    # As bytes: git takes any bytes here, so a pattern in another encoding is no reason to
+    # fail (a Latin-1 one stopped Soul's rules copy: review, 2026-12-14).
+    text, new = b"", os.fsencode(line)
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            text = f.read()
+    if new not in text.splitlines():
+        with open(path, "ab") as f:
+            f.write((b"" if not text or text.endswith(b"\n") else b"\n") + new + b"\n")
     return True
 
 

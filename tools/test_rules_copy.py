@@ -177,6 +177,16 @@ def states_and_session_start(old, new):
     check("edited: named", state(new, p) == "edited", state(new, p))
     unchanged("edited: never overwritten; says deleting it brings the rules back", new, p,
               "Delete it and the next session brings the current rules back")
+    # The promise is made only where session start would keep it.
+    for name, files in (("root", {"witness.md": "# W\n"}), ("none", {})):
+        p = project("edited-" + name, dict(files, **{COPY: edited}))
+        out, _ = start(new, p)
+        os.unlink(os.path.join(p, COPY))
+        start(new, p)
+        check("edited, {} record: told to run /soul-init, since no session start would bring "
+              "it back".format(name), "delete it and run /soul-init" in out.get(
+                  "systemMessage", "") and "next session" not in out["systemMessage"]
+              and not os.path.exists(os.path.join(p, COPY)), out)
     p = project("edited-header", dict(rec, **{COPY: copy("3.9.1", OLD).replace(
         b" -->\n", b" --> my own note\n", 1)}))
     unchanged("a note on the header line is an edit too", new, p, "changed by hand")
@@ -217,6 +227,8 @@ def states_and_session_start(old, new):
         unchanged("old line in {}: nothing written, silent".format(rel), new, p)
     p = project("notimport", dict(rec, **{"CLAUDE.md": "See `" + OLD_LINE + "`.\n"}))
     check("the path named in backticks loads nothing: missing", state(new, p) == "missing")
+    not_soul(new, rec)
+    dead_lines(new, rec)
 
     p = project("left", {".soul/init.md": "import:        leave        2026-12-01\n"})
     check("import: leave: named", state(new, p) == "left", state(new, p))
@@ -282,6 +294,65 @@ def states_and_session_start(old, new):
               r.returncode == 0 and r.stdout == "" and r.stderr == "", (r.stdout, r.stderr))
 
 
+def not_soul(new, rec):
+    """`operations/CLAUDE.md` is an ordinary path; only Soul's own line is Soul's."""
+    other = os.path.join(TMP, "other-team")
+    write(os.path.join(other, "operations", "CLAUDE.md"), "their own rules\n")
+    vendored = {"operations/CLAUDE.md": "# Ops: never restart prod\n"}
+    for name, text, files in (
+            ("the project's own file", "# P\n@operations/CLAUDE.md\n@web/CLAUDE.md\n", vendored),
+            ("the project's own file, missing", "@soul/operations/CLAUDE.md\n", {}),
+            ("another tool's folder outside", "@" + other + "/operations/CLAUDE.md\n", {}),
+            ("a missing path with no sign of Soul", "@/gone/operations/CLAUDE.md\n", {}),
+            ("a fenced block", "# P\n```\n" + OLD_LINE + "\n```\nend\n", {}),
+            ("a ~~~ fence holding a ``` line", "~~~md\n```\n" + OLD_LINE + "\n~~~\n", {}),
+            ("a fence holding a quoted fence", "```\n> ```\n" + OLD_LINE + "\n```\n", {}),
+            ("a fence inside a quote", "> ```\n> " + OLD_LINE + "\n> ```\n", {}),
+            ("a comment", "<!-- " + OLD_LINE + " -->\n# P\n", {}),
+            ("a comment over several lines", "# P\n<!--\n" + OLD_LINE + "\n-->\nend\n", {}),
+            ("indented code", "# P\n\n    " + OLD_LINE + "\n\t" + OLD_LINE + "\n", {}),
+            ("a code span", "Write ` " + OLD_LINE + " ` there\n", {})):
+        p = project("own-" + re.sub(r"\W+", "-", name), dict(rec, **files, **{"CLAUDE.md": text}))
+        r = tool(new, "migrate", p)
+        kept = read(os.path.join(p, "CLAUDE.md")) == text.encode()
+        out, _ = start(new, p)
+        check("not Soul's line, {}: never removed, and the copy is written".format(name),
+              r.returncode == 0 and kept and "has the old line" in r.stdout and out == {}
+              and state(new, p) == "current", (r.stdout, r.stderr, out))
+    # ...and the fence, the comment or the span ending gives the next line back.
+    for name, text in (("a fence", "```\nx\n```\n"), ("a quoted fence", "> ```\n> x\n"),
+                       ("a comment", "<!-- a\nb -->\n"), ("a span", "`<!--` opens one\n")):
+        p = project("after-" + name.replace(" ", "-"), dict(rec, **{
+            "CLAUDE.md": text + OLD_LINE + "\n"}))
+        check("Soul's line after {} is seen".format(name), state(new, p) == "old-import",
+              state(new, p))
+
+
+def dead_lines(new, rec):
+    """A line whose target an update removed loads nothing, so it blocks nothing."""
+    gone = "@~/.claude/plugins/cache/market/soul-system/3.1.0/operations/CLAUDE.md"
+    p = project("dead", {"CLAUDE.md": "# P\n" + gone + "\n"})
+    r = tool(new, "status", p)
+    check("a dead line: said to point at something that does not exist", r.stdout
+          == "missing: .claude/rules/soul.md is not there. CLAUDE.md has an old line for Soul's "
+          "rules that points at " + gone[1:] + ", which does not exist, so it loads nothing.\n",
+          r.stdout)
+    out, _ = start(new, p)
+    check("a dead line, no .soul/ record: the copy is written, the line left for /soul-init",
+          out == {} and read(os.path.join(p, COPY)) == copy("3.10.0", NEW)
+          and read(os.path.join(p, "CLAUDE.md")) == ("# P\n" + gone + "\n").encode(), out)
+    r = tool(new, "migrate", p)
+    check("... and migrate takes it out", r.returncode == 0
+          and read(os.path.join(p, "CLAUDE.md")) == b"# P\n", (r.stdout, r.stderr))
+    p = project("deadlive", dict(rec, **{"CLAUDE.md": gone + "\n", "CLAUDE.local.md":
+                                         "# L\n" + OLD_LINE + "\n"}))
+    unchanged("a dead line and a live one: the live one decides", new, p)
+    r = tool(new, "migrate", p)
+    check("... and migrate takes out both", r.returncode == 0 and state(new, p) == "current"
+          and not os.path.exists(os.path.join(p, "CLAUDE.md"))
+          and read(os.path.join(p, "CLAUDE.local.md")) == b"# L\n", (r.stdout, r.stderr))
+
+
 def _umask():
     m = os.umask(0)
     os.umask(m)
@@ -307,12 +378,67 @@ def git_layouts(old, new):
           and not os.path.exists(os.path.join(p, COPY)),
           (state(new, w), git(w, "status", "--porcelain", "-uall")))
 
+    # A record git ignores is not in a new worktree: the main checkout shows the choice.
+    for name, files, copied in (
+            ("record", {".gitignore": ".soul/\n", ".soul/witness.md": "# W\n"}, False),
+            ("copy", {"witness.md": "# W\n"}, True)):
+        p = project("wtl-" + name, files)
+        if copied:
+            tool(new, "write", p)
+        git(p, "add", "-A")
+        git(p, "commit", "-qm", "x")
+        w = os.path.join(p, ".claude", "worktrees", "w1")
+        git(p, "worktree", "add", "-q", w)
+        os.makedirs(os.path.join(w, "src"))
+        start(new, os.path.join(w, "src"))
+        check("a worktree whose main checkout has Soul's {}: it gets its own copy".format(name),
+              state(new, w) == "current"
+              and COPY not in git(w, "status", "--porcelain", "-uall"), state(new, w))
+        write(os.path.join(w, COPY), copy("3.10.0", NEW) + b"mine\n")
+        out, _ = start(new, w)
+        os.unlink(os.path.join(w, COPY))
+        start(new, w)
+        check("... and the promise made when that copy is edited holds", "next session brings"
+              in out.get("systemMessage", "") and state(new, w) == "current", out)
+    p = project("wtl-leave", {".gitignore": ".soul/\n", "a.txt": "x\n", ".soul/witness.md": "#\n",
+                              ".soul/init.md": "import: leave 2026-12-01\n"})
+    git(p, "add", "-A")
+    git(p, "commit", "-qm", "x")
+    w = os.path.join(TMP, "projects", "wtl-leave-w")
+    git(p, "worktree", "add", "-q", w)
+    check("a worktree: `import: leave` in the main checkout holds", state(new, w) == "left",
+          state(new, w))
+    unchanged("... nothing written", new, w)
+    p = project("wtl-plain", {"a.txt": "x\n", "witness.md": "# their own\n"})
+    git(p, "add", "-A")
+    git(p, "commit", "-qm", "x")
+    w = os.path.join(TMP, "projects", "wtl-plain-w")
+    git(p, "worktree", "add", "-q", w)
+    unchanged("a worktree of a project that never chose Soul: nothing written", new, w)
+    p = project("wtl-mono", {".gitignore": ".soul/\n", "apps/web/a.txt": "x\n",
+                             "apps/web/.soul/witness.md": "# W\n", "apps/api/a.txt": "x\n"})
+    git(p, "add", "-A")
+    git(p, "commit", "-qm", "x")
+    w = os.path.join(TMP, "projects", "wtl-mono-w")
+    git(p, "worktree", "add", "-q", w)
+    start(new, os.path.join(w, "apps", "web"))
+    start(new, os.path.join(w, "apps", "api"))
+    check("a project in a subfolder, in a worktree: found by the same folder in the main "
+          "checkout, its neighbour left alone",
+          [d for d in ("", "apps/web", "apps/api") if os.path.exists(os.path.join(w, d, COPY))]
+          == ["apps/web"] and COPY not in git(w, "status", "--porcelain", "-uall"),
+          git(w, "status", "--porcelain", "-uall"))
+
     lib = project("sub-lib", {"a.txt": "x\n"})
     git(lib, "add", "-A")
     git(lib, "commit", "-qm", "x")
     top = project("sub-top")
     git(top, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib")
     sub = os.path.join(top, "lib")
+    write(os.path.join(top, ".soul", "witness.md"), "# W\n")
+    start(new, sub)
+    check("a submodule borrows nothing from the Soul project around it",
+          not os.path.exists(os.path.join(sub, COPY)))
     write(os.path.join(sub, ".soul", "init.md"), "stage: not-now 2026-12-01\n")
     start(new, sub)
     check("a submodule: written and ignored in the submodule's own repo",
@@ -336,7 +462,18 @@ def git_layouts(old, new):
     bare = os.path.join(TMP, "empty-path")
     os.makedirs(bare)
     out, code = start(new, p, env=dict(ENV, PATH=bare))
-    check("no git program: written, exit 0", state(new, p) == "current" and code == 0, out)
+    check("no git program: written, exit 0, and no word about hooks",
+          state(new, p) == "current" and code == 0 and out == {}, out)
+    p = project("nogit-plain", {"witness.md": "# their own\n"}, repo=False)
+    out, code = start(new, p, env=dict(ENV, PATH=bare))
+    check("no git program, not a Soul project: silent", out == {} and code == 0, out)
+    p = project("latin1", rec)
+    ex = os.path.join(p, ".git", "info", "exclude")
+    write(ex, b"caf\xe9/")
+    out, _ = start(new, p)
+    check("an exclude file that is not UTF-8: kept byte for byte, the copy written and ignored",
+          out == {} and state(new, p) == "current"
+          and read(ex) == b"caf\xe9/\n/" + COPY.encode() + b"\n", (out, read(ex)))
 
     p = project("ignored", dict(rec, **{".gitignore": ".claude/\n"}))
     before = read(os.path.join(p, ".git", "info", "exclude"))
@@ -373,8 +510,10 @@ def write_and_migrate(old, new):
               and name in r.stdout and tree(p) == before, (r.returncode, r.stdout))
 
     # migrate: exactly the rules line goes, every other byte stays.
-    body = b"# App\r\n\r\n" + OLD_LINE.encode() + b"\r\n@.soul/mind.md\r\nno newline at end"
-    want = b"# App\r\n\r\n@.soul/mind.md\r\nno newline at end"
+    rest = (b"\r\n@.soul/mind.md\r\n@web/CLAUDE.md\r\n@~/soul-notes/CLAUDE.md\r\n"
+            b"@operations/CLAUDE.md\r\nno newline at end")
+    body = b"# App\r\n\r\n" + OLD_LINE.encode() + rest
+    want = b"# App\r\n" + rest
     p = project("mig", {"CLAUDE.md": body, "AGENTS.md": "- " + OLD_LINE + "\nkeep\n"})
     git(p, "add", "CLAUDE.md")
     git(p, "commit", "-qm", "x")
@@ -401,7 +540,7 @@ def write_and_migrate(old, new):
         "to commit", "AGENTS.md: rules line taken out (line 1); not tracked by git"], r.stdout)
     r = tool(new, "migrate", p)
     check("migrate again: nothing to do, exit 0", r.returncode == 0
-          and "no file here loads" in r.stdout, r.stdout)
+          and "no file here has the old line" in r.stdout, r.stdout)
 
     for name, track in (("untracked", False), ("tracked", True)):
         p = project("mig-empty-" + name, {"CLAUDE.md": OLD_LINE + "\n"})
@@ -414,6 +553,63 @@ def write_and_migrate(old, new):
             name, "left empty and said" if track else "deleted and said"),
             (read(f) == b"" and "now empty" in r.stdout) if track
             else (not os.path.exists(f) and "file deleted" in r.stdout), r.stdout)
+
+    p = project("mig-local", {"CLAUDE.local.md": OLD_LINE + "\n", "CLAUDE.md": "# Public\n"})
+    r = tool(new, "migrate", p)
+    check("migrate, CLAUDE.local.md holding only the line: left empty and said, never deleted",
+          read(os.path.join(p, "CLAUDE.local.md")) == b"" and "now empty" in r.stdout, r.stdout)
+    # git refuses a repo another user owns: it cannot say the file is untracked.
+    p = project("mig-dubious", {"CLAUDE.md": OLD_LINE + "\n"})
+    git(p, "add", "-A")
+    git(p, "commit", "-qm", "x")
+    r = tool(new, "migrate", p, env=dict(ENV, GIT_TEST_ASSUME_DIFFERENT_OWNER="1"))
+    check("migrate, git cannot say: the file is emptied, not deleted, and that is said",
+          r.returncode == 0 and os.path.exists(os.path.join(p, "CLAUDE.md"))
+          and "git could not say whether it tracks this file" in r.stdout, (r.stdout, r.stderr))
+
+    bom = b"\xef\xbb\xbf"
+    for name, before, after in (
+            ("first line", bom + OLD_LINE.encode() + b"\n# P\n", bom + b"# P\n"),
+            ("after a first line", bom + b"# P\n" + OLD_LINE.encode() + b"\n", bom + b"# P\n")):
+        p = project("mig-bom-" + name.replace(" ", "-"), {"CLAUDE.md": before})
+        r = tool(new, "migrate", p)
+        check("migrate, a byte-order mark, the line {}: taken out, the mark kept".format(name),
+              r.returncode == 0 and read(os.path.join(p, "CLAUDE.md")) == after,
+              (r.stdout, read(os.path.join(p, "CLAUDE.md"))))
+
+    p = project("mig-source", {
+        "CLAUDE.md": OLD_LINE + "\n", "operations/CLAUDE.md": NEW, "SYSTEM-VERSION.md": "x\n",
+        ".claude-plugin/plugin.json": '{"name": "soul-system"}'})
+    before = tree(p)
+    r = tool(new, "migrate", p)
+    check("migrate in the Soul System's own repo: refused, nothing changed",
+          r.returncode == 1 and tree(p) == before, (r.returncode, r.stdout, r.stderr))
+
+    # The plugin's rules change under the write (an update at that moment, made by a fake
+    # git that the write calls): the copy does not read back as the installed rules.
+    moving = plugin("3.10.0", NEW, os.path.join(TMP, "moving-soul"))
+    shim = os.path.join(TMP, "shim")
+    write(os.path.join(shim, "git"), '#!/bin/sh\ncase "$*" in *check-ignore*) echo more >> "{}" '
+          ';; esac\nexec "{}" "$@"\n'.format(os.path.join(moving, "operations", "CLAUDE.md"),
+                                           shutil.which("git")))
+    os.chmod(os.path.join(shim, "git"), 0o755)
+    p = project("mig-readback", {"CLAUDE.md": OLD_LINE + "\n"})
+    r = tool(moving, "migrate", p, env=dict(ENV, PATH=shim + os.pathsep + ENV["PATH"]))
+    check("migrate, the copy does not read back as written: the old line stays",
+          r.returncode == 1 and "did not read back" in r.stderr and "left in place" in r.stderr
+          and read(os.path.join(p, "CLAUDE.md")) == (OLD_LINE + "\n").encode(),
+          (r.returncode, r.stdout, r.stderr))
+
+    if os.geteuid():  # root writes anywhere
+        p = project("mig-half", {"CLAUDE.md": "# P\n" + OLD_LINE + "\n",
+                                 ".claude/rules/a.md": "x\n"})
+        os.chmod(p, 0o555)
+        r = tool(new, "migrate", p)
+        os.chmod(p, 0o755)
+        check("migrate, the line cannot be taken out: exit 2, the file and line named",
+              r.returncode == 2 and os.path.exists(os.path.join(p, COPY))
+              and "could not be taken out of CLAUDE.md" in r.stderr and "line 2" in r.stderr
+              and "load from both" in r.stderr, (r.returncode, r.stdout, r.stderr))
 
     p = project("mig-link", {"AGENTS.md": OLD_LINE + "\nkeep\n"})
     os.symlink("AGENTS.md", os.path.join(p, "CLAUDE.md"))
@@ -443,8 +639,8 @@ def write_and_migrate(old, new):
             os.symlink(shared, os.path.join(p, "CLAUDE.md"))
         before = tree(p)
         r = tool(new, "migrate", p)
-        check("migrate, {}: nothing changed, exit non-zero, said".format(name),
-              r.returncode != 0 and tree(p) == before and r.stderr.startswith("rules-copy: ")
+        check("migrate, {}: nothing changed, exit 1, said".format(name),
+              r.returncode == 1 and tree(p) == before and r.stderr.startswith("rules-copy: ")
               and read(shared) == (OLD_LINE + "\n").encode(), (r.returncode, r.stdout, r.stderr))
 
 
@@ -473,8 +669,19 @@ def hand_hooks(old, new):
     p, path = hooked("oldversion", old + "/hooks/secret-guard.py")
     write(os.path.join(p, COPY), "someone's own file\n")
     start(new, p)
-    check("another version's install folder: repointed, whatever state the rules copy is in",
+    check("an older version's install folder: repointed, whatever state the rules copy is in",
           read(path) == HOOK.format("pre-push", live).encode(), read(path))
+    p, path = hooked("newerversion", live)
+    start(old, p)
+    check("a newer version's install folder: an older session never points it back",
+          live.encode() in read(path), read(path))
+    if os.geteuid():  # root writes anywhere
+        p, path = hooked("stuck", gone)
+        os.chmod(os.path.dirname(path), 0o555)
+        out, _ = start(new, p)
+        os.chmod(os.path.dirname(path), 0o755)
+        check("a Soul hook that cannot be rewritten: named in one line",
+              "pre-push" in out.get("systemMessage", "") and gone.encode() in read(path), out)
     p, path = hooked("subfolder", gone)
     os.makedirs(os.path.join(p, "src"))
     start(new, os.path.join(p, "src"))

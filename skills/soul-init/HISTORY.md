@@ -42,4 +42,5 @@ this repo's plan and cursor; recorded as `lead: <path>` or `lead: off`.
 **Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at
 `.claude/rules/soul.md`, kept current at session start; no rules line goes into
 `CLAUDE.md` any more, the question about it is gone, and `rules-copy.py migrate`
-replaces a line an older run wrote. Reverses "do not vendor a copy into the project".
+replaces a line an older run wrote (only Soul's own; a project's own
+`operations/CLAUDE.md` import stays). Reverses "do not vendor a copy into the project".

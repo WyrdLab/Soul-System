@@ -14,15 +14,16 @@ an old one is replaced, an edited one never is.
                                   (/soul-init); exit 1 when the rules are not in place
                                   afterwards, saying why
   migrate <project> [--dry-run]   write the copy, check it, and only then take the old
-                                  rules line out of CLAUDE.md (or wherever it is);
-                                  exit 1 with nothing changed when the copy cannot be
-                                  made current
+                                  rules line out of CLAUDE.md (or wherever it is).
+                                  Exit 1: no line was taken out, and it says why. Exit
+                                  2: the copy is in place but a line could not be taken
+                                  out; it names the file
   session-start                   SessionStart hook (reads the event on stdin): refresh
                                   the copy, and repoint the optional hand-commit git
                                   hooks when a plugin update moved the guard they name
 
 States: source-repo · old-import · left · unsafe · missing · foreign · edited · stale ·
-current · newer (see `inspect`). Exit 2: an error.
+current · newer (see `inspect`). Exit 2 elsewhere: an error.
 """
 
 import argparse
@@ -33,6 +34,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -57,8 +59,11 @@ HEADER_RE = re.compile(re.escape(HEADER_MARK) + r"(\S+), sha256 ([0-9a-f]{64})\.
 # An `@` import as Claude Code reads one: at a line's start or after a space, up to the
 # next space. A line holding nothing else is the one /soul-init wrote; only such a line
 # is ever taken out.
-IMPORT_RE = re.compile(r"(?:^|(?<=[\s﻿]))@((?:\\ |\S)+)")
-ALONE_RE = re.compile(r"^﻿?\s*(?:[-*]\s+)?@(?:\\ |\S)+\s*$")
+IMPORT_RE = re.compile(r"(?:^|(?<=[\s\ufeff]))@((?:\\ |\S)+)")
+ALONE_RE = re.compile(r"^\ufeff?\s*(?:[-*]\s+)?@(?:\\ |\S)+\s*$")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+QUOTE_RE = re.compile(r"^(?: {0,3}> ?)+")
+CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 HOOKS = ("pre-commit", "commit-msg", "pre-push")
 HOOK_MARK = b"Soul System secret check"
 GUARD_PATH = "/hooks/secret-guard.py"
@@ -175,8 +180,10 @@ def copy_state(project):
     m = HEADER_RE.match(first)
     if not m or _digest(body) != m.group(2) or not re.match(r"\d", m.group(1)):
         return "edited", m and m.group(1), (
-            "{} was changed by hand, so it no longer updates. Delete it and the next session "
-            "brings the current rules back; your own rules go in CLAUDE.md.".format(COPY))
+            "{} was changed by hand, so it no longer updates. {}; your own rules go in "
+            "CLAUDE.md.".format(COPY, "Delete it and the next session brings the current rules "
+                                "back" if chose_soul(project) else
+                                "To get the current rules back, delete it and run /soul-init"))
     have = m.group(1)
     if _version_key(have) > _version_key(version):
         return "newer", have, "{} is version {}, newer than the installed Soul ({}); kept.".format(
@@ -188,36 +195,170 @@ def copy_state(project):
 
 
 def import_lines(data):
-    """[(line index, the line holds nothing else)] for each line of an instruction file
-    (bytes) that loads `operations/CLAUDE.md`."""
-    out = []
+    """[(line index, [import targets], the line holds nothing else)] for each line of an
+    instruction file (bytes) with an `@` import. Text in a fenced or indented code block,
+    a code span or an HTML comment is shown, not loaded, so it is skipped. Four columns
+    of indent always count as code: an import nested that deep in a list is then missed,
+    which costs a second copy of the rules, never a line of the owner's."""
+    out, fence, comment = [], None, False
     for n, raw in enumerate(data.splitlines()):
         line = raw.decode("utf-8", "replace")
-        if any(("/" + t).endswith("/operations/CLAUDE.md") for t in IMPORT_RE.findall(line)):
-            out.append((n, bool(ALONE_RE.match(line))))
+        text = line.lstrip("\ufeff").expandtabs(4)
+        quote = QUOTE_RE.match(text)
+        if fence and fence[1] and not quote:  # a fence inside a quote ends with it
+            fence = None
+        if not fence or fence[1]:
+            text = QUOTE_RE.sub("", text)
+        mark = FENCE_RE.match(text)
+        if fence:
+            if mark and mark.group(1).startswith(fence[0]) and not text.strip(" `~"):
+                fence = None
+            continue
+        if not comment:
+            if mark:
+                fence = (mark.group(1), bool(quote))
+                continue
+            if text.startswith("    "):
+                continue
+            text = CODE_SPAN_RE.sub("", text)
+        shown = ""
+        while text:
+            before, found, text = text.partition("-->" if comment else "<!--")
+            if not comment:
+                shown += before
+            if found:
+                comment = not comment
+        targets = IMPORT_RE.findall(shown)
+        if targets:
+            out.append((n, targets, bool(ALONE_RE.match(line))))
     return out
 
 
-def old_imports(project):
-    """The instruction files that still load the rules by the old line, in order."""
+def _inside(path, folder):
+    folder = os.path.realpath(folder)
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
+def _is_install(root):
+    try:
+        manifest = json.loads(_bytes(os.path.join(root, ".claude-plugin", "plugin.json")))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest, dict) and manifest.get("name") == "soul-system"
+
+
+def _old_line(project, folder, target):
+    """None when an import is not Soul's own rules line, else whether its target is there.
+    `operations/CLAUDE.md` is an ordinary path in other people's projects, so the name
+    alone decides nothing: the target must lie outside the project, in a Soul install,
+    or be gone with "soul" in the path."""
+    if not target.endswith("/operations/CLAUDE.md"):
+        return None
+    real = os.path.realpath(os.path.join(folder, os.path.expanduser(target.replace("\\ ", " "))))
+    if _inside(real, project):
+        return None
+    there = os.path.isfile(real)
+    if _is_install(os.path.dirname(os.path.dirname(real))) or (
+            not there and "soul" in target.lower()):
+        return there
+    return None
+
+
+def old_lines(project):
+    """The lines an older Soul wrote to load the rules, file by file: [{"file", "line" (an
+    index), "target", "live" (the target is there), "alone"}]."""
     out = []
     for rel in IMPORTERS:
-        with contextlib.suppress(OSError):
-            if import_lines(_bytes(os.path.join(project, rel))):
-                out.append(rel)
+        path = os.path.join(project, rel)
+        try:
+            data = _bytes(path)
+        except OSError:
+            continue
+        if b"operations/CLAUDE.md" not in data:
+            continue
+        for n, targets, alone in import_lines(data):
+            for target in targets:
+                live = _old_line(project, os.path.dirname(path), target)
+                if live is not None:
+                    out.append({"file": rel, "line": n, "target": target, "live": live,
+                                "alone": alone})
     return out
+
+
+def _git_entry(path):
+    """(top folder, its `.git`) of the repo around `path`, read from disk; (None, None)
+    outside one."""
+    d = os.path.realpath(path)
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return d, os.path.join(d, ".git")
+        if os.path.dirname(d) == d:
+            return None, None
+        d = os.path.dirname(d)
+
+
+def main_project(project):
+    """The same project in the main checkout, when `project` is in a linked git worktree,
+    else None. Read from the files git keeps, with no git process. A submodule's `.git`
+    is a file too, but its folder in the parent's git dir has no `commondir`: it is a
+    repo of its own and borrows nothing from its parent."""
+    top, entry = _git_entry(project)
+    if not entry or not os.path.isfile(entry):
+        return None
+    try:
+        text = os.fsdecode(_bytes(entry))
+        if not text.startswith("gitdir:"):
+            return None
+        gitdir = os.path.join(top, text[len("gitdir:"):].strip())
+        common = os.path.realpath(os.path.join(
+            gitdir, os.fsdecode(_bytes(os.path.join(gitdir, "commondir"))).strip()))
+    except OSError:
+        return None
+    if os.path.basename(common) != ".git":  # a bare repo: no main checkout
+        return None
+    here = os.path.realpath(project)
+    main = os.path.normpath(os.path.join(os.path.dirname(common), os.path.relpath(here, top)))
+    return main if main != here and os.path.isdir(main) else None
+
+
+def has_record(project):
+    """A Soul record under `.soul/`. Never a `witness.md` at the root: that is an ordinary
+    file name in other people's projects, and Soul writes nothing into a project that did
+    not choose it."""
+    return any(os.path.isfile(os.path.join(project, ".soul", n)) for n in RECORD)
+
+
+def chose_soul(project):
+    """True when session start may write a missing copy here: the project has a record, or
+    an old rules line whose target is gone. A git worktree has no record when git ignores
+    it, so its main checkout is asked (a record, or Soul's copy): a worktree does not
+    load the main checkout's .claude/rules (measured, ADR 0002)."""
+    if has_record(project) or any(not ln["live"] for ln in old_lines(project)):
+        return True
+    main = main_project(project)
+    if not main:
+        return False
+    if has_record(main):
+        return True
+    try:
+        with open(copy_path(main), encoding="utf-8-sig", errors="replace") as f:
+            return f.readline().startswith(HEADER_MARK)
+    except OSError:
+        return False
 
 
 def _left(project):
-    """True when the owner chose to keep Soul's rules out of this project."""
-    try:
-        text = _bytes(os.path.join(project, vaultlib.ANSWERS)).decode("utf-8", "replace")
-    except OSError:
-        return False
-    for ln in text.splitlines():
-        m = vaultlib.ANSWER_RE.match(ln)
-        if m and m.group(1) == "import" and m.group(2):
-            return m.group(2).strip() == "leave"
+    """True when the owner chose to keep Soul's rules out of this project (or, for a git
+    worktree that records no answer, out of its main checkout)."""
+    for place in (project, main_project(project)):
+        try:
+            text = _bytes(os.path.join(place or project, vaultlib.ANSWERS))
+        except OSError:
+            continue
+        for ln in text.decode("utf-8", "replace").splitlines():
+            m = vaultlib.ANSWER_RE.match(ln)
+            if m and m.group(1) == "import" and m.group(2):
+                return m.group(2).strip() == "leave"
     return False
 
 
@@ -228,12 +369,14 @@ def is_source_repo(project):
 
 
 def inspect(project):
-    """{"state", "version", "detail", "files"}. The first that holds:
+    """{"state", "version", "detail", "files", "dead"}. `files` hold an old rules line;
+    `dead` is a sentence on each such line whose target is gone, or "". The state is the
+    first that holds:
 
     source-repo  the Soul System itself: loads operations/CLAUDE.md directly, no copy
-    old-import   an instruction file still loads operations/CLAUDE.md (`files`): a copy
-                 beside it would load the rules twice, so nothing is written until
-                 /soul-init runs `migrate`
+    old-import   an old line still loads operations/CLAUDE.md: a copy beside it would load
+                 the rules twice, so nothing is written until /soul-init runs `migrate`.
+                 A line whose target is gone loads nothing and does not count
     left         `.soul/init.md` records `import: leave`
     unsafe       a link in the way, or the home folder
     missing      no copy
@@ -243,20 +386,26 @@ def inspect(project):
     current      unedited, this version, these rules
     stale        unedited, anything else
     """
+    out = {"state": "source-repo", "version": None, "files": [], "dead": "", "detail":
+           "the Soul System's own repo loads operations/CLAUDE.md directly; no copy."}
     if is_source_repo(project):
-        return {"state": "source-repo", "version": None, "files": [], "detail":
-                "the Soul System's own repo loads operations/CLAUDE.md directly; no copy."}
-    files = old_imports(project)
-    if files:
-        return {"state": "old-import", "version": None, "files": files, "detail":
-                "{} still load{} Soul's rules by the old line; {} replaces it.".format(
-                    " and ".join(files), "s" if len(files) == 1 else "", COPY)}
-    if _left(project):
-        return {"state": "left", "version": None, "files": [], "detail":
-                "you chose to leave Soul's rules out of this project (`/soul-init revisit "
-                "import` puts them back)."}
-    st, version, detail = copy_state(project)
-    return {"state": st, "version": version, "files": [], "detail": detail}
+        return out
+    lines = old_lines(project)
+    out["files"] = list(dict.fromkeys(ln["file"] for ln in lines))
+    out["dead"] = " ".join(
+        "{} has an old line for Soul's rules that points at {}, which does not exist, so it "
+        "loads nothing.".format(ln["file"], ln["target"]) for ln in lines if not ln["live"])
+    live = list(dict.fromkeys(ln["file"] for ln in lines if ln["live"]))
+    if live:
+        out.update(state="old-import", detail="{} still load{} Soul's rules by the old line; "
+                   "{} replaces it.".format(" and ".join(live), "s" if len(live) == 1 else "",
+                                            COPY))
+    elif _left(project):
+        out.update(state="left", detail="you chose to leave Soul's rules out of this project "
+                   "(`/soul-init revisit import` puts them back).")
+    else:
+        out["state"], out["version"], out["detail"] = copy_state(project)
+    return out
 
 
 def state(project):
@@ -300,79 +449,115 @@ def write(project):
 
 # ---------------------------------------------------------------- the old line
 
-def _tracked(project, path):
-    try:
-        return vaultlib._git(project, "ls-files", "--error-unmatch", "--",
-                             os.path.relpath(path, project)) is not None
-    except OSError:
+def tracked(project, path):
+    """Whether git tracks the file: True, False, or None when git cannot tell (it is not
+    installed, or refuses the repo, as it does for a folder another user owns)."""
+    if _git_entry(os.path.dirname(path))[0] is None:
         return False
+    try:
+        r = subprocess.run(["git", "-C", project, "--literal-pathspecs", "ls-files",
+                            "--error-unmatch", "--", os.path.relpath(path, project)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return {0: True, 1: False}.get(r.returncode)
+
+
+TRACKED = {True: "tracked by git, so it shows as a change to commit", False: "not tracked by git",
+           None: "git could not say whether it tracks this file"}
+
+
+def _line_edits(project, files):
+    """{real path: (name, new bytes, line numbers, may be deleted when empty)} for taking
+    the old rules lines out, or a sentence saying why that cannot be done."""
+    edits = {}
+    lines = old_lines(project)
+    for rel in files:
+        real = os.path.realpath(os.path.join(project, rel))
+        if not _inside(real, project):
+            return ("{} is a link to a file outside this project ({}); take the rules line "
+                    "out of it by hand.".format(rel, real))
+        if real in edits:  # CLAUDE.md is often a link to AGENTS.md: one file, one edit
+            continue
+        found = [ln for ln in lines if ln["file"] == rel]
+        mixed = [ln["line"] + 1 for ln in found if not ln["alone"]]
+        if mixed:
+            return ("{} line {} loads the rules and holds other words too; take the "
+                    "`@...operations/CLAUDE.md` part out by hand.".format(rel, mixed[0]))
+        drop = {ln["line"] for ln in found}
+        data = _bytes(real)
+        kept = [ln for n, ln in enumerate(data.splitlines(keepends=True)) if n not in drop]
+        bom = b"\xef\xbb\xbf" if 0 in drop and data.startswith(b"\xef\xbb\xbf") else b""
+        # An emptied CLAUDE.local.md stays: it is how a project says that Soul's other
+        # lines belong in the private file, not in CLAUDE.md (init-status.py, _home).
+        names = [os.path.join(project, r) for r in IMPORTERS]
+        keep = rel == "CLAUDE.local.md" or any(
+            os.path.islink(p) and os.path.realpath(p) == real for p in names)
+        edits[real] = (rel, bom + b"".join(kept), sorted(n + 1 for n in drop), not keep)
+    return edits
 
 
 def migrate(project, dry_run=False):
     """Replace the old rules line with the copy. The copy comes first and is read back,
     so there is no moment, and no failure, that leaves the project without rules."""
-    def refuse(why):
-        print("rules-copy: {} Nothing changed.".format(why), file=sys.stderr)
+    def refuse(why, then="Nothing changed."):
+        print("rules-copy: {} {}".format(why, then), file=sys.stderr)
         return 1
 
     project = os.path.realpath(project)
     if is_source_repo(project):
         return refuse("this is the Soul System's own repo; it keeps its line.")
-    files = old_imports(project)
+    files = list(dict.fromkeys(ln["file"] for ln in old_lines(project)))
     if not files:
-        print("no file here loads Soul's rules by the old line")
+        print("no file here has the old line for Soul's rules")
         return 0
     if _left(project):
         return refuse("you chose to leave Soul's rules out of this project (`import: leave` "
                       "in .soul/init.md).")
-    edits = {}  # real path -> (name, linked, new bytes, line numbers)
-    for rel in files:
-        real = os.path.realpath(os.path.join(project, rel))
-        if not real.startswith(project + os.sep):
-            return refuse("{} is a link to a file outside this project ({}); take the rules "
-                          "line out of it by hand.".format(rel, real))
-        if real in edits:  # CLAUDE.md is often a link to AGENTS.md: one file, one edit
-            continue
-        data = _bytes(real)
-        found = import_lines(data)
-        mixed = [n + 1 for n, alone in found if not alone]
-        if mixed:
-            return refuse("{} line {} loads the rules and holds other words too; take the "
-                          "`@...operations/CLAUDE.md` part out by hand.".format(rel, mixed[0]))
-        drop = {n for n, _ in found}
-        kept = [ln for n, ln in enumerate(data.splitlines(keepends=True)) if n not in drop]
-        bom = b"\xef\xbb\xbf" if 0 in drop and data.startswith(b"\xef\xbb\xbf") else b""
-        linked = os.path.islink(os.path.join(project, rel))
-        edits[real] = (rel, linked, bom + b"".join(kept), sorted(n + 1 for n in drop))
-    st, _, detail = copy_state(project)
-    if st not in ("missing", "stale", "current", "newer"):
-        return refuse(detail)
+    try:
+        edits = _line_edits(project, files)
+        if isinstance(edits, str):
+            return refuse(edits)
+        st, _, detail = copy_state(project)
+        if st not in ("missing", "stale", "current", "newer"):
+            return refuse(detail)
+        if st in ("missing", "stale") and not dry_run:
+            _put(project)
+    except (OSError, ValueError, KeyError) as exc:
+        return refuse("{}.".format(exc))
     if st in ("missing", "stale"):
         if dry_run:
             print("would write {}".format(COPY))
         else:
-            _put(project)
             st, _, detail = copy_state(project)
             if st != "current":
-                return refuse("{} did not read back as written ({}).".format(COPY, detail))
+                return refuse("{} did not read back as written ({})".format(COPY, detail),
+                              "The old line was left in place.")
             print("wrote {}".format(COPY))
-    for real, (rel, linked, data, lines) in edits.items():
-        tracked = _tracked(project, real)
+    code = 0
+    for real, (rel, data, lines, deletable) in edits.items():
+        known = tracked(project, real)
         empty = not data.strip(b"\xef\xbb\xbf \t\r\n")
-        delete = empty and not tracked and not linked
-        if not dry_run:
-            if delete:
-                os.unlink(real)
-            else:
-                _replace(real, data)
+        delete = empty and deletable and known is False
+        try:
+            if not dry_run:
+                if delete:
+                    os.unlink(real)
+                else:
+                    _replace(real, data)
+        except OSError as exc:
+            print("rules-copy: {} is in place, but the old line could not be taken out of {} "
+                  "({}). Take line {} out by hand; until then the rules can load from both."
+                  .format(COPY, rel, exc, lines[0]), file=sys.stderr)
+            code = 2
+            continue
         print("{}{}: {}; {}".format(
             "would change " if dry_run else "", rel,
             "held only the rules line, file deleted" if delete else
             "rules line taken out (line {}){}".format(
                 ", ".join(str(n) for n in lines), "; the file is now empty" if empty else ""),
-            "tracked by git, so it shows as a change to commit" if tracked
-            else "not tracked by git"))
-    return 0
+            TRACKED[known]))
+    return code
 
 
 # ---------------------------------------------------------------- hand-commit hooks
@@ -391,64 +576,72 @@ def _hook_root():
 
 
 def _needs_repoint(guard):
-    """True when the guard a hand hook names is gone, or is in another version's folder
-    of the plugin cache this copy runs from. Anything the shell would expand, and a
-    relative path, is left alone: whether it works cannot be told from here. `~` is not
-    expanded inside the hook's quotes, so a `~/` path never worked."""
+    """True when the guard a hand hook names is gone, or is in an older version's folder
+    of the plugin cache this copy runs from. Never a newer one: a session left open
+    across an update starts again on compaction, and would point the hooks back at the
+    folder about to be removed. Anything the shell would expand, and a relative path, is
+    left alone: whether it works cannot be told from here. `~` is not expanded inside the
+    hook's quotes, so a `~/` path never worked."""
     if re.search(r"[$`\\]", guard) or not guard.startswith(("/", "~/")):
         return False
     if not os.path.isfile(guard):
         return True
     theirs = guard[:-len(GUARD_PATH)]
-    return (bool(CACHE_RE.match(theirs) and CACHE_RE.match(ROOT))
-            and os.path.realpath(os.path.dirname(theirs)) == os.path.realpath(
-                os.path.dirname(ROOT))
-            and os.path.basename(theirs) != os.path.basename(ROOT))
+    if not (CACHE_RE.match(theirs) and CACHE_RE.match(ROOT)) or os.path.realpath(
+            os.path.dirname(theirs)) != os.path.realpath(os.path.dirname(ROOT)):
+        return False
+    try:
+        return _version_key(os.path.basename(theirs)) < _version_key(os.path.basename(ROOT))
+    except ValueError:  # a folder not named by a version: nothing says it is older
+        return False
 
 
 def repair_hand_hooks(project):
     """Repoint the `guard=` line of the hand-commit hooks /soul-init installed, when a
     plugin update took its target away (ADR 0002, decision 7). Only that path changes: a
-    hook merged by hand with other lines keeps them. Returns the hooks it changed."""
+    hook merged by hand with other lines keeps them. Returns a line for the user when a
+    Soul hook that needs it could not be rewritten, else None: a project with no such
+    hook never hears about hooks."""
     if not _load("hooks/pre-completion-verify.py")._is_soul_project(project):
-        return []
+        return None
     guard = _load("hooks/secret-guard.py")
     folder = guard.own_hooks_dir(project)
     common = vaultlib._git(project, "rev-parse", "--path-format=absolute", "--git-common-dir")
     # A hooks folder outside the git dir is shared between repos, or tracked by one.
     if not folder or not common or not guard._inside(folder, common):
-        return []
+        return None
     root = _hook_root()
     if re.search(r'["$`\\\r\n]', root):  # the path goes inside double quotes in a sh script
-        return []
-    changed = []
+        return None
+    failed = []
     for name in HOOKS:
         path = os.path.join(folder, name)
         if os.path.islink(path) or not os.path.isfile(path):
             continue
-        data = _bytes(path)
+        try:
+            data = _bytes(path)
+        except OSError:  # unreadable: nothing says it is Soul's
+            continue
         found = list(GUARD_RE.finditer(data))
         if HOOK_MARK not in data or len(found) != 1:
             continue
         if _needs_repoint(os.fsdecode(found[0].group(1))):
             a, b = found[0].span(1)
-            _replace(path, data[:a] + os.fsencode(root + GUARD_PATH) + data[b:])
-            changed.append(name)
-    return changed
+            try:
+                _replace(path, data[:a] + os.fsencode(root + GUARD_PATH) + data[b:])
+            except OSError as exc:
+                failed.append("{} ({})".format(name, exc))
+    if not failed:
+        return None
+    return ("Soul's hand-commit hooks could not be pointed at the updated plugin: {}. They "
+            "say so themselves when they are not checking.".format(", ".join(failed)))
 
 
 # ---------------------------------------------------------------- session start
 
-def has_record(project):
-    """A Soul record under `.soul/`. Never a `witness.md` at the root: that is an ordinary
-    file name in other people's projects, and Soul writes nothing into a project that did
-    not choose it."""
-    return any(os.path.isfile(os.path.join(project, ".soul", n)) for n in RECORD)
-
-
 def _refresh(project):
     """Bring the copy up to date; a line for the user when it cannot be, else None."""
-    soul = has_record(project)
+    soul = chose_soul(project)
     if not soul and not os.path.lexists(copy_path(project)):
         return None
     st = None
@@ -469,12 +662,17 @@ def _refresh(project):
 def session_start(data):
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else os.getcwd()
     project = vaultlib._session_project(cwd)
+    if os.path.realpath(project) != os.path.realpath(cwd):
+        # A project in a subfolder of its repo is known by its own record; in a worktree
+        # without one, by the record the same folder has in the main checkout.
+        main = main_project(cwd)
+        if main and has_record(main):
+            project = cwd
     lines = [_refresh(project)]
-    try:
-        repair_hand_hooks(project)
-    except Exception as exc:  # apart from the copy: one failing must not stop the other
-        lines.append("Soul could not repoint this repo's hand-commit hooks ({}); they say "
-                     "themselves when they are not checking.".format(exc))
+    # Apart from the copy, whose line must go out whatever happens here. Without git there
+    # is no Soul hook to speak of, so that is not said.
+    with contextlib.suppress(Exception):
+        lines.append(repair_hand_hooks(project))
     text = "\n".join(ln for ln in lines if ln)
     if not text:
         return None
@@ -521,12 +719,15 @@ def main():
         print("rules-copy: {}".format(exc), file=sys.stderr)
         return 2
     if args.cmd == "status":
-        print(json.dumps(info) if args.json else "{}: {}".format(info["state"], info["detail"]))
+        print(json.dumps(info) if args.json else "{}: {}".format(
+            info["state"], " ".join(x for x in (info["detail"], info["dead"]) if x)))
         return 0
     if info["state"] == "current" and before != "current":
         print("wrote {}".format(COPY))
     else:
         print("nothing written — {}: {}".format(info["state"], info["detail"]))
+    if info["dead"]:
+        print(info["dead"] + " `migrate` takes it out.")
     return 0 if info["state"] in ("current", "newer", "source-repo") else 1
 
 

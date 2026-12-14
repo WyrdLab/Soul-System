@@ -506,16 +506,18 @@ def _imports(project):
 
 def _home(project, old, imports):
     """The instruction file Soul's other lines (the Mind import) go into: the one holding
-    the old rules line, else one already holding a Mind import or a Stage line, else
-    CLAUDE.md. A project going public keeps its wiring in the gitignored CLAUDE.local.md,
-    and a line put into a tracked CLAUDE.md there would publish it (mining pass 3,
-    SOUL-234). Never AGENTS.md for its Stage line: Claude Code does not read that file,
-    so a Mind import in it loads nothing."""
-    minds = [f for f, target, _ in imports
-             if os.path.basename(target) == "mind.md" and f != "AGENTS.md"]
-    stages = [f for f in IMPORTERS if f != "AGENTS.md" and any(
+    the old rules line, else one already holding a Mind import or a Stage line, else a
+    CLAUDE.local.md git does not track, else CLAUDE.md. A project going public keeps its
+    wiring in the gitignored CLAUDE.local.md, and a line put into a tracked CLAUDE.md
+    there would publish it (mining pass 3, SOUL-234). Never AGENTS.md: Claude Code does
+    not read that file, so a Mind import in it loads nothing."""
+    minds = [f for f, target, _ in imports if os.path.basename(target) == "mind.md"]
+    stages = [f for f in IMPORTERS if any(
         STAGE_RE.match(ln) for ln in (_read(os.path.join(project, f)) or "").splitlines())]
-    return (old + minds + stages + ["CLAUDE.md"])[0]
+    local = os.path.join(project, "CLAUDE.local.md")
+    private = (["CLAUDE.local.md"] if os.path.isfile(local)
+               and rulescopy.tracked(project, local) is not True else [])
+    return next(f for f in old + minds + stages + private + ["CLAUDE.md"] if f != "AGENTS.md")
 
 
 def gather(project):
@@ -548,13 +550,14 @@ def check_import(c):
     """Soul's rules in this project: the copy at .claude/rules/soul.md (tools/rules-copy.py
     works out its state; docs/adr/0002-rules-copy.md)."""
     rec = c["answers"].get("import")
-    st, detail = c["rules"]["state"], c["rules"]["detail"]
+    st, files = c["rules"]["state"], c["rules"]["files"]
+    detail = " ".join(x for x in (c["rules"]["dead"], c["rules"]["detail"]) if x)
     detail = detail[0].upper() + detail[1:]
     if rec and rec[0] == "leave" and st in ("old-import", "left"):
         # The owner's no holds over an old line too: it is theirs to take out.
         return _recorded("import", rec, detail=detail)
-    if st == "old-import":
-        return _item("import", "repair", ", ".join(c["rules"]["files"]), None, "inferred",
+    if files and st in ("old-import", "missing", "stale", "current", "newer"):
+        return _item("import", "repair", ", ".join(files), None, "inferred",
                      "{} Write the copy, then take the old line out (`rules-copy.py migrate`; "
                      "skill: import).".format(detail))
     if st in ("missing", "stale"):

@@ -30,7 +30,7 @@ source of truth; this loads them and continues.
      <root>/tools/rules-copy.py status .` says which it is (`<root>` is two levels above
      this skill's base directory): the copy is missing, was changed by hand, or is
      another tool's file; or an older project still loads the rules by a line in
-     `CLAUDE.md` whose path may be gone, or whose one-time approval dialog was declined;
+     `CLAUDE.md` whose one-time approval dialog was declined;
      or `import: leave` keeps them out on purpose. If it says `current`, the copy may
      have been written after this session loaded its rules: a new session has them. Say
      which, and do not proceed as if doctrine were loaded. Confabulation is the

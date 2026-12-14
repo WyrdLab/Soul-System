@@ -259,22 +259,27 @@ it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the deta
 - *`rules-copy.py write`*: run `python3 <root>/tools/rules-copy.py write .`. Exit 1 says
   why nothing was written: relay that line.
 - *`rules-copy.py migrate`* (an instruction file still holds the old line that loaded the
-  rules): run `python3 <root>/tools/rules-copy.py migrate . --dry-run`. When it names a
-  file tracked by git, put that to the owner first, in one line ("CLAUDE.md no longer
-  needs the line that loads Soul's rules; take it out?"); a no leaves everything as it
-  is, and the old line goes on loading the rules while its path exists. Then run it
-  without `--dry-run`: it writes the copy, checks it, and only then takes out exactly
-  that line. Relay what it prints. Exit 1: nothing changed; say why.
+  rules, or used to: the detail says when its path no longer exists): run `python3
+  <root>/tools/rules-copy.py migrate . --dry-run`. When it names a file tracked by git,
+  put that to the owner first, in one line ("CLAUDE.md no longer needs the line that
+  loads Soul's rules; take it out?"); a no leaves everything as it is, and the old line
+  goes on loading the rules while its path exists (once it is gone, session start writes
+  the copy). Then run it without `--dry-run`: it writes the copy, checks it, and only
+  then takes out exactly that line. Relay what it prints. Exit 1: no line was
+  taken out; say why. Exit 2: the copy is written but an old line is still there, so the
+  rules load from both until it is removed: name the file and line it prints, and say
+  the owner can delete that line.
 
 A project whose owner wants Soul's records but not its rules keeps `import: leave` in
 `.soul/init.md` (`init-status.py record . import leave`, only when the owner asks for
 it); nothing then writes the copy, and an existing copy is theirs to delete.
 **Wiring in `CLAUDE.local.md`** (the old rules line, a Mind import or a Stage line is
-there): write the Mind import and the Stage block there too, never into a tracked
-`CLAUDE.md` — in a repo going public that would publish them (mining pass 3, SOUL-234).
-That holds for the rest of a run that took the old line out of it. First run `git
-check-ignore -q CLAUDE.local.md`: not ignored, it may be tracked and public — say so
-and ask before writing there.
+there; or the file exists, git does not track it and `CLAUDE.md` holds none of these —
+`migrate` leaves it in place even when empty, for this reason): write the Mind import
+and the Stage block there too, never into a tracked `CLAUDE.md` — in a repo going public
+that would publish them (mining pass 3, SOUL-234).
+First run `git check-ignore -q CLAUDE.local.md`: not ignored, it may be tracked and
+public — say so and ask before writing there.
 
 **`record`** — where the record lives; `.gitignore` lines to match:
 - *git*: ignore only the volatile runtime state, never the record —

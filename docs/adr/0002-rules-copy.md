@@ -33,23 +33,36 @@ session later; nothing else breaks.
    of the body, and telling the reader to put their own rules in `CLAUDE.md`.
 3. **Session start keeps it current.** It writes the installed rules when the copy is
    missing from a project that has a Soul record, or is unedited and not newer than the
-   plugin. An older plugin never overwrites a newer copy.
+   plugin. An older plugin never overwrites a newer copy. A git worktree without a record
+   of its own (git ignores the record, say) goes by its main checkout: a record or a copy
+   there, or a recorded no, counts for the worktree too.
 4. **An edited copy is never overwritten.** Nor is a `soul.md` that Soul did not write.
    Session start says it no longer updates, and that deleting it brings the current rules
    back.
 5. **Git ignores the copy** through `.git/info/exclude`, so an update never shows up as a
    change in the user's repo.
 6. **Existing projects keep their old line until `/soul-init` runs once.** While any
-   instruction file still loads `operations/CLAUDE.md`, session start writes no copy:
-   otherwise the rules would load twice.
+   instruction file still loads Soul's `operations/CLAUDE.md`, session start writes no
+   copy: otherwise the rules would load twice. A line whose target is gone loads nothing,
+   so session start writes the copy despite it, and `/soul-init` takes the line out.
+   A line is Soul's only when its target lies outside the project and belongs to a Soul
+   install, or is gone and has "soul" in its path; a project's own `operations/CLAUDE.md`
+   is never touched, nor is a line inside a code block or a comment.
 7. **The optional hand-commit git hooks get the same care.** They name the guard script
    in the plugin's folder; session start repoints that one line when its target is gone
-   or is another version's install folder.
+   or is an older version's install folder, never from a newer one to an older one.
 
 ## Consequences
 
 - A fresh clone gets its copy at the first session only if the person has Soul installed
   and the project's record is in git. Otherwise they run `/soul-init`.
+- A git worktree gets its own copy. One nested in the main checkout does not load the
+  main checkout's `.claude/rules/` (measured 2026-12-14, 2 of 2).
+- A Soul project inside another Soul project loads the rules twice when its session also
+  loads the parent's folder (measured 2026-12-14, 2 of 2): the same text, about 6 KB.
+  Accepted, rather than adding a rule for it.
+- `tools/dispatch.py` needs no change: with the flags it gives its Claude workers, neither
+  `CLAUDE.md` nor `.claude/rules/` loads (6 of 6, 2026-12-14).
 - Uninstalling Soul leaves the copy behind, and it keeps loading until it is deleted. The
   README says so.
 - The Mind is still loaded by a line in `CLAUDE.md`, so it is still missing in sessions

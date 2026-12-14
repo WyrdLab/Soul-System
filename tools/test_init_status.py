@@ -534,15 +534,31 @@ def main():
           r.returncode == 2 and "link the vault record first" in r.stderr
           and not os.path.lexists(os.path.join(p13, ".soul")), (r.returncode, r.stderr))
 
-    # 16 — the old rules line is a repair whether or not its path still works
+    # 16 — the old rules line is a repair whether or not its path still works, and the
+    #      detail says which; somebody else's operations/CLAUDE.md is no business of ours
     p16 = repo(tmp, "deadimport", {
         "CLAUDE.md": "@/nonexistent/plugins/cache/m/soul/3.4.0/operations/CLAUDE.md\n"})
     st, by = status(env, p16)
-    check("old line, dead path: repair naming the file", by["import"]["action"] == "repair"
-          and by["import"]["detail"].startswith("CLAUDE.md still loads Soul's rules by the old "
-                                                "line"), by["import"])
+    check("old line, dead path: repair naming the path", by["import"]["action"] == "repair"
+          and "CLAUDE.md has an old line for Soul's rules that points at "
+              "/nonexistent/plugins/cache/m/soul/3.4.0/operations/CLAUDE.md, which does not "
+              "exist" in by["import"]["detail"] and "migrate" in by["import"]["detail"]
+          and "still loads" not in by["import"]["detail"], by["import"])
+    rules_copy(p16)
+    st, by = status(env, p16)
+    check("... still a repair once the copy is there: the line is to be taken out",
+          by["import"]["action"] == "repair" and by["import"]["value"] == "CLAUDE.md",
+          by["import"])
+    p16c = repo(tmp, "ownops", {"CLAUDE.md": "@operations/CLAUDE.md\n",
+                                "operations/CLAUDE.md": "# Ops rules\n"})
+    rules_copy(p16c)
+    st, by = status(env, p16c)
+    check("the project's own operations/CLAUDE.md: not Soul's line", by["import"]["action"]
+          == "none" and by["import"]["value"] == RULES_COPY, by["import"])
     home = os.path.join(tmp, "home")
     write(os.path.join(home, "soulroot", "operations", "CLAUDE.md"), "# contract\n")
+    write(os.path.join(home, "soulroot", ".claude-plugin", "plugin.json"),
+          '{"name": "soul-system"}\n')
     p16b = repo(tmp, "tildeimport", {"CLAUDE.md": "@~/soulroot/operations/CLAUDE.md\n"})
     st, by = status(dict(env, HOME=home), p16b)
     check("old line, live ~ path: a repair too", by["import"]["action"] == "repair",
@@ -906,6 +922,20 @@ def main():
     _, by = status(env, p32b)
     check("a Mind import that loads nothing marks the file too",
           "at the top of CLAUDE.local.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
+    mind = {".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n", "CLAUDE.md": "# P\n"}
+    for name, files, commit, want in (
+            ("an untracked CLAUDE.local.md", {"CLAUDE.local.md": "my notes\n"}, False,
+             "CLAUDE.local.md"),
+            ("an emptied one", {"CLAUDE.local.md": ""}, False, "CLAUDE.local.md"),
+            ("a tracked CLAUDE.local.md", {"CLAUDE.local.md": "our notes\n"}, True, "CLAUDE.md"),
+            ("an AGENTS.md holding the old rules line", {"AGENTS.md": IMPORT}, True, "CLAUDE.md"),
+            ("an AGENTS.md holding a Mind import", {"AGENTS.md": "@gone/mind.md\n"}, True,
+             "CLAUDE.md")):
+        p = repo(tmp, "home-" + re.sub(r"\W+", "-", name), dict(mind, **files), commit=commit)
+        _, by = status(env, p)
+        check("the Mind line with {}: goes into {}".format(name, want),
+              "at the top of {} ".format(want) in by.get("mind", {}).get("detail", ""),
+              by.get("mind"))
     p32c = repo(tmp, "agentsstage", {"AGENTS.md": "**Stage: released**\n",
                                      ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})
     _, by = status(env, p32c)
