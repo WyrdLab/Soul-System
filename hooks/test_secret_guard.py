@@ -1527,6 +1527,13 @@ def main():
                       f"HAND-LFS: the hand pre-push uploaded {uploaded!r}: {res.stderr!r}")
 
     # 21. No secret value in any output; this file carries no detectable credential.
+    # The guard runs `gh repo view`, so the plugin manifest must name the host it reaches
+    # (docs/release-decision.md, blocker 5). Claude Code ignores any other shape at load.
+    with open(os.path.join(_HERE, "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    check(manifest.get("network") == {"hosts": ["api.github.com"]},
+          f"MANIFEST: plugin.json does not declare the guard's host: {manifest.get('network')!r}")
+
     joined = "\n".join(OUTPUTS)
     check(FAKE_AWS not in joined and "AK" + "IA" not in joined, "LEAK: a secret value appeared in hook output")
     # One path per run: `gitleaks dir` takes a single [path]. Given two, it did not scan

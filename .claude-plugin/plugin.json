@@ -8,6 +8,11 @@
   "homepage": "https://github.com/WyrdLab/Soul-System",
   "repository": "https://github.com/WyrdLab/Soul-System",
   "license": "MIT",
+  "network": {
+    "hosts": [
+      "api.github.com"
+    ]
+  },
   "keywords": [
     "methodology",
     "human-ai-collaboration",
