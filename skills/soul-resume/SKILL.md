@@ -10,6 +10,10 @@ disable-model-invocation: true
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 Resume from the handoff cursor without re-deriving state. The durable records are the
 source of truth; this loads them and continues.
 

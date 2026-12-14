@@ -9,6 +9,10 @@ description: "Refresh the task tracker against the durable records, then present
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 The forward guardrail (pairs with `/soul-explain` as present↔next): surface where to go
 next, grounded in the durable records, so the agent doesn't invent direction and the Body
 doesn't have to ask (SOUL-I010 / proactive-next-steps). The harness task list goes stale

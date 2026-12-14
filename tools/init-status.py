@@ -1082,6 +1082,9 @@ def check_hand_hooks(c):
                      "Soul hooks in {}: {}.".format(d, ", ".join(soul) or "none") + held)
     if not free:
         return _item("hand-hooks", detail="Every hook slot is taken by another tool." + held)
+    if os.name == "nt":  # the hook runs `python3`, which is the Store placeholder there
+        return _item("hand-hooks", detail="Checking commits you make yourself is not available "
+                     "on Windows without WSL." + held)
     return _item("hand-hooks", "ask", detail="No Soul hooks in {}; commits made by hand are "
                  "not checked.".format(d) + held)
 
@@ -2348,4 +2351,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main())

@@ -14,8 +14,11 @@ having run anything. The Soul keeps a short record in your project and checks a
 
 ## Install
 
-Needs Python 3.8 or newer, as `python3`. Works on Linux and on Windows through WSL. macOS
-should work but is untested; Windows without WSL does not work yet.
+Needs Python 3.8 or newer. Works on Linux and on Windows, with or without WSL; macOS should
+work but is untested. Windows without WSL also needs
+[Git for Windows](https://git-scm.com/downloads/win), and Python from
+[python.org](https://www.python.org/downloads/) with *Add python.exe to PATH* ticked: the
+`python3` that Windows comes with is only a link to the Microsoft Store.
 
 In Claude Code:
 

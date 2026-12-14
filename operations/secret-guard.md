@@ -488,8 +488,14 @@ yet renamed). It turns off the guard and nothing else (the owner's ruling, 2026-
   - a remote configured with `mirror = true` or a `remote.<name>.push` refspec: a plain
     `git push backup` then sends them;
   - a git alias, or a built-up command (`cmd=git; $cmd push --tags`).
-- Claude Code commands run in PowerShell: per the hooks docs, PowerShell copies only plain
-  assignments from the env file and never runs it, so this shell is not applied.
+- git run in Claude Code's PowerShell tool: PowerShell never runs the env file, so git there
+  has no Soul hooks. The guard refuses a `git commit`, `push` or `am` typed there and names the
+  Bash tool instead. A git alias, or a script that runs git, still gets past it.
+- Commits you make yourself on Windows without WSL: `/soul-init` does not offer the
+  hand-commit hooks there. The guard itself works there inside AI sessions, with Git for
+  Windows and a real Python (run 2026-12-14 on Windows 11, Claude Code 2.1.270: it armed and
+  named a private name at each commit; the credential check was not run there, because
+  gitleaks was not installed).
 - A repo's own `reference-transaction` and `post-index-change` hooks, inside AI sessions.
 - **Unknown:** whether subagents' Bash commands get `$CLAUDE_ENV_FILE` (the hooks docs do
   not say); the opt-in under Codex on Windows (git for Windows would get a hooks path to

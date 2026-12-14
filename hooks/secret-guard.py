@@ -164,13 +164,21 @@ def _left(cap):
 _CHILD = [None]   # the running child, so a Ctrl-C / SIGTERM handler can kill its group
 
 
-def _kill_child_and_exit(signum, frame):
-    proc = _CHILD[0]
-    if proc is not None:
-        try:
+def _kill_tree(proc):
+    """End a child this guard started, with its own children."""
+    try:
+        if hasattr(os, "killpg"):
             os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        else:  # native Windows has no process groups; by process ID, never by name
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _kill_child_and_exit(signum, frame):
+    if _CHILD[0] is not None:
+        _kill_tree(_CHILD[0])
     os._exit(128 + signum)
 
 
@@ -189,10 +197,7 @@ def _run(args, cap, capture_output=False, input=None, **kw):
         try:
             out, err = proc.communicate(input=input, timeout=timeout)
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
+            _kill_tree(proc)
             proc.communicate()
             _CHILD[0] = None
             if _DEADLINE[0] is not None and _DEADLINE[0] - time.monotonic() <= 0.05:
@@ -554,11 +559,15 @@ def _name_list_file(path):
 def _state_dir():
     """A per-user 0700 directory, or None when one cannot be trusted: a cache another
     user could write could mark a repo PRIVATE and silence the name check."""
-    d = os.path.join(tempfile.gettempdir(), f"soul-secret-guard-{os.getuid()}")
+    user = os.getuid() if hasattr(os, "getuid") else None
+    d = os.path.join(tempfile.gettempdir(),
+                     "soul-secret-guard" + ("" if user is None else f"-{user}"))
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)
+        if user is None:  # native Windows: no Unix owner or modes; its temp folder is per user
+            return d if os.path.isdir(d) and not os.path.islink(d) else None
         st = os.lstat(d)
-        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid()
+        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != user
                 or st.st_mode & 0o077):
             return None
         return d
@@ -1212,8 +1221,9 @@ def _unavailable_event(root, gate):
 def git_hook_main(hook, argv, stdin_text=""):
     """`secret-guard.py --git-hook <name> [git's hook args]`. Returns BLOCK_EXIT when
     a credential is found (the wrapper exits 1), else 0; reports go to stderr."""
-    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _kill_child_and_exit)  # Ctrl-C must not leave gitleaks running
+    for sig in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, sig):  # no SIGHUP on native Windows
+            signal.signal(getattr(signal, sig), _kill_child_and_exit)  # Ctrl-C must not leave gitleaks running
     _DEADLINE[0] = time.monotonic() + _budget()
     rep, root = Report(), None
     kind = {"pre-push": "push", "pre-applypatch": "am"}.get(hook, "commit")
@@ -1321,9 +1331,8 @@ def stable_dir(data_dir=None):
     folders cannot flap. A session's env file names its own copy's folder."""
     data_dir = data_dir or os.environ.get("CLAUDE_PLUGIN_DATA")
     name = f"{STABLE_NAME}-{hashlib.sha256(str(ROOT).encode()).hexdigest()[:8]}"
-    if data_dir:
-        return os.path.join(data_dir, name)
-    return os.path.join(os.path.expanduser("~"), ".claude", name)
+    d = os.path.join(data_dir or os.path.join(os.path.expanduser("~"), ".claude"), name)
+    return d.replace("\\", "/") if os.name == "nt" else d  # the shell and git read it
 
 
 # The wrapper uses shell builtins, git (and git-lfs, for a repo with no hook of its own),
@@ -1355,11 +1364,11 @@ case " pre-commit pre-applypatch commit-msg pre-push " in
   unset SOUL_GUARD_ACTIVE
   root=
   [ -r "$dir/@POINTER@" ] && IFS= read -r root < "$dir/@POINTER@"
-  if [ -n "$root" ] && [ -f "$root/hooks/secret-guard.py" ] && command -v python3 >/dev/null 2>&1; then
+  if [ -n "$root" ] && [ -f "$root/hooks/secret-guard.py" ] && [ -f "$root/tools/py.sh" ]; then
     if [ "$hook" = pre-push ]; then
-      printf '%s' "$refs" | python3 "$root/hooks/secret-guard.py" --git-hook "$hook" "$@"
+      printf '%s' "$refs" | sh "$root/tools/py.sh" hooks/secret-guard.py --git-hook "$hook" "$@"
     else
-      python3 "$root/hooks/secret-guard.py" --git-hook "$hook" "$@"
+      sh "$root/tools/py.sh" hooks/secret-guard.py --git-hook "$hook" "$@"
     fi
     rc=$?
     [ "$rc" -eq @BLOCK@ ] && exit 1
@@ -1454,21 +1463,32 @@ def _owned(path):
         return False
 
 
+def _mode_is(path, mode):
+    """Windows keeps one bit, read-only, so only the write bits can match there."""
+    mask = 0o222 if os.name == "nt" else 0o7777
+    return stat.S_IMODE(os.stat(path).st_mode) & mask == mode & mask
+
+
 def _write_if_changed(path, text, mode):
+    """newline="": a shell script with Windows line ends does not run, and reading it back
+    with them translated would say it is fine."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            if fh.read() == text and stat.S_IMODE(os.stat(path).st_mode) == mode:
+        with open(path, encoding="utf-8", newline="") as fh:
+            if fh.read() == text and _mode_is(path, mode):
                 return
     except OSError:
         pass
+    if os.name == "nt" and os.path.exists(path):
+        os.chmod(path, 0o600)  # Windows will not replace a read-only file
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         os.chmod(tmp, mode)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
+            os.chmod(tmp, 0o600)
             os.unlink(tmp)
 
 
@@ -1489,6 +1509,8 @@ def install(data_dir=None, plugin_root=None):
             for name in os.listdir(d):
                 path = os.path.join(d, name)
                 if name not in want and os.path.isfile(path) and _owned(path):
+                    if os.name == "nt":
+                        os.chmod(path, 0o600)
                     os.unlink(path)
             for name, (text, mode) in want.items():
                 _write_if_changed(os.path.join(d, name), text, mode)
@@ -1511,9 +1533,9 @@ def installed_ok(directory, plugin_root=None):
             return False
         for name, (text, mode) in _expected(directory, plugin_root).items():
             path = os.path.join(directory, name)
-            if stat.S_IMODE(os.stat(path).st_mode) != mode:
+            if not _mode_is(path, mode):
                 return False
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8", newline="") as fh:
                 if fh.read() != text:
                     return False
         return True
@@ -1647,7 +1669,7 @@ def session_start(data, env_file=None, data_dir=None):
         except OSError:
             existing = ""
         if snippet not in existing:
-            with open(env_file, "a", encoding="utf-8") as fh:
+            with open(env_file, "a", encoding="utf-8", newline="") as fh:
                 fh.write(("\n" if existing and not existing.endswith("\n") else "") + snippet)
         got = _verify_armed(env_file, cwd)
         if got != d:
@@ -1778,14 +1800,23 @@ def push_every_ref(command):
     return None
 
 
+# The session's env file is shell code, so PowerShell never runs it and git there has no
+# Soul hooks: a commit with a private name went through unchecked (2026-12-14, Windows 11).
+# This hook itself needs Git's shell, so where it runs the Bash tool is there too.
+_PS_GIT = re.compile(r"\bgit(?:\.exe)?\b[^\n;|]*\s(?:commit|push|am)\b", re.IGNORECASE)
+POWERSHELL_LINE = ("Soul secret guard: it cannot check git commits and pushes made in PowerShell. "
+                   "Run the same git command in the Bash tool.")
+
+
 def pre_tool_use(data, data_dir=None, event="PreToolUse"):
-    """PreToolUse on Bash (Claude Code; the Codex adapter calls it too): in a Soul
+    """PreToolUse on Bash and PowerShell (Claude Code; the Codex adapter calls it too): in a Soul
     project, re-verify the hook folder (reinstall if missing or modified, and say so)
-    and give the bypass / hook-installer notices. Decides one thing only: a push with
-    --all, --tags or --mirror is refused (`push_every_ref`). Silent where the project has
+    and give the bypass / hook-installer notices. Decides two things only: a push with
+    --all, --tags or --mirror is refused (`push_every_ref`), and a commit or push typed in
+    PowerShell is sent to the Bash tool. Silent where the project has
     `guard: off`, and everywhere in a session that started in such a project
     (CLAUDE_PROJECT_DIR): that session was never armed."""
-    if data.get("tool_name") not in (None, "Bash"):
+    if data.get("tool_name") not in (None, "Bash", "PowerShell"):
         return None
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not os.path.isdir(cwd):
@@ -1800,6 +1831,8 @@ def pre_tool_use(data, data_dir=None, event="PreToolUse"):
         return None
     command = (data.get("tool_input") or {}).get("command")
     refused = push_every_ref(command)
+    if not refused and data.get("tool_name") == "PowerShell" and _PS_GIT.search(command or ""):
+        refused = POWERSHELL_LINE
     lines = []
     try:
         _, note = ensure_installed(data_dir)

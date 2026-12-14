@@ -9,6 +9,10 @@ description: "Capture to the record in one of three modes — idea (frictionless
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 **First, before any mode: does this project use Soul?** Run the check in *Where it
 writes*. In one that does not, a capture you started gets no file and no word, and one the
 Body typed gets the offer there.

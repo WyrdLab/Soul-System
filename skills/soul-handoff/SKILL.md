@@ -9,6 +9,10 @@ description: Write a thin Soul-native handoff cursor (.soul/handoff.md) so the n
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 Produce a thin handoff **cursor** so a fresh session resumes where this one left off —
 without re-deriving the abstraction layer, open gates, or witness state. The durable
 records (`witness.md`, `ideas.md`, `findings/`, specs/ADRs, the task tracker) remain the

@@ -9,6 +9,10 @@ description: Refresh the project's Mind — compress the accumulated record (wit
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 The project's accumulated record (witness, findings, ideas, amendments) has been
 growing. This command compresses it into `mind.md` — a project-scoped, always-on
 artifact holding this project's **unguessables** — the facts, traps and

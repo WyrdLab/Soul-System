@@ -475,7 +475,14 @@ def link_kind(project, vault):
 
 def _make_link(kind, link, target):
     if kind == "symlink":
-        os.symlink(target, link)
+        try:
+            os.symlink(target, link)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:  # 1314: privilege not held
+                raise
+            raise VaultError("Windows did not allow the link to the vault. Turn on Developer Mode "
+                             "(Settings, search for \"developer\"), then try again, or keep the "
+                             "record in the project")
         return
     win = lambda p: subprocess.run(["wslpath", "-w", p], capture_output=True,
                                    text=True, check=True).stdout.strip()
@@ -1718,4 +1725,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main())

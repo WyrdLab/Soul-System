@@ -10,6 +10,10 @@ disable-model-invocation: true
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 Every run is the same three moves: **status** (what is set), **the plan** (every
 decision never answered, shown at once with what Soul would do), then **carrying out**
 the answers and the repairs (what broke on this machine, fixed from answers already

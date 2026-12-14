@@ -773,7 +773,7 @@ class Upkeep(unittest.TestCase):
         with open(os.path.join(_HERE, "hooks.json"), encoding="utf-8") as f:
             entries = json.load(f)["hooks"]["SessionStart"]
         wired = [e.get("matcher") for e in entries
-                 for h in e["hooks"] if h["command"].endswith('upkeep.py" --start')]
+                 for h in e["hooks"] if h["command"].endswith("upkeep.py --start")]
         self.assertEqual(wired, ["startup|resume"])
 
 

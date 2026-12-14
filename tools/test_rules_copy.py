@@ -66,7 +66,8 @@ def git(cwd, *args):
 def plugin(version, rules, base=None):
     """A plugin install holding this repo's scripts, with its own version and rules."""
     root = base or os.path.join(CACHE, version)
-    for rel in ("tools/rules-copy.py", "tools/vault.py", "hooks/secret-guard.py",
+    for rel in ("tools/rules-copy.py", "tools/vault.py", "tools/winutf8.py",
+                "tools/py.sh", "hooks/secret-guard.py",
                 "hooks/pre-completion-verify.py"):
         write(os.path.join(root, rel), read(os.path.join(_ROOT, rel)))
     write(os.path.join(root, "operations", "CLAUDE.md"), rules)
@@ -818,7 +819,7 @@ def this_copy():
     with open(os.path.join(_ROOT, "hooks", "hooks.json"), encoding="utf-8") as f:
         entries = json.load(f)["hooks"]["SessionStart"]
     wired = [(e.get("matcher"), h.get("timeout")) for e in entries for h in e["hooks"]
-             if h["command"].endswith('tools/rules-copy.py" session-start')]
+             if h["command"].endswith("tools/rules-copy.py session-start")]
     check("the hook runs at every session start", wired == [(None, 10)], wired)
 
 
