@@ -14,6 +14,9 @@ having run anything. The Soul keeps a short record in your project and checks a
 
 ## Install
 
+Needs Python 3.8 or newer, as `python3`. Works on Linux and on Windows through WSL. macOS
+should work but is untested; Windows without WSL does not work yet.
+
 In Claude Code:
 
 ```
@@ -57,7 +60,8 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
   changes how git finds its hooks for the whole session, so `pre-commit install` and
   `git lfs install` fail during one: run those in your own terminal. `/soul-init revisit
   guard` turns it off in one project; one line at the start of each session there says so.
-  Details: [the secret guard](operations/secret-guard.md).
+  Details: [the secret guard](operations/secret-guard.md). Names you want guarded in every
+  project go in `~/.claude/soul-private-names.txt`, which stays if you remove the plugin.
 
 | Command | When |
 |---|---|
