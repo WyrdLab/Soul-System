@@ -205,13 +205,203 @@ def session_start(E, cwd, session="s1", envfile=None, **envkw):
     return r
 
 
-def pretool(E, cwd, command):
+def pretool(E, cwd, command, **envkw):
     payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
                "session_id": "s1", "tool_input": {"command": command}}
     r = subprocess.run([sys.executable, "-B", HOOK], input=json.dumps(payload),
-                       capture_output=True, text=True, env=E.env())
+                       capture_output=True, text=True, env=E.env(**envkw))
     OUTPUTS.append(r.stdout + r.stderr)
     return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def off_line(where=".soul/settings.md"):
+    return f"Soul secret guard: off for this repo (guard: off in {where}), not checked\n"
+
+
+def guard_off(E, tmp, r1, check):
+    """37. `guard: off` in a project's settings (the owner's ruling, 2026-12-14): no check in
+    that project, and one line that says so: at session start, or at each commit and push
+    from a session that is armed. Every "passes" here has a control: the same commit, the
+    answer anything but an exact `off`, is blocked."""
+    def answers(repo, text, name="settings.md"):
+        write(repo, ".soul/" + name, text)
+
+    def commit(repo, msg="x", cwd=None, **kw):
+        """Stage a new file with a credential and commit it from the armed session:
+        (blocked, output). What an earlier case left staged is dropped first."""
+        plain_git(repo, "reset", "-q")
+        name = msg.replace(" ", "-") + ".py"
+        write(repo, name, KEYLINE + "\n")
+        plain_git(repo, "add", name)
+        before = head(repo)
+        rc, out, _ = sh(E, cwd or repo, f"git commit -qm '{msg}'", **kw)
+        check((rc == 0) == (head(repo) != before), f"OFF: exit {rc} does not match what git did ({msg})")
+        return rc != 0 and "BLOCKED" in out, out
+
+    OFF = "upkeep:        on           2026-12-14\nguard:         off          2026-12-14\n"
+
+    # A session that starts there: one line, git's hooks path left alone, no folder made.
+    roff = make_repo(tmp, "roff")
+    answers(roff, OFF)
+    os.makedirs(os.path.join(roff, "sub", "dir"))
+    data = os.path.join(tmp, "off-data")
+    for cwd in (roff, os.path.join(roff, "sub", "dir")):
+        fresh = os.path.join(tmp, "off-env.sh")
+        write(tmp, "off-env.sh", "")
+        out = json.loads(session_start(E, cwd, envfile=fresh, CLAUDE_PLUGIN_DATA=data).stdout or "{}")
+        want = "Soul secret guard: off in this project (guard: off in .soul/settings.md)."
+        check(out.get("systemMessage") == want
+              and out.get("hookSpecificOutput", {}).get("additionalContext") == want,
+              f"OFF: the session start line is {out!r}")
+        check(slurp(fresh) == "" and not os.path.exists(data),
+              "OFF: a session that starts in an off project was armed all the same")
+    if shutil.which("git-lfs"):  # what the armed session cannot do
+        rc, out, _ = sh(E, roff, "git lfs install --local", envfile=fresh)
+        check(rc == 0 and os.path.exists(os.path.join(roff, ".git", "hooks", "pre-push")),
+              f"OFF: `git lfs install` failed in a session that starts there: {out!r}")
+        shutil.rmtree(os.path.join(roff, ".git", "hooks"))
+
+    # No notices and no refusal there, nor anywhere in a session that started there (it is
+    # unarmed everywhere); in any other session the next project keeps them.
+    for cmd in ("git commit --no-verify -m x", "pre-commit install", "git push --tags"):
+        check(pretool(E, r1, cmd) is not None, f"OFF control: {cmd!r} drew nothing in a guarded project")
+        check(pretool(E, roff, cmd) is None, f"OFF: {cmd!r} drew a notice or a refusal in an off project")
+        check(pretool(E, r1, cmd, CLAUDE_PROJECT_DIR=roff) is None,
+              f"OFF: {cmd!r} drew a notice in a session that started in an off project")
+        check(pretool(E, r1, cmd, CLAUDE_PROJECT_DIR=r1) is not None,
+              f"OFF control: {cmd!r} drew nothing in a session that started in a guarded project")
+
+    # An armed session commits into it: not checked, said once, the repo's own hook runs.
+    log = os.path.join(tmp, "off-hook.log")
+    recorder(os.path.join(roff, ".git", "hooks", "pre-commit"), log)
+    for cwd in (roff, os.path.join(roff, "sub", "dir")):
+        rm(log)
+        blocked, out = commit(roff, "off " + os.path.basename(cwd), cwd=cwd)
+        check(not blocked and out == off_line(), f"OFF: a commit into an off repo printed {out!r}")
+        check("ARGS:" in slurp(log), "OFF: the repo's own pre-commit did not run")
+    # A merge runs commit-msg only, so it must say the line itself.
+    plain_git(roff, "checkout", "-q", "-b", "side")
+    plain_git(roff, "commit", "-q", "--no-verify", "--allow-empty", "-m", "side")
+    plain_git(roff, "checkout", "-q", "main")
+    rc, out, _ = sh(E, roff, "git merge -q --no-ff --no-edit side")
+    check(rc == 0 and out == off_line(), f"OFF: a merge into an off repo printed {out!r}")
+    bare = os.path.join(tmp, "roff.git")
+    plain_git(tmp, "init", "-q", "--bare", bare)
+    plain_git(roff, "remote", "set-url", "origin", bare)
+    rm(log)
+    recorder(os.path.join(roff, ".git", "hooks", "pre-push"), log)
+    rc, out, _ = sh(E, roff, "git push -q origin main")
+    check(rc == 0 and out == off_line() and f"IN:refs/heads/main {head(roff)} " in slurp(log),
+          f"OFF: a push from an off repo: rc={rc} {out!r} {slurp(log)!r}")
+
+    # Only an exact `off` turns it off, from the file Soul reads.
+    rvar = make_repo(tmp, "rvar")
+    for n, (text, off) in enumerate((
+            ("guard: off\n", True), ("guard: off 2026-12-14\r\n", True), ("guard: offf\n", False),
+            ("guard: OFF\n", False), ("guard: off # for now\n", False), ("guard: no\n", False),
+            ("guard: on\nguard: off\n", False), ("# guard: off\n", False), ("upkeep: off\n", False))):
+        answers(rvar, text)
+        blocked, out = commit(rvar, f"v{n}")
+        check((not blocked and out == off_line()) if off else (blocked and "guard: off" not in out),
+              f"OFF: settings {text!r}: blocked={blocked} {out[-200:]!r}")
+    answers(rvar, OFF)
+    path = os.path.join(rvar, ".soul", "settings.md")
+    os.chmod(path, 0)
+    if not os.access(path, os.R_OK):  # root reads anything
+        check(commit(rvar, "unreadable")[0], "OFF: a settings file nobody can read turned the guard off")
+    os.chmod(path, 0o644)
+    answers(rvar, OFF, "init.md")
+    answers(rvar, "upkeep: on\n")
+    check(commit(rvar, "both names")[0], "OFF: init.md was read although settings.md is there")
+    rm(path)
+    blocked, out = commit(rvar, "old name")
+    check(not blocked and out == off_line(".soul/init.md"), f"OFF: the older file name: {out!r}")
+    # A plugin copy that cannot load the settings reader checks (31's copy holds two files).
+    write(rvar, "cfg.py", KEYLINE + "\n# no reader\n")
+    plain_git(rvar, "add", "cfg.py")
+    r = subprocess.run([sys.executable, "-B", os.path.join(tmp, "plugin-copy", "hooks", "secret-guard.py"),
+                        "--git-hook", "pre-commit"], cwd=rvar, capture_output=True, text=True, env=E.env())
+    OUTPUTS.append(r.stdout + r.stderr)
+    check(r.returncode == sg.BLOCK_EXIT, f"OFF: the guard was off without reading the answer: {r.stderr!r}")
+    plain_git(rvar, "reset", "-q")
+
+    # Switched while the session is armed: on every commit the answer of that moment counts.
+    rmid = make_repo(tmp, "rmid")
+    mid = os.path.join(tmp, "mid-env.sh")
+    check(session_start(E, rmid, envfile=mid).stdout.strip() == "", "OFF fixture: rmid was not armed")
+    for n, (text, off) in enumerate((("guard: on\n", False), ("guard: off\n", True), ("guard: on\n", False))):
+        answers(rmid, text)
+        blocked, out = commit(rmid, f"m{n}", envfile=mid)
+        check((not blocked and out == off_line()) if off else blocked,
+              f"OFF: changed mid-session to {text!r}: blocked={blocked} {out[-200:]!r}")
+
+    # A worktree without a settings file of its own goes by its main checkout's.
+    rwt = make_repo(tmp, "rwt")
+    write(rwt, ".gitignore", ".soul/\n")
+    wt = os.path.join(tmp, "rwt-w")
+    plain_git(rwt, "worktree", "add", "-q", wt)
+    check(commit(wt, "w0")[0], "OFF control: a commit in a worktree was not checked")
+    answers(rwt, OFF)
+    blocked, out = commit(wt, "w1")
+    check(not blocked and out == off_line("the main checkout's .soul/settings.md"),
+          f"OFF: a worktree of an off project: {out!r}")
+    wdata = json.loads(session_start(E, wt, envfile=os.path.join(tmp, "wt-env.sh")).stdout or "{}")
+    check("the main checkout's .soul/settings.md" in wdata.get("systemMessage", ""),
+          f"OFF: a session that starts in a worktree of an off project: {wdata!r}")
+    answers(wt, "guard: on\n")
+    check(commit(wt, "w2")[0], "OFF: a worktree's own `guard: on` did not win over its main checkout")
+
+    # Through a vault link; and the vault itself, which is no project, cannot be turned off.
+    rvl = make_repo(tmp, "vault-off", soul=True)
+    write(rvl, "vault.md", "# V\n")
+    write(rvl, "projects/p/soul/witness.md", "# W\n")
+    write(rvl, "projects/p/soul/settings.md", OFF)
+    rln = make_repo(tmp, "rln")
+    os.symlink(os.path.join(rvl, "projects", "p", "soul"), os.path.join(rln, ".soul"))
+    write(rln, ".git/info/exclude", ".soul\n")
+    blocked, out = commit(rln, "linked")
+    check(not blocked and out == off_line(), f"OFF: the answer behind a vault link: {out!r}")
+    answers(rvl, OFF)
+    check(commit(rvl, "vault")[0], "OFF: `guard: off` in the vault turned the guard off there")
+    out = session_start(E, rvl, envfile=os.path.join(tmp, "vault-off-env.sh")).stdout
+    check(out.strip() == "" and slurp(os.path.join(tmp, "vault-off-env.sh")) != "",
+          f"OFF: a session that starts in the vault was not armed: {out!r}")
+
+    # A project in a subfolder of a repo that is not Soul's own: the session's folder decides.
+    rsub = make_repo(tmp, "rsub", soul=False)
+    write(rsub, "proj/witness.md", "# W\n")
+    inside = f"export SOUL_GUARD_CWD='{os.path.join(rsub, 'proj')}'\ngit commit -qm in"
+    write(rsub, "cfg.py", KEYLINE + "\n")
+    plain_git(rsub, "add", "cfg.py")
+    check(sh(E, rsub, inside)[0] != 0, "OFF control: the subfolder project's commit was not checked")
+    answers(os.path.join(rsub, "proj"), OFF)
+    rc, out, _ = sh(E, rsub, inside)
+    check(rc == 0 and out == off_line("proj/.soul/settings.md"), f"OFF: a project in a subfolder: {out!r}")
+
+    # The hand-commit hooks: the same answer, the same line, once with and without a session.
+    body = re.search(r"```sh\n(#!/bin/sh\n# Soul System secret check.*?)\n```",
+                     open(SKILL, encoding="utf-8").read(), re.S).group(1) + "\n"
+    rh = make_repo(tmp, "rhand-off")
+    for hk in ("pre-commit", "commit-msg", "pre-push"):
+        p = os.path.join(rh, ".git", "hooks", hk)
+        write(os.path.dirname(p), hk, body.replace("<root>", os.path.dirname(_HERE)).replace("<hook>", hk))
+        os.chmod(p, 0o755)
+    write(tmp, "no-session.sh", "")
+    for n, envfile in enumerate((os.path.join(tmp, "no-session.sh"), E.envfile)):
+        answers(rh, "guard: on\n")
+        check(commit(rh, f"h{n}", envfile=envfile)[0], "OFF control: the hand hook did not block")
+        answers(rh, OFF)
+        blocked, out = commit(rh, f"h{n}", envfile=envfile)
+        check(not blocked and out == off_line(), f"OFF: the hand hook printed {out!r}")
+
+    # Codex: its session start says the same line, not how to arm the guard.
+    r = subprocess.run([sys.executable, "-B", CODEX], capture_output=True, text=True,
+                       env={**E.env(), "PLUGIN_DATA": data, "CODEX_HOME": os.path.join(tmp, "no-codex")},
+                       input=json.dumps({"hook_event_name": "SessionStart", "cwd": roff, "session_id": "cx"}))
+    OUTPUTS.append(r.stdout + r.stderr)
+    ctx = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
+    check("Soul secret guard: off in this project (guard: off in .soul/settings.md)." in ctx
+          and "NOT armed" not in ctx and not os.path.exists(data), f"OFF: Codex session start: {ctx[-300:]!r}")
 
 
 def main():
@@ -1553,6 +1743,8 @@ def main():
                 uploaded = [f for _, _, fs in os.walk(os.path.join(bare20c, "lfs")) for f in fs]
                 check(res.returncode == 0 and len(uploaded) == 1,
                       f"HAND-LFS: the hand pre-push uploaded {uploaded!r}: {res.stderr!r}")
+
+        guard_off(E, tmp, r1, check)
 
     # 21. No secret value in any output; this file carries no detectable credential.
     # The guard runs `gh repo view`, so the plugin manifest must name the host it reaches

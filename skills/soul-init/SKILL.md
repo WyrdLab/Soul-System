@@ -84,9 +84,10 @@ quietly:** between questions, say nothing about the steps you are taking ("Round
 or to report a problem. The tool calls already show the work.
 
 0. **`/soul-init revisit [key ...]`** — run `python3 <root>/tools/init-status.py
-   revisit . [key ...]` first (no key: every answer but `plan:`, which is
-   `/soul-handoff`'s plan.md setting, not a question here; `revisit plan` forgets it,
-   and the next handoff the owner runs asks again), say what it forgot, and in
+   revisit . [key ...]` first (no key: every answer but `plan:` and `guard:`, which the
+   setup never asks. `plan:` is `/soul-handoff`'s plan.md setting: `revisit plan` forgets
+   it, and the next handoff the owner runs asks again. `guard:` is asked by `revisit guard`
+   alone), say what it forgot, and in
    step 1 add `--ask <key>` for each named key: an answer read from the files (a
    tracked record, a Stage line) stays set otherwise, and `--ask` is the way back
    (e.g. moving a git record into the vault).
@@ -99,9 +100,9 @@ or to report a problem. The tool calls already show the work.
    changes something (`--choose`, step 5), and tell the owner why it is slow.
 
    An item with `notice: true` is something only the owner can settle (a rules file
-   changed by hand, a `soul.md` that is not Soul's, or two settings files): say its
-   `detail` once, before the questions, and go on. Never edit, rename or delete that file
-   yourself.
+   changed by hand, a `soul.md` that is not Soul's, two settings files, or a `guard:`
+   line that does nothing): say its `detail` once, before the questions, and go on. Never
+   edit, rename or delete that file yourself.
 
 2. **Stop items first.** Show each one's `detail` and end the run there: TWO COPIES
    (which record is current is the owner's call — do not scaffold or link until they
@@ -230,7 +231,8 @@ or to report a problem. The tool calls already show the work.
    there the guard is an opt-in): *"From your next session on, Soul checks each commit and
    push I make: a password or key stops it, and in a public repo a name you listed as
    private gets a warning. `pre-commit install` and `git lfs install` fail inside a
-   session, so run those in your own terminal."* Then:
+   session, so run those in your own terminal. `/soul-init revisit guard` turns it off
+   here."* Then:
    - after "Use default setup": what was taken by default (the stage left unset, no
      private names, upkeep on, line endings fixed, hooks and the history scan not set
      up — only the ones that applied), and that `/soul-init revisit <key>` changes any;
@@ -539,6 +541,16 @@ line that carried the turn-off hint, and that line says so (SOUL-243: one owner 
 hint many times and said "continue autonomously" in words, which nothing recorded).
 *Why ask once:* the owner accepts the cursor and the Mind "as created" and
 wanted the stop gone, with a way out (SOUL-A032).
+
+**`guard`** — the secret guard, asked only after `/soul-init revisit guard`. Nothing to
+carry out but the answer (`on` or `off`); no answer means on. *Off* stops its checks for
+this project and nothing else: the hand-commit hooks stay installed and check nothing. Tell the
+owner when it counts. In this session each commit and push here now says "Soul secret
+guard: off for this repo (guard: off in <file>), not checked"; from the next session on,
+one line at its start says the guard is off, and `pre-commit install` and `git lfs install`
+work. Turned on again, it checks from the next session when this one started with it off. Record `off` only on the
+owner's own answer, never because the guard stopped a commit. *Why per project:* the
+owner's ruling, 2026-12-14.
 
 **`layout`** (projects already set up) — `python3 <root>/tools/layout-cleanup.py
 scan <project>` flags only text files whose name or folder marks them as working

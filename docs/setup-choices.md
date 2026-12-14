@@ -96,6 +96,17 @@ To change it later, run `/soul-init revisit history-scan`.
 
 Hand-commit hooks and the history scan are not set up by the default setup; the plan lists them under "Not set up", and **Modify setup** can add them.
 
+## The secret guard
+
+Soul checks the commits and pushes Claude makes in a project that uses Soul. This is on from the next session after the setup, with no question. To turn it off in one project, run `/soul-init revisit guard`, which asks:
+
+> Should Soul check the commits and pushes Claude makes in this project?
+
+- **Yes, check them**: A password or key stops the commit or push; in a public repo, a name you listed as private gets a warning.
+- **No, not in this project**: Nothing is checked here, by hand-commit hooks either; one line at the start of each session says so. Other Soul settings stay as they are.
+
+`pre-commit install` and `git lfs install` fail inside a session that started with the guard on. After you turn it off they work from the next session on. [How the guard works](../operations/secret-guard.md).
+
 ## Also fixes
 
 Some things need no question: they follow from answers already given, or from what Soul finds in the project. The plan names them on its "Also fixes" line ("Also sets up" in a project new to Soul).
@@ -131,4 +142,4 @@ Soul then shows what would move, moving nothing yet, and asks (with the folder y
 
 ## Changing an answer later
 
-Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `plan:` line is forgotten; answers Soul reads from the project's files stay. The `plan:` line is not a setup question: `/soul-handoff` offers a `plan.md` once and records your answer there. `/soul-init revisit plan` forgets it, and the next handoff you run asks again.
+Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `guard:` and `plan:` lines is forgotten; answers Soul reads from the project's files stay. The setup does not ask about those two. `/soul-handoff` offers a `plan.md` once and records your answer there: `/soul-init revisit plan` forgets it, and the next handoff you run asks again. `/soul-init revisit guard` asks about the secret guard (above).

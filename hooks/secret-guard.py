@@ -62,6 +62,13 @@ value (gitleaks --redact; only rule/file/line/fingerprint are read), never the l
 around a name, and never a NAME-MAP name (SOUL-169/175: the map's names are what
 leaked) — any printed word containing one is replaced by its REF token.
 
+FENCE — `guard: off` in a project's saved answers (the owner's ruling, 2026-12-14:
+per project, on by default) turns the check off there, and one line says so: at the
+start of a session in that project (which is then not armed at all), and at every commit
+and push there from a session that is armed. The AI could write that answer itself; the
+line is what makes it visible, so do not drop it. Only an exact `off` counts: a file that cannot be read, a
+typo or an error in reading it leaves the guard on (`guard_off`).
+
 Scope: Soul-governed repositories only (the gate's _is_soul_project at the
 repository top); elsewhere the wrappers only chain. Fence: hooks/test_secret_guard.py.
 """
@@ -195,12 +202,15 @@ def _run(args, cap, capture_output=False, input=None, **kw):
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
-def _gate():
-    spec = importlib.util.spec_from_file_location(
-        "soul_completion", ROOT / "hooks" / "pre-completion-verify.py")
+def _load(name, *path):
+    spec = importlib.util.spec_from_file_location(name, ROOT.joinpath(*path))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _gate():
+    return _load("soul_completion", "hooks", "pre-completion-verify.py")
 
 
 # ------------------------------------------------------------------- git helpers
@@ -254,19 +264,19 @@ def _inside(path, top):
         return False
 
 
-def soul_scoped(start, gate, top=None):
-    """True when `start`, or a folder above it up to its repository's top (just
-    `start` outside a repository), is a Soul project — so a session started in a
-    subfolder of a Soul repo is armed too."""
+def soul_folder(start, gate, top=None):
+    """The nearest Soul project to `start`: that folder, or one above it up to its
+    repository's top (just `start` outside a repository), else None — so a session
+    started in a subfolder of a Soul repo is armed too."""
     top = top or repo_root(start)
     d = os.path.realpath(start)
     stop = os.path.realpath(top) if top and _inside(d, top) else d
     while True:
         if gate._is_soul_project(d):
-            return True
+            return d
         parent = os.path.dirname(d)
         if d == stop or parent == d:
-            return False
+            return None
         d = parent
 
 
@@ -280,13 +290,52 @@ def is_soul_vault(root):
 
 
 def repo_in_scope(root, gate):
-    """A repository is checked when its top is a Soul project or a Soul vault, or when
-    the session's own folder (SOUL_GUARD_CWD, from the env file) lies inside it and is
-    one."""
+    """The folder that puts a repository in scope, else None: its top when that is a Soul
+    project or a Soul vault, or the Soul project the session's own folder (SOUL_GUARD_CWD,
+    from the env file) is in, when that lies inside the repository."""
     if gate._is_soul_project(root) or is_soul_vault(root):
-        return True
+        return root
     c = os.environ.get("SOUL_GUARD_CWD")
-    return bool(c) and os.path.isdir(c) and _inside(c, root) and soul_scoped(c, gate, root)
+    return soul_folder(c, gate, root) if c and os.path.isdir(c) and _inside(c, root) else None
+
+
+def guard_off(folder, top):
+    """Where `guard: off` stands for the Soul project `folder` of the repository `top`
+    (None outside one), as shown to the owner, else None: the guard is on. A linked
+    worktree with no `guard:` line of its own goes by its main checkout's (an ignored
+    `.soul/` is not in the worktree). A Soul vault is no project: nothing there turns the
+    guard off for the records every project keeps in it."""
+    folder, top = os.path.realpath(folder), os.path.realpath(top or folder)
+    if is_soul_vault(top):
+        return None
+    try:
+        vault = _load("soul_vault", "tools", "vault.py")
+        rel, whose = os.path.relpath(folder, top), ""
+        value = vault.answer(folder, "guard")
+        if value is None and os.path.isfile(os.path.join(top, ".git")):
+            main = _main_worktree(top)
+            if main:
+                folder, whose = os.path.normpath(os.path.join(main, rel)), "the main checkout's "
+                value = vault.answer(folder, "guard")
+        if value != "off":
+            return None
+        return whose + os.path.normpath(os.path.join(rel, vault.settings_file(folder)))
+    except GuardTimeout:
+        raise
+    except Exception:
+        return None  # not known to be off, so it is on
+
+
+def session_folder_off(cwd, gate):
+    """(the Soul project a session in `cwd` belongs to or None, guard_off's answer for it).
+    The repository's top decides when it is a Soul project, as it does for a commit."""
+    top = repo_root(cwd)
+    folder = top if top and gate._is_soul_project(top) else soul_folder(cwd, gate, top)
+    return folder, folder and guard_off(folder, top)
+
+
+def off_in_project(where):
+    return f"Soul secret guard: off in this project (guard: off in {where})."
 
 
 def _added_lines(diff_text):
@@ -1173,8 +1222,17 @@ def git_hook_main(hook, argv, stdin_text=""):
         if root is None:
             return 0
         gate = _gate()
-        if hook not in GUARD_HOOKS or not repo_in_scope(root, gate):
+        folder = repo_in_scope(root, gate) if hook in GUARD_HOOKS else None
+        if folder is None:
             return 0  # out of scope: the wrapper only chains
+        where = guard_off(folder, root)
+        if where:
+            # Not at pre-commit: commit-msg follows it, and is the one hook of the two that
+            # a merge runs too, so each commit says this exactly once.
+            if hook != "pre-commit":
+                print(f"Soul secret guard: off for this repo (guard: off in {where}), "
+                      "not checked", file=sys.stderr)
+            return 0
         try:
             # Names (and the NAME-MAP redactor) first, so nothing printed after a
             # time-out or error can carry a NAME-MAP name.
@@ -1553,10 +1611,19 @@ def session_start(data, env_file=None, data_dir=None):
     """Claude Code SessionStart: in a Soul project (or a subfolder of a Soul repo),
     install the stable dir, append the activation shell to $CLAUDE_ENV_FILE (once per
     file), then VERIFY: source it in a subshell and check git's hooks path. Returns
-    hook JSON or None. Silent when armed; "NOT armed — <reason>" otherwise."""
+    hook JSON or None. Silent when armed; "NOT armed — <reason>" otherwise. With
+    `guard: off` in that project nothing is armed, so git's hooks path stays the repo's own
+    (`pre-commit install` and `git lfs install` work), and one line says so."""
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else os.getcwd()
-    if not os.path.isdir(cwd) or not soul_scoped(cwd, _gate()):
+    if not os.path.isdir(cwd):
         return None
+    folder, off = session_folder_off(cwd, _gate())
+    if folder is None:
+        return None
+    if off:
+        line = off_in_project(off)
+        return {"systemMessage": line,
+                "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": line}}
     env_file = env_file if env_file is not None else os.environ.get("CLAUDE_ENV_FILE")
     try:
         version = _git_version()
@@ -1709,11 +1776,21 @@ def pre_tool_use(data, data_dir=None, event="PreToolUse"):
     """PreToolUse on Bash (Claude Code; the Codex adapter calls it too): in a Soul
     project, re-verify the hook folder (reinstall if missing or modified, and say so)
     and give the bypass / hook-installer notices. Decides one thing only: a push with
-    --all, --tags or --mirror is refused (`push_every_ref`)."""
+    --all, --tags or --mirror is refused (`push_every_ref`). Silent where the project has
+    `guard: off`, and everywhere in a session that started in such a project
+    (CLAUDE_PROJECT_DIR): that session was never armed."""
     if data.get("tool_name") not in (None, "Bash"):
         return None
     cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not os.path.isdir(cwd) or not soul_scoped(cwd, _gate()):
+    if not isinstance(cwd, str) or not os.path.isdir(cwd):
+        return None
+    gate = _gate()
+    folder, off = session_folder_off(cwd, gate)
+    if folder is None or off:
+        return None
+    start = os.environ.get("CLAUDE_PROJECT_DIR")
+    if (start and os.path.isdir(start) and os.path.realpath(start) != os.path.realpath(cwd)
+            and session_folder_off(start, gate)[1]):
         return None
     command = (data.get("tool_input") or {}).get("command")
     refused = push_every_ref(command)

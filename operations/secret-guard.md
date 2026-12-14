@@ -376,8 +376,45 @@ or Markdown-style mention passes: ``grep '`git push --tags`' file``,
 The message gives the way out: write the text to a file with the editor or Write tool
 (not a shell heredoc) and use `git commit -F <file>`, or reword it.
 
+## Turning it off in one project
+
+The guard is on in every Soul project. `/soul-init revisit guard` asks about it, and *No*
+writes `guard: off` in that project's `.soul/settings.md` (`.soul/init.md` in a project not
+yet renamed). It turns off the guard and nothing else (the owner's ruling, 2026-12-14).
+
+- **A session that starts in that project** is not armed. git's hooks path stays the
+  repo's own, so `pre-commit install` and `git lfs install` work; there are no notices and
+  no refusal of a push of every ref. One line says so at the start: "Soul secret guard: off
+  in this project (guard: off in .soul/settings.md)." That session is unarmed
+  **everywhere**: a commit it makes in another Soul project is not checked either, and
+  nothing says so there. Start a session in the other project to have it checked.
+- **A session that started elsewhere** and commits or pushes in that repo: the wrapper
+  skips the check, prints "Soul secret guard: off for this repo (guard: off in
+  .soul/settings.md), not checked", and runs the repo's own hook as always.
+- **Switched during a session:** every commit and push reads the answer again. Turned off,
+  the next commit prints that line, but git's hooks path stays the guard's until the
+  session ends. The notices and the refusal stop at once, in other projects too when the
+  answer changed in the one the session started in; commits and pushes there are still
+  checked. Turned on again in a session that started with it off, it checks from the
+  next session.
+- **The hand-commit hooks** go by the same answer and print the same line.
+- **Which file counts:** the one at the repo's top folder when that is a Soul project; else
+  the one of the Soul project the session started in, when that is a subfolder of the
+  repo. A linked worktree with no `guard:` line of its own goes by its main checkout's. A
+  `.soul` that links to a vault is followed. The vault repo itself is not a project: no
+  answer in it turns the guard off there.
+- **Only an exact `off` counts.** A typo, another word, or a file that cannot be read
+  leaves the guard on, and `/soul-init` says when a recorded value is not understood.
+- **Codex:** the session start says the "off in this project" line instead of how to arm
+  the guard. With the opt-in in its config, commits and pushes there print the "off for
+  this repo" line.
+
 ## Not covered
 
+- **A project with `guard: off`** (above). The AI could write that line itself, and a
+  cloned repo can bring it along when its `.soul/` is committed. Nothing prevents either:
+  the line at session start, and at every commit and push from a session that started with
+  the guard on, is what makes it visible. If you see it and did not choose it, run `/soul-init revisit guard`.
 - The session that runs the first `/soul-init`. The guard is armed at session start, and
   that came before the project used Soul: its commits are not checked, and nothing says
   so. The next session is covered.

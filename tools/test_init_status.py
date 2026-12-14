@@ -1230,6 +1230,7 @@ def main():
 
     plan_checks(tmp, env, envl, envv, vroot, mod)
     settings_file(tmp, env)
+    guard_answer(tmp, env)
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n{} failure(s)".format(len(FAILS)) if FAILS else "\nALL PASS")
     return 1 if FAILS else 0
@@ -1253,6 +1254,81 @@ def listed(project):
     return git(project, "status", "--porcelain", "-uall").stdout
 
 
+def guard_answer(tmp, env):
+    """48 — `guard: off` turns the secret guard off in one project (2026-12-14): never a
+    question of the setup's own, asked only by `/soul-init revisit guard`. What the hook does
+    with it: hooks/test_secret_guard.py."""
+    tmp = os.path.join(tmp, "guard")
+    os.makedirs(tmp)
+    path = os.path.join(".soul", "settings.md")
+
+    def shown(p):
+        text = run(env, "status", p).stdout
+        return [ln.strip() for ln in text.splitlines() if ln.startswith("  secret guard:")]
+    p = repo(tmp, "fresh", {"README.md": "x\n"})
+    st, by = status(env, p)
+    check("48 guard: never asked by the setup; on, and said to be the default",
+          "guard" not in sum(st["rounds"], []) and st["plan"]
+          and "guard" not in [ln["key"] for ln in st["plan"]["lines"]]
+          and by["guard"]["action"] == "none" and by["guard"]["value"] == "on"
+          and shown(p) == ["secret guard: on  (the default)"], (by.get("guard"), shown(p)))
+    st = json.loads(run(env, "status", p, "--json", "--ask", "guard").stdout)
+    q = next(i for i in st["items"] if i["key"] == "guard")["question"]
+    check("48 guard: --ask guard asks it alone, on recommended",
+          ["guard"] in st["rounds"] and q and q["recommended"] == 0
+          and [o["value"] for o in q["options"]] == ["on", "off"], (st["rounds"], q))
+    for bad in ("offf", "OFF", "no"):
+        r = run(env, "record", p, "guard", bad)
+        check("48 guard: `record guard {}` is refused".format(bad), r.returncode == 2
+              and "guard takes one of: on, off" in r.stderr and not names_in(p), r)
+    r = run(env, "record", p, "guard", "off")
+    _, by = status(env, p)
+    check("48 guard: recorded off is shown with its date", r.returncode == 0
+          and by["guard"]["value"] == "off" and by["guard"]["action"] == "none"
+          and shown(p) == ["secret guard: off  " + by["guard"]["date"]], (r, shown(p)))
+    run(env, "record", p, "upkeep", "off")
+    r = run(env, "revisit", p)
+    left = read(os.path.join(p, path))
+    check("48 guard: a bare revisit keeps the line and says how to forget it",
+          "guard:" in left and "upkeep:" not in left and "kept: guard:" in r.stdout
+          and "`revisit guard` forgets it" in r.stdout, (r.stdout, left))
+    r = run(env, "revisit", p, "guard")
+    check("48 guard: revisit guard forgets it, and the guard is on again",
+          "removed: guard:" in r.stdout and status(env, p)[1]["guard"]["value"] == "on", r)
+
+    # What is written by hand and means nothing is said, and the guard stays on.
+    write(os.path.join(p, path), "guard: offf\n")
+    _, by = status(env, p)
+    check("48 guard: a typo is for the owner to settle, and the guard is on",
+          by["guard"].get("notice") is True and by["guard"]["value"] is None
+          and "'offf' is not understood" in by["guard"]["detail"]
+          and "stays on" in by["guard"]["detail"], by["guard"])
+    st = json.loads(run(env, "status", p, "--json", "--ask", "guard").stdout)
+    it = next(i for i in st["items"] if i["key"] == "guard")
+    check("48 guard: --ask guard then asks it and drops the notice",
+          it["action"] == "ask" and not it.get("notice"), it)
+
+    # Where the guard goes by another folder's answer, status says what it goes by.
+    top = repo(tmp, "top", {"witness.md": "# W\n", ".gitignore": ".soul/\n"})
+    sub = os.path.join(top, "sub")
+    write(os.path.join(sub, path), "guard: off 2026-12-01\n")
+    write(os.path.join(sub, "witness.md"), "# W\n")
+    _, by = status(env, sub)
+    check("48 guard: off in a folder whose repo goes by its top folder: no effect, said",
+          by["guard"].get("notice") is True and "has no effect" in by["guard"]["detail"],
+          by["guard"])
+    wt = os.path.join(tmp, "wt")
+    git(top, "worktree", "add", "-q", wt)
+    write(os.path.join(top, path), "guard: off 2026-12-01\n")
+    _, by = status(env, wt)
+    check("48 guard: a worktree shows its main checkout's answer",
+          by["guard"]["value"] == "off" and "main checkout" in by["guard"]["detail"], by["guard"])
+    run(env, "revisit", p, "guard")
+    st = json.loads(run(env, "status", p, "--json", "--codex").stdout)
+    check("48 guard: not shown as on under Codex, where it is an opt-in",
+          not [i for i in st["items"] if i["key"] == "guard" and i["value"] == "on"], st["items"])
+
+
 def settings_file(tmp, env):
     """47 — the saved answers live in .soul/settings.md; until 4.0.0 the file was
     .soul/init.md. Every module reads the same one, none makes a second one, and only
@@ -1261,9 +1337,10 @@ def settings_file(tmp, env):
     os.makedirs(tmp)
     readers = {"vault.py": load("tools/vault.py"), "upkeep.py": load("hooks/upkeep.py"),
                "rules-copy.py": load("tools/rules-copy.py"), "init-status.py": load(
-                   "tools/init-status.py")}
-    read_me = "upkeep: off\nlead: ../boss\nimport: leave\n"
-    not_me = "upkeep: on\nlead: off\nimport: add\n"
+                   "tools/init-status.py"), "secret-guard.py": load("hooks/secret-guard.py")}
+    gate = load("hooks/pre-completion-verify.py")
+    read_me = "upkeep: off\nlead: ../boss\nimport: leave\nguard: off\n"
+    not_me = "upkeep: on\nlead: off\nimport: add\nguard: on\n"
     for layout in ("plain", "vault link"):
         for have, files in (("settings.md", {"settings.md": read_me}),
                             ("init.md", {"init.md": read_me}),
@@ -1281,6 +1358,8 @@ def settings_file(tmp, env):
             got = {"vault.py": readers["vault.py"].lead_of(p) is not None,
                    "upkeep.py": readers["upkeep.py"].upkeep_answer(p) == "off",
                    "rules-copy.py": readers["rules-copy.py"].state(p) == "left",
+                   "secret-guard.py": readers["secret-guard.py"].session_folder_off(
+                       p, gate)[1] is not None,
                    "init-status.py": readers["init-status.py"].read_answers(p)[1].get(
                        "upkeep", ("",))[0] == "off"}
             check("47 {}, {}: every module reads the same answers".format(layout, have),
@@ -1931,8 +2010,8 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           "a private vault adds two steps" in page
           and "typing private names or choosing Released adds one" in page
           and "the one exception" not in page
-          and "every remembered answer but the `plan:` line is forgotten; answers Soul "
-              "reads from the project's files stay" in page
+          and "every remembered answer but the `guard:` and `plan:` lines is forgotten; "
+              "answers Soul reads from the project's files stay" in page
           and "`/soul-init revisit plan` forgets it" in page
           and "every answer is asked again" not in page, page[-900:])
 

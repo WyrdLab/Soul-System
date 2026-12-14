@@ -52,3 +52,6 @@ in one line what the secret guard does; the guard is no longer called experiment
 `.soul/init.md` to `.soul/settings.md` (a repair, `init-status.py rename-settings`): the old name read
 like setup instructions. Every Soul tool reads the old name where only that is there, and only
 this skill renames it.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 8) — `/soul-init revisit guard`
+turns the secret guard off in one project (`guard: off`, the owner's ruling). The setup never asks;
+the report of a first setup names the command, and a bare `revisit` keeps the answer.

@@ -50,7 +50,7 @@ Values the skill records, per key (the option `value` fields in QUESTIONS):
   public yes|no (still read, never asked) · names none|listed · hand-hooks yes|no ·
   history-scan `clean <sha12>`|`findings <sha12>`|`triaged <sha12>`|declined ·
   stage prototype|pre-release|released|not-now · line-endings yes|no ·
-  existing-store use|no · upkeep on|off · plan off|<path or link> ·
+  existing-store use|no · upkeep on|off · guard on|off · plan off|<path or link> ·
   lead off|<path to the lead repo>.  `layout` keeps its own list (.soul/layout.json); `mind` and
   `settings` have no answer, only a repair. An extras question with one member is yes|no; the skill
   records the member's own value (history-scan: `declined` for no). `plan` is never
@@ -61,7 +61,9 @@ Values the skill records, per key (the option `value` fields in QUESTIONS):
   SOUL-I107) is not asked here either: /soul-init's skill asks it once, in a repo
   inside another Soul project, and status shows it once set, as the "lead repo", with
   `missing` true when the path is not there. A bare `revisit` forgets it, like any
-  /soul-init answer.
+  /soul-init answer. `guard` (the secret guard, on unless the answer is `off`) is never a
+  line of the plan: only `revisit guard` asks it (--ask). A bare `revisit` keeps it, as
+  nothing would ask it again and a guard the owner turned off would be on again unseen.
 """
 
 import argparse
@@ -94,18 +96,19 @@ HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
           "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
 KEYS = ("settings", "import", "vault-link", "sidecar", "record", "public", "names",
         "hand-hooks", "history-scan", "stage", "layout", "line-endings", "mind",
-        "existing-store", "upkeep", "plan", "lead")
+        "existing-store", "upkeep", "guard", "plan", "lead")
 RECORDABLE = tuple(k for k in KEYS if k not in ("settings", "layout", "mind"))
 CLAUDE_INIT_ITEMS = ("import", "mind")
-# Answers /soul-init does not own: a bare `revisit` keeps them; naming one forgets it.
-# `plan` is /soul-handoff's (v3.19.0, PL22).
-NOT_INIT = ("plan",)
+# Answers the setup never asks, so a bare `revisit` keeps them; naming one forgets it.
+# `plan` is /soul-handoff's (v3.19.0, PL22); `guard` is asked by `revisit guard` alone.
+NOT_ASKED = {"plan": "the plan.md setting is /soul-handoff's, not a /soul-init answer",
+             "guard": "the setup never asks about the secret guard"}
 # The status screen's name for a key, where the key alone misleads: `plan` sat on the
 # same screen as "The plan", the setup plan (v3.19.0, PL23). JSON keys never change.
 # `import` is Soul's rules copy since 4.0.0 (docs/adr/0002-rules-copy.md); the key keeps
 # the name recorded answers use.
 LABELS = {"settings": "settings file", "import": "rules", "plan": "plan.md setting",
-          "lead": "lead repo"}
+          "lead": "lead repo", "guard": "secret guard"}
 IMPORTERS = rulescopy.IMPORTERS  # the instruction files, in order
 STORES = ("witness.md", "ideas.md")
 HOOKS = ("pre-commit", "commit-msg", "pre-push")
@@ -114,7 +117,7 @@ HOOK_MARK = "Soul System secret check"
 # too (v3.6.0); kept here so an older plugin copy's scan cannot flag them.
 LAYOUT_SKIP = (".soul/settings.md", ".soul/init.md", ".soul/private-names.txt")
 EXTRAS = ("hand-hooks", "history-scan", "line-endings")
-MAIN = ("record", "stage", "names", "upkeep")
+MAIN = ("record", "stage", "names", "upkeep", "guard")
 SINGLE = ("vault-link", "existing-store", "layout", "sidecar")
 SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a sidecar
 
@@ -236,6 +239,21 @@ QUESTIONS = {
             {"value": "off", "label": "No, I'll ask",
              "description": "nothing runs by itself; /soul-next reminds you, and you run "
                             "/soul-handoff and /soul-distill"},
+        ],
+    },
+    # Never in the plan (PLAN_KEYS): asked by `/soul-init revisit guard` alone. No answer
+    # means on (the owner's ruling, 2026-12-14). hooks/secret-guard.py reads the line.
+    "guard": {
+        "group": "main", "multi": False,
+        "text": "Should Soul check the commits and pushes Claude makes in this project?",
+        "options": [
+            {"value": "on", "label": "Yes, check them",
+             "description": "a password or key stops the commit or push; in a public repo, "
+                            "a name you listed as private gets a warning"},
+            {"value": "off", "label": "No, not in this project",
+             "description": "nothing is checked here, by hand-commit hooks either; one line "
+                            "at the start of each session says so. Other Soul settings stay "
+                            "as they are"},
         ],
     },
     "extras": {
@@ -405,6 +423,7 @@ VALUES = {
     "public": ("yes", "no"), "names": ("none", "listed"), "hand-hooks": ("yes", "no"),
     "stage": ("prototype", "pre-release", "released", "not-now"),
     "line-endings": ("yes", "no"), "existing-store": ("use", "no"), "upkeep": ("on", "off"),
+    "guard": ("on", "off"),
 }
 # `triaged <sha>`: every hit was read and none is a real secret. Without it a scan whose
 # only hit was a false match stayed "findings", and a later session told the owner the
@@ -503,7 +522,7 @@ def revisit(project, keys, *, codex=False):
     out, removed, kept = [], [], []
     for ln in lines:
         m = LINE_RE.match(ln)
-        if m and m.group(2) and not keys and m.group(1) in NOT_INIT:
+        if m and m.group(2) and not keys and m.group(1) in NOT_ASKED:
             kept.append(ln)
         elif (m and m.group(2) and (not keys or m.group(1) in keys)
                 and not (codex and m.group(1) in CLAUDE_INIT_ITEMS)):
@@ -518,8 +537,8 @@ def revisit(project, keys, *, codex=False):
     for ln in removed:
         print("removed: {}".format(ln))
     for ln in kept:
-        print("kept: {} (the plan.md setting is /soul-handoff's, not a /soul-init answer; "
-              "`revisit plan` forgets it)".format(ln))
+        key = LINE_RE.match(ln).group(1)
+        print("kept: {} ({}; `revisit {}` forgets it)".format(ln, NOT_ASKED[key], key))
     if not removed:
         print("nothing removed")
     if any(ln.startswith("lead:") for ln in removed):  # v3.21.0: no --ask for lead
@@ -1156,6 +1175,41 @@ def check_upkeep(c):
     return _item("upkeep", "ask", detail="Not asked yet; until then it is on.")
 
 
+def check_guard(c):
+    """The secret guard: on unless the project says `guard: off`. hooks/secret-guard.py says
+    what it goes by, so this never shows an answer the guard does not follow."""
+    rec = c["answers"].get("guard")
+    value = rec[0].strip() if rec else None
+
+    def notice(detail):
+        it = _item("guard", "none", detail=detail)
+        it["notice"] = True
+        return it
+    if rec and value not in VALUES["guard"]:
+        return notice("The recorded value {!r} is not understood, so the secret guard stays "
+                      "on. `/soul-init revisit guard` asks again.".format(rec[0]))
+    spec = importlib.util.spec_from_file_location("soul_secret_guard", GUARD)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    folder, off = guard.session_folder_off(c["project"], guard._gate())
+    if value == "off" and folder and not off:
+        return notice("`guard: off` here has no effect: the secret guard goes by the top "
+                      "folder of this repo ({}), and it is on there.".format(
+                          guard.repo_root(c["project"])))
+    if off and value != "off":
+        return _item("guard", "none", "off", None, "recorded",
+                     "The secret guard is off here: `guard: off` in {}.".format(off))
+    if value:
+        return _item("guard", "none", value, rec[1], "recorded",
+                     "The secret guard checks commits and pushes here." if value == "on"
+                     else "The secret guard is off here: commits and pushes are not checked.")
+    if c.get("codex"):  # an opt-in there (operations/secret-guard.md), not on by default
+        return None
+    return _item("guard", "none", "on", None, "default",
+                 "The secret guard checks the commits and pushes Claude makes here; "
+                 "`/soul-init revisit guard` turns it off.")
+
+
 def check_plan(c):
     # v3.16.0 (SOUL-I101): never a question here. No line means /soul-handoff offers a
     # plan.md once; it records the answer: `off`, or where the plan lives outside Soul.
@@ -1265,7 +1319,7 @@ def render_question(key, public=None, vault=None, path=None, n=None, members=(),
 # (vault-link, existing-store, layout) are asked only when the files call for it —
 # forcing them asks about something that is not there. `import` is never asked.
 FORCEABLE = ("record", "names", "hand-hooks", "history-scan", "stage", "line-endings",
-             "upkeep")
+             "upkeep", "guard")
 
 
 # ---------------------------------------------------------------- the plan
@@ -1816,6 +1870,18 @@ def doc_text():
     out += [
         "Hand-commit hooks and the history scan are not set up by the default setup; "
         "the plan lists them under \"Not set up\", and **Modify setup** can add them.", "",
+        "## The secret guard", "",
+        "Soul checks the commits and pushes Claude makes in a project that uses Soul. This "
+        "is on from the next session after the setup, with no question. To turn it off in "
+        "one project, run `/soul-init revisit guard`, which asks:", "",
+        "> " + QUESTIONS["guard"]["text"], "",
+    ]
+    out += ["- **{}**: {}".format(label, _sentence(desc))
+            for _, label, desc in _choices("guard")]
+    out += [
+        "", "`pre-commit install` and `git lfs install` fail inside a session that started "
+        "with the guard on. After you turn it off they work from the next session on. [How "
+        "the guard works](../operations/secret-guard.md).", "",
         "## Also fixes", "",
         "Some things need no question: they follow from answers already given, or from "
         "what Soul finds in the project. The plan names them on its \"Also fixes\" line "
@@ -1846,10 +1912,11 @@ def doc_text():
         "", "## Changing an answer later", "",
         "Each answer is one dated line in `.soul/settings.md`. To be asked again, run "
         "`/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with "
-        "no setting named, every remembered answer but the `plan:` line is forgotten; "
-        "answers Soul reads from the project's files stay. The `plan:` line is not a setup "
-        "question: `/soul-handoff` offers a `plan.md` once and records your answer there. "
-        "`/soul-init revisit plan` forgets it, and the next handoff you run asks again.",
+        "no setting named, every remembered answer but the `guard:` and `plan:` lines is "
+        "forgotten; answers Soul reads from the project's files stay. The setup does not "
+        "ask about those two. `/soul-handoff` offers a `plan.md` once and records your answer "
+        "there: `/soul-init revisit plan` forgets it, and the next handoff you run asks "
+        "again. `/soul-init revisit guard` asks about the secret guard (above).",
     ]
     return "\n".join(out) + "\n"
 
@@ -1882,7 +1949,8 @@ def status(project, force=(), choose=None, *, codex=False):
         "history-scan": check_history_scan(c), "stage": check_stage(c, codex=codex),
         "layout": check_layout(c), "line-endings": check_line_endings(c),
         "mind": None if codex else check_mind(c), "existing-store": check_existing_store(c),
-        "upkeep": check_upkeep(c), "plan": check_plan(c), "lead": check_lead(c),
+        "upkeep": check_upkeep(c), "guard": check_guard(c), "plan": check_plan(c),
+        "lead": check_lead(c),
     }
     # --ask: the owner's way back to a question an inferred or recorded answer settled.
     # A repair or a stop stays what it is; a scan that cannot run is not offered.
@@ -1893,6 +1961,7 @@ def status(project, force=(), choose=None, *, codex=False):
         if k == "history-scan" and not shutil.which("gitleaks"):
             continue
         i["action"] = "ask"
+        i.pop("notice", None)  # a guard line not understood: the question settles it
     # Never offer the sidecar while the record's own place is still open: the owner
     # could answer `record vault` and `sidecar move`, opposite layouts. Found by the
     # v3.7.0 replay's reviewer (2026-10-27) in released v3.6.3.
@@ -1971,7 +2040,8 @@ def print_text(st):
             if i["value"] is None:
                 print("  {}: {}".format(label, i["detail"]))
             else:
-                print("  {}: {}  {}{}".format(label, i["value"], i["date"] or "(found)",
+                print("  {}: {}  {}{}".format(label, i["value"], i["date"] or (
+                    "(the default)" if i["source"] == "default" else "(found)"),
                                               "  (not found)" if i.get("missing") else ""))
     if repairs:
         print("\nRepairs")
@@ -2065,7 +2135,7 @@ def main():
             print("init-status: --ask lead: the lead question is asked by /soul-init itself, "
                   "once, in a repo inside another Soul project (`revisit lead` forgets the "
                   "answer, and the next /soul-init asks again)", file=sys.stderr)
-        skip = [k for k in args.ask if k not in FORCEABLE and k not in NOT_INIT + ("lead",)]
+        skip = [k for k in args.ask if k not in FORCEABLE and k not in (*NOT_ASKED, "lead")]
         if skip:  # warn, never fail: /soul-init revisit passes the keys the owner named
             print("init-status: --ask ignores {} (asked only when the files call for it; "
                   "forceable: {})".format(", ".join(skip), ", ".join(FORCEABLE)),
