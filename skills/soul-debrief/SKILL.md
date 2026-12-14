@@ -1,7 +1,6 @@
 ---
 name: soul-debrief
-description: Tell the story of a stretch of work in plain language — one page for someone who knows the project but not its code, with the pictures worth showing, and a short summary in the chat. Takes any period, audience, focus or tone. Owner-invoked.
-disable-model-invocation: true
+description: Tell the story of a stretch of work in plain language — one page for someone who knows the project but not its code, with the pictures worth showing, and a short summary in the chat. Takes any period, audience, focus or tone. Use when the Body asks for a debrief in their own words, like "give me a debrief of this week", or types /soul-debrief. Never start it unasked.
 ---
 
 # /soul-debrief — tell the story of the work

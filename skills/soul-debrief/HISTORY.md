@@ -36,3 +36,6 @@ simulator project (about 8 minutes, three pictures). The second one, checking at
 found a wrong comparison in that project's own notes. Not rerun since the last wording changes:
 what to drop when it runs long, redrawing a picture with unclear labels, checking what a
 comparison was made with, and holding back what is not ready to be told.
+**Amended:** 2026-12-14 (Q26) — the session may start it when the Body asks for a debrief in a
+sentence; before, the Body had to type the command again (SENSOR-BED, 2026-11-20). It still
+never starts one by itself. `disable-model-invocation` and the matching Codex policy are gone.

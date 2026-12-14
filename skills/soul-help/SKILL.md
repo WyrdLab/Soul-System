@@ -1,54 +1,66 @@
 ---
 name: soul-help
-description: A short intro to the Soul System — what it is, the usage lifecycle (docs/using-the-soul.md), the commands, and where the durable record lives. The onboarding entry point ("--help" for the Soul). Reads skills/ at runtime so the list stays current.
+description: A short welcome to the Soul System for someone new — what it does, the one thing to do first, every command in plain words, and where to read more.
 disable-model-invocation: true
 ---
 
-# /soul-help — what the Soul System is
+# /soul-help — the first page a new user sees
 
-**Codex:** Read [the host integration](../../operations/codex.md) before
-following this workflow. Its Codex procedures replace Claude-specific loading,
-instruction-file, tool, and invocation mechanics; the shared workflow follows.
+**Codex:** read [the host integration](../../operations/codex.md) first.
 
-A short, plain-language intro for someone new to this project (or a returning Body who
-wants the lay of the land). Not a deep philosophy dump — point to depth, don't recite it.
+1. **See which project this is.** Look only in the current project (`ls -a . .soul`):
+   - no `.soul` folder and no `witness.md`: Soul is **not set up**;
+   - `.soul/settings.md` has the line `mode: notes`: the project **only keeps notes**;
+   - otherwise Soul is **set up**.
+2. **Print the page below** as normal text, with the "Start here" line for that case. Keep the
+   commands and their wording as they are: a test keeps this list complete. Read no other
+   file, and add nothing about what you checked.
+3. If they asked something along with the command, answer that first, in a few sentences,
+   then give the page's guide link. Skip the rest of the page.
 
-## What to do
+## The page
 
-1. **One-paragraph what-it-is.** The Soul is one plain contract the AI reads every
-   session (~10 rules; `operations/CLAUDE.md` here, kept as a copy at
-   `.claude/rules/soul.md` in each project) plus a durable record that accumulates
-   across sessions (`witness.md`, `findings/`, `ideas.md`, `amendments/`). The contract
-   orients; the record remembers what a later session couldn't re-derive. The book for
-   humans: `philosophy/the-soul.md`.
+**Soul** gives your AI a short set of working rules and a notebook for your project, so the
+next session knows what this one learned.
 
-2. **The lifecycle in three lines** (the full page: `docs/using-the-soul.md` — read it
-   and summarize rather than reciting from memory): day one is `/soul-init` and nothing
-   else; every session, the completion gate fires by itself and the AI records what a
-   later session could not re-derive, naming each entry in one line (the Body says no
-   to strike one; silence keeps it; only the Body promotes a `finding`); over time
-   the handoff cursor and `/soul-distill` run by themselves when they are due — small
-   Mind changes apply with a one-line notice, and a cut or a changed rule waits for
-   the Body's yes (`upkeep: off` in `.soul/settings.md` turns this off).
+**Start here:**
+- *not set up:* Soul isn't set up in this project yet. Type `/soul-init`. It shows you the
+  plan before it changes anything.
+- *only keeps notes:* This project keeps notes with `/soul-capture`. To turn on the rest, type
+  `/soul-init`.
+- *set up:* Soul is set up here. Work as you normally do, and type `/soul-next` when you want
+  to know what to do next.
 
-3. **The commands.** Read `soul-*/SKILL.md` in the folder one level above this skill's
-   base directory (the installed plugin's `skills/`, not the project's) at run time,
-   and list each one by the `name:` in its frontmatter, with a one-line "when it fires" (the first sentence of
-   its `description:`, ~100 char cap). (The `/soul-*` instruments are Claude Code
-   **skills**, invoked by name — `/soul-capture`, etc.)
+🌅 **Every session**
+- `/soul-resume` pick up where you left off
+- `/soul-next` see what to do next
+- `/soul-handoff` leave a note for next time
 
-4. **Where the record lives:** `witness.md` (observations, append-only) · `findings/`
-   (earned patterns) · `ideas.md` (forward possibilities) · `amendments/` (doctrine
-   changes).
+💡 **While you work**
+- `/soul-capture` keep an idea or a decision
+- `/soul-discuss` test an idea before building it
+- `/soul-explain` get a plain explanation
+- `/soul-restate` turn rough thoughts into clear ones
+- `/soul-prompt` turn a rough request into a good prompt
 
-Keep it skimmable. Quiet and clear (SOUL-I008) — an intro, not a manual.
+📣 **Telling others**
+- `/soul-debrief` the story of a week or a version, on one page
 
-## What not to do
+🔧 **Now and then**
+- `/soul-init` set up a project, or check and repair it
+- `/soul-stage` say how finished the project is, so the AI works to match
+- `/soul-distill` shorten a notebook that has grown long
+- `/soul-migrate` move a project to another computer
+- `/soul-workflow` have other AI models build or review
 
-- Do not recite the full philosophy — point to `the-soul.md`.
-- Do not hand-curate the command list from memory — generate from `skills/` so it can't
-  drift; only list what is on disk.
-- Read-only; no writes, no commits.
+**Where your notes are:** in the project, usually in its `.soul` folder. They are plain text,
+and yours to read and edit.
+
+**Read more:** [the guide](https://github.com/WyrdLab/Soul-System/blob/main/docs/using-the-soul.md) ·
+[the project on GitHub](https://github.com/WyrdLab/Soul-System) ·
+[ask or report a problem](https://github.com/WyrdLab/Soul-System/issues)
+
+See this page again with `/soul-help`.
 
 ---
 
