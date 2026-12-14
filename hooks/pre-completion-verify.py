@@ -11,7 +11,8 @@ Scoping (so it is not noise):
 - Self-scopes to Soul-governed projects only: witness.md or .soul/witness.md, or
   a specific marker in CLAUDE.md, AGENTS.md, AGENTS.override.md, or
   .claude/CLAUDE.md (AGENTS files use a stricter set; the global ~/.claude file
-  is excluded — see _is_soul_project).
+  is excluded), or Soul's own rules copy, .claude/rules/soul.md — see
+  _is_soul_project.
 - Fires only when the CURRENT turn (records after the last genuine user message)
   both SHIPPED an artifact (a Write/Edit tool use) and CLAIMED completion
   (completion language in assistant text). Turn-scoped, not a flat tail — see _scan.
@@ -341,6 +342,8 @@ _SOUL_MARKERS = (
 # the real writer).
 _AGENTS_MARKERS = tuple(m for m in _SOUL_MARKERS if m != "witness.md")
 _AGENTS_FILES = ("AGENTS.md", "AGENTS.override.md")
+# How the first line of Soul's rules copy starts (tools/rules-copy.py HEADER_MARK).
+_RULES_COPY_MARK = "<!-- Soul System rules, version "
 
 
 def _is_soul_project(cwd: str) -> bool:
@@ -380,6 +383,19 @@ def _is_soul_project(cwd: str) -> bool:
                     return True
             except Exception:
                 pass
+    # Since 4.0.0 the rules live in .claude/rules/soul.md and /soul-init adds no rules line
+    # to CLAUDE.md (docs/adr/0002-rules-copy.md), so a project's CLAUDE.md need not name
+    # Soul at all: with a broken `.soul` vault link hiding the record, this copy is all
+    # that still scopes the gate. Only Soul's own header line counts, so another tool's
+    # soul.md does not; and never at $HOME, where .claude/rules/ is the user's global
+    # folder (as above). Fence: hooks/test_scope.py cases 17-19.
+    if not is_home:
+        try:
+            with open(os.path.join(cwd, ".claude", "rules", "soul.md"), "r",
+                      encoding="utf-8-sig", errors="ignore") as fh:
+                return fh.readline().startswith(_RULES_COPY_MARK)
+        except OSError:
+            pass
     return False
 
 

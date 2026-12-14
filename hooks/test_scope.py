@@ -199,11 +199,53 @@ def main():
         if _mod._is_soul_project(local_trap):
             failures.append("LEAK: bare-word 'soul' in CLAUDE.local.md scoped the gate")
 
+        # 17. Soul's rules copy alone must scope: /soul-init no longer puts a rules line in
+        # CLAUDE.md (docs/adr/0002-rules-copy.md), so in a project whose .soul vault link is
+        # broken nothing else names Soul. The header is the real writer's, not a copy of it.
+        _rspec = importlib.util.spec_from_file_location(
+            "rules_copy", os.path.join(_HERE, "..", "tools", "rules-copy.py"))
+        _rules = importlib.util.module_from_spec(_rspec)
+        _rspec.loader.exec_module(_rules)
+
+        def with_rules(name, text):
+            d = os.path.join(tmp, name)
+            os.makedirs(os.path.join(d, ".claude", "rules"))
+            with open(os.path.join(d, ".claude", "rules", "soul.md"), "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return d
+
+        header = _rules.HEADER.format("4.0.0", "0" * 64)
+        copied = with_rules("rulescopy", header + "# Project contract\n")
+        with open(os.path.join(copied, "CLAUDE.md"), "w", encoding="utf-8") as fh:
+            fh.write("# My app\n")
+        os.symlink(os.path.join(tmp, "no-vault-here"), os.path.join(copied, ".soul"))
+        if not _mod._is_soul_project(copied):
+            failures.append("MISS: Soul's rules copy does not scope the gate (broken vault link)")
+
+        # 18. ...but a soul.md Soul did not write must not: another tool's rules, or one
+        # that only quotes the header further down.
+        for name, text in (("rulesforeign", "# Soul\nKeep the soul of the product.\n"),
+                           ("rulesquoted", "# Notes\n" + header)):
+            if _mod._is_soul_project(with_rules(name, text)):
+                failures.append(f"LEAK: a soul.md without Soul's header scoped the gate ({name})")
+
+        # 19. ...nor the same file at $HOME, where .claude/rules/ is the user's global folder.
+        fake_home, old_home = with_rules("ruleshome", header), os.environ.get("HOME")
+        os.environ["HOME"] = fake_home
+        try:
+            if _mod._is_soul_project(fake_home):
+                failures.append("LEAK: ~/.claude/rules/soul.md scoped the gate at $HOME")
+        finally:
+            if old_home is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = old_home
+
     if failures:
         for f in failures:
             print(f"FAIL  {f}")
         sys.exit(1)
-    print("PASS  16/16 — the scope fence holds, both store layouts scope, $HOME excluded, "
+    print("PASS  19/19 — the scope fence holds, both store layouts scope, $HOME excluded, "
           "AGENTS.md scopes only on wired-Soul markers")
 
 
