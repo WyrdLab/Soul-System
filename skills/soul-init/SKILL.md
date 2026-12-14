@@ -215,6 +215,11 @@ or to report a problem. The tool calls already show the work.
 5. **Check.** Run `status` again. Nothing should be left to repair or ask; if
    something is, say what and why.
 
+   **Then a capture that waited.** If the owner typed a `/soul-capture` earlier in this
+   session and it was not saved because the project was not set up, and the record now
+   exists: add it now, in their own words and by that mode's rules, and show the entry in
+   the report (`/soul-capture`, *Where it writes*).
+
 6. **Report — short.** "Done." and one line per change (a file written, hooks
    installed, a commit with its hash). Nothing changed: "All set — nothing changed."
    and stop; do not list the checks that passed (the gap-only rule, SOUL-055). Then

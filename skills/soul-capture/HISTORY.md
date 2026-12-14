@@ -28,3 +28,7 @@ picture only when cheap (the Body, 2026-12-08, Q27-Q32).
 **Amended:** 2026-12-08 (v3.20.0, SENSOR-BED's note) — witness step 4: WHEN's date is
 read from the clock (`date` in the writing command, or a commit or log time), never
 estimated.
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 2) — writes only in a project
+that already uses Soul; the check is the first step. Elsewhere a capture the model
+starts is dropped in silence, and one the Body types is answered with one line and added
+by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere.

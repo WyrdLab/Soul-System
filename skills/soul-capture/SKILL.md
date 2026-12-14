@@ -1,6 +1,6 @@
 ---
 name: soul-capture
-description: "Capture to the record in one of three modes — idea (frictionless, forward), witness (light scaffold, backward), finding (earned scaffolder). The mode token is the first arg and selects friction + target store + format. Use when the Body asks to capture, OR proactively when you spot an UNGUESSABLE mid-session — a fact, decision, or convention a later session could not re-derive (F044 triage) — in idea/witness mode only: append it at once, unmarked, and say so in one line (\"say no to strike it\") — the Body's no marks it declined. A witness entry the Body types is appended the same way and shown in full. Never self-invoke finding mode; graduation is the Body's explicit call (A022)."
+description: "Capture to the record, only in a project that already uses Soul, in one of three modes — idea (frictionless, forward), witness (light scaffold, backward), finding (earned scaffolder). The mode token is the first arg. Use when the Body asks to capture, OR proactively when you spot an UNGUESSABLE mid-session — a fact, decision, or convention a later session could not re-derive (F044 triage) — in idea/witness mode only: append it at once, unmarked, and say so in one line (\"say no to strike it\") — the Body's no marks it declined. A witness entry the Body types is appended the same way and shown in full. Never self-invoke finding mode; graduation is the Body's explicit call (A022)."
 ---
 
 # /soul-capture — capture to the record
@@ -8,6 +8,9 @@ description: "Capture to the record in one of three modes — idea (frictionless
 **Codex:** Read [the host integration](../../operations/codex.md) before
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
+
+**First, before any mode: does this project use Soul?** Run the check in *Where it
+writes*. A project that does not gets no file, whoever started the capture.
 
 `/soul-capture <mode> [text]` where **mode** is `idea`, `witness`, or `finding`.
 The mode selects three things at once: **friction**, **target store**, and **format**.
@@ -67,16 +70,53 @@ waits for the Body.
 ## Where it writes (target — read this first)
 
 The record is **this project's**, in the directory the session started in (do not
-search upward). Two layouts are valid and you must detect, never assume:
+search upward for a place to write).
+
+**The check — does this project use Soul?** Yes when that directory holds any of:
+
+- `.soul/witness.md`, `.soul/ideas.md` or `.soul/init.md` (`.soul/events.jsonl` alone
+  does not count: a hook writes it, not the owner);
+- a root `witness.md` in Soul's format (entries with `ID:` and `WHAT:` fields, or a
+  header naming it a Witness log);
+- the rules copy, a `.claude/rules/soul.md` whose first line is Soul's own header;
+- a line or block that loads Soul's rules in `CLAUDE.md`, `.claude/CLAUDE.md`,
+  `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`.
+
+A root `ideas.md` **alone is not evidence**: it may be the owner's own file. Never
+append to it on that basis.
+
+Then:
+
+- **`.soul` is a link to a folder that is not there:** write nothing. Say that Soul's
+  record is out of reach because the `.soul` link is broken, and that `/soul-init`
+  repairs it.
+- **It uses Soul:** go on, with the two layouts below.
+- **It does not, and the MODEL started the capture:** write nothing and say nothing.
+- **It does not, and the Body typed it:** create no file. Say one plain line: *"This
+  project is not set up for Soul, so nothing was saved. Run `/soul-init` and I will add
+  it."* Leave their words in the conversation as typed, never reworded; `/soul-init` adds
+  the entry once the record exists (its step 5). If the git top level of this directory
+  does hold a Soul record (the session started in a subfolder), say where that record is
+  instead, and do not write there unless they ask.
+
+*Why:* a record file is what tells Soul that a project chose it. One stray
+`.soul/witness.md` turns on the completion check and the secret guard there, and the
+next session start writes Soul's rules into the project (`_is_soul_project()` in
+`hooks/pre-completion-verify.py`, `has_record()` in `tools/rules-copy.py`), all in a
+project whose owner never asked for Soul.
+
+Two layouts are valid and you must detect, never assume:
 
 1. **`.soul/witness.md` / `.soul/ideas.md`** — what `/soul-init` creates now.
 2. **`witness.md` / `ideas.md` at the project root** — the older layout, still
-   first-class. If these exist, they ARE the record: append there, and never
-   create a second copy under `.soul/`.
+   first-class. When the root `witness.md` is Soul's, or the root `ideas.md` holds ids
+   like `THERMAL-I001`, these ARE the record: append there, and never create a second
+   copy under `.soul/`.
 
-If neither exists, create the `.soul/` form — a freshly `soul-init`'d or
-hand-wired project may have no store yet, and its absence never means "write
-elsewhere." **Never write the record into the Soul System source repo** (where the
+When the project uses Soul but the file this mode writes to is missing, create it in
+the layout the project has (neither layout yet: the `.soul/` form) — a freshly
+`soul-init`'d or hand-wired project may have no store yet, and its absence never means
+"write elsewhere." **Never write the record into the Soul System source repo** (where the
 contract and skills come from) — that is the bug this rule
 prevents. *Exception:* when the current project **is** the Soul System repo, that
 repo's own record is the target.
@@ -230,7 +270,8 @@ proves nothing; check all three files below. Decide once, here:
   **and** `.claude-plugin/plugin.json` named `soul-system`, all at the repo root —
   public, tracked files, never the record, which is private under `.soul/`): run
   steps 1–7 as written, in the findings folder wherever it is.
-- **In any other project:** apply the entry test first — **name the file in the
+- **In any other project that uses Soul** (*Where it writes* checks this first; one that
+  does not gets no file): apply the entry test first — **name the file in the
   Soul System that would change**, exactly as `/soul-handoff` step 1b spells it out
   (`../soul-handoff/SKILL.md`: the files that count, and its two cautions). This
   branch routes to the same store, so it uses the same test.
@@ -289,6 +330,7 @@ part (ID, format, placement) — it does NOT graduate on its own.
 
 ## What not to do
 
+- Do not create any file in a project that does not already use Soul (*Where it writes*).
 - Do not guess the mode — ask if it's omitted.
 - Do not graduate witness entries to findings unilaterally — that's the Body's call.
 - Do not skip the I027 re-read-verify in witness/finding modes — silent ID-clobber is
