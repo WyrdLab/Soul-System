@@ -27,7 +27,7 @@ defaults leave the stage unset (treated as released), list no private names, kee
 upkeep on and fix line endings; *Modify setup* changes any of them. Each choice is
 explained in [Setup choices](setup-choices.md). On go, it puts a copy of the rules at
 `.claude/rules/soul.md` (your `CLAUDE.md` is left alone), creates two empty record files, `.soul/ideas.md` and
-`.soul/witness.md`, and keeps your answers in `.soul/init.md`.
+`.soul/witness.md`, and keeps your answers in `.soul/settings.md`.
 Running it again asks only what is new. To change an answer, name it:
 `/soul-init revisit record` (or `stage`, `names`, …) asks that question again. If your project already keeps its record at its root, it stays there; both
 layouts work.
@@ -38,11 +38,14 @@ with the installed plugin, and git ignores it, so it never shows up among your c
 Put your own rules in `CLAUDE.md`, not here: Soul never overwrites a file you changed, so
 an edited copy stops updating. Each session then says so, and how to get the current
 rules back. To keep Soul's rules out of a project altogether, ask for that
-(it is kept as `import: leave` in `.soul/init.md`) and delete the file. If you remove the
+(it is kept as `import: leave` in `.soul/settings.md`) and delete the file. If you remove the
 plugin, the file stays and keeps loading until you delete it.
 
-A project set up before 4.0.0 loads the rules by a line in `CLAUDE.md` instead; run
-`/soul-init` once to replace it.
+A project set up before 4.0.0 loads the rules by a line in `CLAUDE.md` instead, and keeps
+your answers in `.soul/init.md`. Both still work. Run `/soul-init` once to replace the line
+and rename the file to `.soul/settings.md`. If you use the project from more than one
+computer, update Soul on all of them first: an older Soul looks only for the old name, so it
+would miss your answers.
 
 Findings and amendments are NOT created locally. Those are records of changes to
 the Soul System itself and live upstream; anything your project learns about the
@@ -137,7 +140,7 @@ one; the first draft arriving is how you find out yours does.
 
 **Turning upkeep off.** `/soul-init`'s plan shows whether the handoff note and the
 Mind keep themselves up to date; the default is on, and *Modify setup* turns it off
-(the answer is kept as `upkeep:` in `.soul/init.md`; no answer yet means on). Off: nothing runs by itself, and
+(the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing runs by itself, and
 `/soul-next` reminds you instead. Change it with `/soul-init revisit upkeep`.
 
 **Plans.** When you agree to work that takes more than one session, the AI can keep
@@ -146,7 +149,7 @@ and in what order, and what waits (with the reason). It is the project's roadmap
 one line per effort; a bigger effort's own map or ticket list hangs under its line.
 To start one, ask for it ("keep this as the plan"). If you have none, `/soul-handoff`
 asks you once, when work carries into the next session: yes builds it and shows it to
-you to accept; no is kept as `plan: off` in `.soul/init.md`; or tell it where your
+you to accept; no is kept as `plan: off` in `.soul/settings.md`; or tell it where your
 plan already lives (a `ROADMAP.md`, a tracker link) and the handoff note points there.
 Nothing makes a plan without asking. To see where it stands, ask "where are we in
 the plan" or run `/soul-next`: either shows a short summary — what was done lately,

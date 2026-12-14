@@ -117,7 +117,7 @@ def set_up(root, name):
     install_hooks(p)
     rules_copy(p)
     head = git(p, "rev-parse", "--short=12", "HEAD").stdout.strip()
-    write(os.path.join(p, ".soul", "init.md"),
+    write(os.path.join(p, ".soul", "settings.md"),
           "# header\nhistory-scan:  clean {}   2026-10-23\n"
           "upkeep:        on           2026-11-12\n".format(head))
     return p
@@ -171,9 +171,9 @@ def main():
           and "after compaction" in up["options"][0]["description"]
           and up_line["text"].startswith("On: refreshed on their own")
           and "after compaction" in up_line["text"], (up, up_line))
-    pc = repo(tmp, "codex-revisit", {".soul/init.md": "import: leave\nupkeep: off\n"})
+    pc = repo(tmp, "codex-revisit", {".soul/settings.md": "import: leave\nupkeep: off\n"})
     reply = run(env, "revisit", pc, "--codex")
-    with open(os.path.join(pc, ".soul", "init.md"), encoding="utf-8") as file:
+    with open(os.path.join(pc, ".soul", "settings.md"), encoding="utf-8") as file:
         remembered = file.read()
     check("Codex revisit keeps Claude's saved import answer",
           reply.returncode == 0 and "import: leave" in remembered
@@ -256,11 +256,11 @@ def main():
     check("set-up: text ends 'All set — nothing to do.'",
           r.stdout.rstrip().endswith("All set — nothing to do."), r.stdout)
 
-    # 3 — a new commit: only history-scan asks; a commit of init.md alone does not
-    git(p2, "add", ".soul/init.md")
+    # 3 — a new commit: only history-scan asks; a commit of settings.md alone does not
+    git(p2, "add", ".soul/settings.md")
     git(p2, "commit", "-qm", "answers")
     st, by = status(envl, p2)
-    check("committing only .soul/init.md: no new scan asked",
+    check("committing only .soul/settings.md: no new scan asked",
           by["history-scan"]["action"] == "none", by["history-scan"])
     with open(os.path.join(p2, "CLAUDE.md"), "a") as f:  # init's own edits, committed later
         f.write("\n**Stage: prototype**\n")
@@ -285,7 +285,7 @@ def main():
 
     # 4 — recorded hand-hooks yes, hooks gone (a new machine): repair
     p4 = set_up(tmp, "newmachine")
-    write(os.path.join(p4, ".soul", "init.md"), "hand-hooks:    yes          2026-10-23\n",
+    write(os.path.join(p4, ".soul", "settings.md"), "hand-hooks:    yes          2026-10-23\n",
           mode="a")
     for h in ("pre-commit", "commit-msg", "pre-push"):
         os.remove(os.path.join(p4, ".git", "hooks", h))
@@ -302,7 +302,7 @@ def main():
     # 5 — recorded declines are not asked again
     p5 = repo(tmp, "declined", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n",
                                 ".gitignore": ".soul/handoff.md\n", "a.txt": "x\n"})
-    write(os.path.join(p5, ".soul", "init.md"),
+    write(os.path.join(p5, ".soul", "settings.md"),
           "names:         none         2026-10-23\nstage:         not-now      2026-10-23\n"
           "line-endings:  no           2026-10-23\nhistory-scan:  declined     2026-10-23\n")
     st, by = status(envl, p5)
@@ -316,13 +316,13 @@ def main():
     # 6 — record / revisit
     p6 = os.path.join(tmp, "answers")
     os.makedirs(p6)
-    write(os.path.join(p6, ".soul", "init.md"),
+    write(os.path.join(p6, ".soul", "settings.md"),
           "# kept comment\ncustom-key:    some value   2026-01-01\n")
     r1 = run(env, "record", p6, "record", "git")
     r2 = run(env, "record", p6, "record", "local")
     r3 = run(env, "record", p6, "history-scan", "clean", "abc123def456")
     run(env, "record", p6, "names", "none")
-    text = read(os.path.join(p6, ".soul", "init.md"))
+    text = read(os.path.join(p6, ".soul", "settings.md"))
     lines = text.splitlines()
     check("record writes a padded, dated line", r1.returncode == 0
           and "record:        local        " + TODAY in lines, text)
@@ -334,23 +334,23 @@ def main():
           and "history-scan:  clean abc123def456 " + TODAY in lines, text)
     r = run(env, "record", p6, "bogus", "x")
     check("unknown key: exit 2, nothing written", r.returncode == 2
-          and read(os.path.join(p6, ".soul", "init.md")) == text, r.stderr)
+          and read(os.path.join(p6, ".soul", "settings.md")) == text, r.stderr)
     r = run(env, "revisit", p6, "names")
-    after = read(os.path.join(p6, ".soul", "init.md")).splitlines()
+    after = read(os.path.join(p6, ".soul", "settings.md")).splitlines()
     check("revisit names removes that line only", r.returncode == 0 and "removed: names:" in r.stdout
           and not any(ln.startswith("names:") for ln in after)
           and any(ln.startswith("record:") for ln in after), after)
     r = run(env, "revisit", p6)
-    after = read(os.path.join(p6, ".soul", "init.md")).splitlines()
+    after = read(os.path.join(p6, ".soul", "settings.md")).splitlines()
     check("revisit with no key removes every answer, keeps comments", r.returncode == 0
           and after == ["# kept comment"], after)
     p6b = os.path.join(tmp, "answers-new")
     os.makedirs(p6b)
     run(env, "record", p6b, "stage", "not-now")
     check("first record creates the file with its header",
-          read(os.path.join(p6b, ".soul", "init.md")).startswith("# /soul-init's remembered"))
+          read(os.path.join(p6b, ".soul", "settings.md")).startswith("# /soul-init's remembered"))
 
-    # 7 — an old project, no init.md: values inferred
+    # 7 — an old project, no settings.md: values inferred
     p7 = repo(tmp, "old", {"CLAUDE.md": IMPORT + "**Stage: released**\n",
                            "witness.md": "# W\n", "ideas.md": "# I\n", ".gitignore": ".soul/\n",
                            ".gitattributes": RULES})
@@ -367,8 +367,8 @@ def main():
           and "take the old line out" in by["import"]["detail"], by["import"])
     check("old project: not fresh, layout scanned", st["fresh"] is False
           and by["layout"]["action"] == "none", by.get("layout"))
-    check("old project: status wrote no init.md", not os.path.exists(
-          os.path.join(p7, ".soul", "init.md")))
+    check("old project: status wrote no settings.md", not os.path.exists(
+          os.path.join(p7, ".soul", "settings.md")))
 
     # 8 — .soul links into a vault-like folder: record is vault; record writes through
     vt = os.path.join(tmp, "vault", "projects", "linked", "soul")
@@ -384,7 +384,7 @@ def main():
     r = run(env, "record", p8, "names", "none")
     check("record writes through the link", r.returncode == 0
           and os.path.islink(os.path.join(p8, ".soul"))
-          and "names:" in read(os.path.join(vt, "init.md")), r.stderr)
+          and "names:" in read(os.path.join(vt, "settings.md")), r.stderr)
     # 8a — a sidecar link (vault.py link --sidecar): only .soul/ is in the vault, the record
     #      stays tracked at the root, so record is read from the root stores: git, not vault
     psc = repo(tmp, "sidecar", {"CLAUDE.md": IMPORT, "witness.md": "# W\n", "ideas.md": "# I\n"})
@@ -620,20 +620,20 @@ def main():
 
     # 20 — a recorded record answer never hides the real state
     p20 = repo(tmp, "reclocal", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"})
-    write(os.path.join(p20, ".soul", "init.md"), "record:        local        2026-10-26\n")
+    write(os.path.join(p20, ".soul", "settings.md"), "record:        local        2026-10-26\n")
     st, by = status(env, p20)
     check("recorded local, record tracked: repair (untrack)",
           by["record"]["action"] == "repair" and "git rm --cached" in by["record"]["detail"],
           by["record"])
     p20b = repo(tmp, "recgit", {"CLAUDE.md": IMPORT, "README.md": "x\n"})
     write(os.path.join(p20b, ".soul", "witness.md"), "# W\n")
-    write(os.path.join(p20b, ".soul", "init.md"), "record:        git          2026-10-26\n")
+    write(os.path.join(p20b, ".soul", "settings.md"), "record:        git          2026-10-26\n")
     st, by = status(env, p20b)
     check("recorded git, record untracked and not ignored: repair (commit it)",
           by["record"]["action"] == "repair"
           and "recorded git, but the record is not committed" in by["record"]["detail"],
           by["record"])
-    write(os.path.join(p20b, ".soul", "init.md"), "record:        local        2026-10-26\n")
+    write(os.path.join(p20b, ".soul", "settings.md"), "record:        local        2026-10-26\n")
     st, by = status(env, p20b)
     check("recorded local, record neither tracked nor ignored: repair naming it",
           by["record"]["action"] == "repair" and "one `git add -A`" in by["record"]["detail"],
@@ -642,7 +642,7 @@ def main():
     st, by = status(env, p20b)
     check("recorded local, record ignored: agree, none", by["record"]["action"] == "none"
           and by["record"]["source"] == "recorded", by["record"])
-    write(os.path.join(p20b, ".soul", "init.md"), "record:        git          2026-10-26\n")
+    write(os.path.join(p20b, ".soul", "settings.md"), "record:        git          2026-10-26\n")
     st, by = status(env, p20b)
     check("recorded git, record ignored: repair", by["record"]["action"] == "repair",
           by["record"])
@@ -746,11 +746,11 @@ def main():
     p28 = repo(tmp, "values", {"README.md": "x\n"})
     r = run(env, "record", p28, "history-scan", "no")
     check("record history-scan no: stored as declined",
-          r.returncode == 0 and "declined" in read(os.path.join(p28, ".soul", "init.md")),
+          r.returncode == 0 and "declined" in read(os.path.join(p28, ".soul", "settings.md")),
           r.stdout + r.stderr)
     r = run(env, "record", p28, "stage", "beta")
     check("record an unknown value: exit 2, nothing stored", r.returncode == 2
-          and "beta" not in read(os.path.join(p28, ".soul", "init.md")), r.stderr)
+          and "beta" not in read(os.path.join(p28, ".soul", "settings.md")), r.stderr)
     r = run(env, "record", p28, "vault-link", "not-now")
     check("record vault-link not-now: refused (it stays a pending question)",
           r.returncode == 2, r.stderr)
@@ -870,9 +870,9 @@ def main():
     p31g = sidecar_repo("sc-nothing-private")
     os.remove(os.path.join(p31g, ".soul", "handoff.md"))
     write(os.path.join(p31g, ".soul", "events.jsonl"), '{"event": "x"}\n')
-    write(os.path.join(p31g, ".soul", "init.md"), "names:         none         2026-10-27\n")
+    write(os.path.join(p31g, ".soul", "settings.md"), "names:         none         2026-10-27\n")
     asked, _, by = sidecar_asked(envv, p31g)
-    check("sidecar: not asked when .soul/ holds only events.jsonl and init.md", not asked,
+    check("sidecar: not asked when .soul/ holds only events.jsonl and settings.md", not asked,
           by.get("sidecar"))
     write(os.path.join(p31g, ".soul", "private-names.txt"), "Acme\n")
     asked, _, by = sidecar_asked(envv, p31g)
@@ -948,7 +948,7 @@ def main():
     r = run(env, "record", p33, "history-scan", "triaged", head33)
     st, by = status(envl, p33)
     check("record history-scan triaged <sha>: stored", r.returncode == 0
-          and "history-scan:  triaged " + head33 in read(os.path.join(p33, ".soul", "init.md")),
+          and "history-scan:  triaged " + head33 in read(os.path.join(p33, ".soul", "settings.md")),
           r.stdout + r.stderr)
     check("triaged: not asked again, says hits checked, none real",
           by["history-scan"]["action"] == "none"
@@ -1052,7 +1052,7 @@ def main():
     r = run(env, "record", p35, "upkeep", "sometimes")
     check("upkeep: a value other than on/off is refused, nothing written",
           r.returncode == 2 and "upkeep takes one of: on, off" in r.stderr
-          and not os.path.exists(os.path.join(p35, ".soul", "init.md")), r.stderr)
+          and not os.path.exists(os.path.join(p35, ".soul", "settings.md")), r.stderr)
     r = run(env, "record", p35, "upkeep", "off")
     st, by = status(env, p35)
     check("upkeep: recorded off is set, not asked again",
@@ -1064,19 +1064,19 @@ def main():
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
     check("upkeep: the hook reads the line `record` wrote", hook.upkeep_answer(p35) == "off",
-          read(os.path.join(p35, ".soul", "init.md")))
+          read(os.path.join(p35, ".soul", "settings.md")))
     st = json.loads(run(env, "status", p35, "--json", "--ask", "upkeep").stdout)
     asked = {i["key"]: i["action"] for i in st["items"]}
     check("upkeep: --ask upkeep puts the question back (/soul-init revisit upkeep)",
           asked.get("upkeep") == "ask", asked)
     # The tool and the hook read a hand-written value the same way: `OFF` is off in both;
     # `no` is not understood — asked again here, and the hook stays on (it blocks).
-    write(os.path.join(p35, ".soul", "init.md"), "upkeep:        OFF          2026-11-12\n")
+    write(os.path.join(p35, ".soul", "settings.md"), "upkeep:        OFF          2026-11-12\n")
     st, by = status(env, p35)
     check("upkeep: a hand-written OFF reads as off in the tool and the hook",
           by["upkeep"]["action"] == "none" and by["upkeep"]["value"] == "off"
           and hook.upkeep_answer(p35) == "off", (by["upkeep"], hook.upkeep_answer(p35)))
-    write(os.path.join(p35, ".soul", "init.md"), "upkeep:        no           2026-11-12\n")
+    write(os.path.join(p35, ".soul", "settings.md"), "upkeep:        no           2026-11-12\n")
     st, by = status(env, p35)
     check("upkeep: a hand-written `no` is not understood — asked again, and not off",
           by["upkeep"]["action"] == "ask" and "not understood" in by["upkeep"]["detail"]
@@ -1091,7 +1091,7 @@ def main():
     check("plan: unset is no item, no question, no plan line (/soul-init never asks it)",
           "plan" not in by and "plan" not in sum(st["rounds"], [])
           and "plan" not in plan_lines, (by.get("plan"), st["rounds"], plan_lines))
-    answers = os.path.join(p35b, ".soul", "init.md")
+    answers = os.path.join(p35b, ".soul", "settings.md")
     r = run(env, "record", p35b, "plan", "   ")
     check("plan: an empty value is refused, nothing written",
           r.returncode == 2 and "non-empty" in r.stderr and not os.path.exists(answers),
@@ -1229,9 +1229,198 @@ def main():
           "removed: lead:" in r.stdout and "lead:" not in read(answers), r.stdout)
 
     plan_checks(tmp, env, envl, envv, vroot, mod)
+    settings_file(tmp, env)
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n{} failure(s)".format(len(FAILS)) if FAILS else "\nALL PASS")
     return 1 if FAILS else 0
+
+
+def load(rel):
+    spec = importlib.util.spec_from_file_location(
+        "soul_" + re.sub(r"\W", "_", rel), os.path.join(_ROOT, rel))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def names_in(project):
+    """Which of the two settings file names are there."""
+    return [n for n in ("settings.md", "init.md")
+            if os.path.lexists(os.path.join(project, ".soul", n))]
+
+
+def listed(project):
+    return git(project, "status", "--porcelain", "-uall").stdout
+
+
+def settings_file(tmp, env):
+    """47 — the saved answers live in .soul/settings.md; until 4.0.0 the file was
+    .soul/init.md. Every module reads the same one, none makes a second one, and only
+    /soul-init renames it."""
+    tmp = os.path.join(tmp, "settings")
+    os.makedirs(tmp)
+    readers = {"vault.py": load("tools/vault.py"), "upkeep.py": load("hooks/upkeep.py"),
+               "rules-copy.py": load("tools/rules-copy.py"), "init-status.py": load(
+                   "tools/init-status.py")}
+    read_me = "upkeep: off\nlead: ../boss\nimport: leave\n"
+    not_me = "upkeep: on\nlead: off\nimport: add\n"
+    for layout in ("plain", "vault link"):
+        for have, files in (("settings.md", {"settings.md": read_me}),
+                            ("init.md", {"init.md": read_me}),
+                            ("both", {"settings.md": read_me, "init.md": not_me}),
+                            ("neither", {})):
+            p = os.path.join(tmp, "agree-{}-{}".format(layout[:5], have))
+            os.makedirs(p)
+            soul = os.path.join(p, ".soul")
+            if layout == "vault link":
+                real = os.path.join(tmp, "v", "projects", have, "soul")
+                os.makedirs(real)
+                os.symlink(real, soul)
+            for n, text in dict(files, **{"witness.md": "# W\n"}).items():
+                write(os.path.join(soul, n), text)
+            got = {"vault.py": readers["vault.py"].lead_of(p) is not None,
+                   "upkeep.py": readers["upkeep.py"].upkeep_answer(p) == "off",
+                   "rules-copy.py": readers["rules-copy.py"].state(p) == "left",
+                   "init-status.py": readers["init-status.py"].read_answers(p)[1].get(
+                       "upkeep", ("",))[0] == "off"}
+            check("47 {}, {}: every module reads the same answers".format(layout, have),
+                  set(got.values()) == {have != "neither"}, got)
+
+    # Writers: the file that is there, else settings.md; never a second one.
+    for have in ("settings.md", "init.md", None):
+        p = repo(tmp, "write-{}".format(have), {"README.md": "x\n"})
+        if have:
+            write(os.path.join(p, ".soul", have), "stage: not-now 2026-11-01\n")
+        r = run(env, "record", p, "upkeep", "off")
+        name = have or "settings.md"
+        text = read(os.path.join(p, ".soul", name)) if names_in(p) == [name] else ""
+        check("47 record, {} there: written to .soul/{}, and said".format(have, name),
+              "upkeep:" in text and bool(have) == ("stage: not-now" in text)
+              and "recorded in .soul/{}:".format(name) in r.stdout, (names_in(p), r))
+        r = run(env, "revisit", p, "upkeep")
+        check("47 revisit, the same file", names_in(p) == [name]
+              and "upkeep:" not in read(os.path.join(p, ".soul", name)), r)
+
+    # The old name is a repair of /soul-init's; the new one is nothing to report.
+    old = repo(tmp, "old-name", {"README.md": "x\n", ".soul/witness.md": "# W\n"})
+    write(os.path.join(old, ".soul", "init.md"), "stage: not-now 2026-11-01\n")
+    _, by = status(env, old)
+    check("47 the old name alone: a repair that names both files",
+          by.get("settings", {}).get("action") == "repair"
+          and ".soul/init.md" in by["settings"]["detail"]
+          and ".soul/settings.md" in by["settings"]["detail"], by.get("settings"))
+    check("47 ... and status renames nothing itself", names_in(old) == ["init.md"])
+    os.rename(os.path.join(old, ".soul", "init.md"), os.path.join(old, ".soul", "settings.md"))
+    check("47 the new name alone: nothing to report", "settings" not in status(env, old)[1])
+    write(os.path.join(old, ".soul", "init.md"), "stage: released 2026-11-01\n")
+    st, by = status(env, old)
+    text = run(env, "status", old).stdout
+    check("47 both names: for the owner to settle, and which one is read is said",
+          by.get("settings", {}).get("notice") is True and by["settings"]["action"] == "none"
+          and "Soul reads .soul/settings.md" in text.split("For you to settle")[-1]
+          and by["stage"]["value"] == "not-now", (by.get("settings"), text))
+    before = tree_hash(old)
+    r = run(env, "rename-settings", old)
+    check("47 both names: the rename is refused, both files as they were",
+          r.returncode == 2 and "both" in r.stderr and tree_hash(old) == before, r)
+
+    # The rename: the same bytes, no commit, and a name git was told to ignore does not
+    # come back as a new file under the new name.
+    odd = b"# notes \xe9\r\nupkeep: off 2026-11-01\r\nlast line, no newline"
+    for where, rule in (("gitignore", ".soul/init.md"), ("gitignore", "init.md"),
+                        ("exclude", ".soul/init.md"), ("exclude", "/.soul/init.*"),
+                        ("soul-gitignore", "init.md")):
+        p = repo(tmp, "rename-{}-{}".format(where, re.sub(r"\W", "", rule)),
+                 {"README.md": "x\n", ".soul/witness.md": "# W\n",
+                  **({".gitignore": rule + "\n"} if where == "gitignore" else {}),
+                  **({".soul/.gitignore": rule + "\n"} if where == "soul-gitignore" else {})})
+        if where == "exclude":
+            write(os.path.join(p, ".git", "info", "exclude"), "# mine\n" + rule)  # no newline
+        write(os.path.join(p, ".soul", "init.md"), odd, "wb")
+        head = git(p, "rev-parse", "HEAD").stdout
+        check("47 fixture: git lists nothing before the rename", listed(p) == "", listed(p))
+        r = run(env, "rename-settings", p)
+        with open(os.path.join(p, ".soul", (names_in(p) or ["init.md"])[0]), "rb") as f:
+            data = f.read()
+        check("47 rename, {} says {}: every byte kept, git still lists nothing, no "
+              "commit".format(where, rule), r.returncode == 0 and data == odd
+              and names_in(p) == ["settings.md"] and listed(p) == ""
+              and git(p, "rev-parse", "HEAD").stdout == head, (r, listed(p)))
+        check("47 ... and the next status has nothing left to rename",
+              "settings" not in status(env, p)[1] and run(env, "rename-settings", p).returncode
+              == 0)
+
+    # The answer is git's own, so a rule that puts the new name back is found out.
+    p = repo(tmp, "rename-unignored", {
+        ".gitignore": ".soul/init.md\n!.soul/settings.md\n", ".soul/witness.md": "# W\n"})
+    write(os.path.join(p, ".soul", "init.md"), odd, "wb")
+    r = run(env, "rename-settings", p)
+    check("47 rename refused when git would list the new name: nothing renamed, and why",
+          r.returncode == 2 and names_in(p) == ["init.md"]
+          and "does not ignore .soul/settings.md" in r.stderr, r)
+    refuse = os.path.join(tmp, "bin-refuse")
+    write(os.path.join(refuse, "git"), '#!/bin/sh\ncase "$*" in *check-ignore*) echo "fatal: '
+          'detected dubious ownership" >&2; exit 128;; esac\nexec "{}" "$@"\n'.format(
+              shutil.which("git")))
+    os.chmod(os.path.join(refuse, "git"), 0o755)
+    p = repo(tmp, "rename-unsure", {".gitignore": ".soul/init.md\n", "README.md": "x\n"})
+    write(os.path.join(p, ".soul", "init.md"), odd, "wb")
+    r = run(dict(env, PATH=refuse), "rename-settings", p)
+    check("47 rename refused when git cannot say what it ignores",
+          r.returncode == 2 and names_in(p) == ["init.md"] and "dubious" in r.stderr, r)
+
+    # Tracked by git: an ordinary change for the owner's commit, and status says so.
+    p = repo(tmp, "rename-tracked", {".soul/init.md": "upkeep: on\n", ".soul/witness.md": "#\n"})
+    detail = status(env, p)[1].get("settings", {}).get("detail", "")
+    r = run(env, "rename-settings", p)
+    check("47 rename, tracked: status says it is a change to commit; nothing is committed",
+          "tracked by git" in detail and r.returncode == 0
+          and listed(p).split() == ["D", ".soul/init.md", "??", ".soul/settings.md"],
+          (detail, listed(p), r))
+    p = repo(tmp, "rename-allow-list", {
+        ".gitignore": ".soul/*\n!.soul/init.md\n", ".soul/init.md": "upkeep: on\n"})
+    r = run(env, "rename-settings", p)
+    check("47 rename, tracked by an allow-list that lacks the new name: said, with the line "
+          "that keeps it shared", r.returncode == 0
+          and "add `!.soul/settings.md` to .gitignore" in r.stdout, r)
+    p = repo(tmp, "no-git", {".soul/init.md": "upkeep: on\n"}, commit=False)
+    shutil.rmtree(os.path.join(p, ".git"))
+    r = run(env, "rename-settings", p)
+    check("47 rename outside git", r.returncode == 0 and names_in(p) == ["settings.md"], r)
+    r = run(env, "rename-settings", repo(tmp, "nothing", {"README.md": "x\n"}))
+    check("47 no settings file: nothing to rename, said", r.returncode == 0
+          and "nothing to rename" in r.stdout, r)
+
+    # Through a vault link the file is the vault's; the link and the project stay as they are.
+    v = repo(tmp, "vault", {"vault.md": "# V\n", "projects/p/soul/init.md": "upkeep: off\n",
+                            "projects/p/soul/witness.md": "# W\n"})
+    p = repo(tmp, "linked", {"README.md": "x\n"})
+    write(os.path.join(p, ".git", "info", "exclude"), ".soul\n")
+    os.symlink(os.path.join(v, "projects", "p", "soul"), os.path.join(p, ".soul"))
+    r = run(env, "rename-settings", p)
+    check("47 rename through a vault link: the vault's file, the link kept, the project clean",
+          r.returncode == 0 and os.path.islink(os.path.join(p, ".soul"))
+          and listed(p) == "" and listed(v).split() == [
+              "D", "projects/p/soul/init.md", "??", "projects/p/soul/settings.md"],
+          (r, listed(p), listed(v)))
+
+    # A worktree shares the exclude file with its main checkout; its own file is renamed.
+    p = repo(tmp, "wt-main", {"README.md": "x\n", ".gitignore": ".soul/init.md\n",
+                              ".soul/witness.md": "# W\n"})
+    w = os.path.join(tmp, "wt")
+    git(p, "worktree", "add", "-q", w)
+    for d in (p, w):
+        write(os.path.join(d, ".soul", "init.md"), "upkeep: off\n")
+    r = run(env, "rename-settings", w)
+    check("47 rename in a worktree: its own file, ignored there; the main checkout's is left",
+          r.returncode == 0 and names_in(w) == ["settings.md"] and listed(w) == ""
+          and names_in(p) == ["init.md"] and listed(p) == "", (r, listed(w)))
+
+    # A clone whose .gitignore names the old file, set up for the first time.
+    p = repo(tmp, "clone", {".gitignore": ".soul/init.md\n", ".soul/witness.md": "# W\n"})
+    run(env, "record", p, "upkeep", "on")
+    check("47 a new settings file where git ignores the old name: not listed either",
+          names_in(p) == ["settings.md"] and listed(p) == "", listed(p))
 
 
 def plan_of(env, project, *extra):
@@ -1517,7 +1706,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     check("42 a project already set up: plan null", "plan" in st and st["plan"] is None,
           st.get("plan"))
     ph = repo(tmp, "plan-half", {"README.md": "x\n"})
-    write(os.path.join(ph, ".soul", "init.md"), "stage:         not-now      2026-11-13\n"
+    write(os.path.join(ph, ".soul", "settings.md"), "stage:         not-now      2026-11-13\n"
           "names:         none         2026-11-13\n")
     _, plan, _ = plan_of(env, ph)
     check("42 half answered: only the unanswered lines",
@@ -1529,7 +1718,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     def fixture(name, files, answers=""):
         p = repo(tmp, name, files)
         if answers:
-            write(os.path.join(p, ".soul", "init.md"), answers)
+            write(os.path.join(p, ".soul", "settings.md"), answers)
         return p
     fx = [("Soul's rules file", env, fixture("fix-import", {"README.md": "x\n"})),
           ("hand-commit hooks", env,
@@ -1671,7 +1860,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           conf)
     # R7: only the record waits, so Modify setup has nothing to open: it is left out.
     po = repo(tmp, "plan-only-record", {"CLAUDE.md": IMPORT, ".gitattributes": RULES})
-    write(os.path.join(po, ".soul", "init.md"),
+    write(os.path.join(po, ".soul", "settings.md"),
           "stage:         not-now      2026-11-01\nnames:         none         2026-11-01\n"
           "upkeep:        on           2026-11-01\nhand-hooks:    no           2026-11-01\n"
           "history-scan:  declined     2026-11-01\n")
@@ -1697,7 +1886,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     # R8: a recorded value the tool does not understand: the line says so and shows the
     # default that replaces it.
     pw = repo(tmp, "plan-not-understood", {"README.md": "x\n"})
-    write(os.path.join(pw, ".soul", "init.md"), "stage:         Prototype    2026-11-01\n"
+    write(os.path.join(pw, ".soul", "settings.md"), "stage:         Prototype    2026-11-01\n"
           "upkeep:        maybe        2026-11-01\n")
     _, plan, _ = plan_of(env, pw)
     ln = lines_of(plan)

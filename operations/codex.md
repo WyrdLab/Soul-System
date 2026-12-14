@@ -70,7 +70,7 @@ that workflow; they do not change the contract's obligations.
    Treat a record choice alone as an answer about storage. Wait for explicit
    **Use default setup** or **Use this setup** before applying the plan.
    Keep the existing record layout
-   and shared answers in `.soul/init.md`. Write Stage to the project policy file.
+   and shared answers in `.soul/settings.md`. Write Stage to the project policy file.
 4. Once the owner approves setup and any required vault choices are resolved, run
    `python3 <plugin-root>/tools/codex-project.py wire --project <project-root>`
    if they approved that change. With no setup plan or pending question, the
@@ -158,7 +158,7 @@ shared rule that an inherited pointer is a claim to verify.
 - **Upkeep:** the Codex adapter reports held Mind changes at startup. On a
   compacted session it reminds the model to re-read an existing `.soul/handoff.md`
   unless the project opted out with `upkeep: off`. That is one shared line in
-  `.soul/init.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
+  `.soul/settings.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
   `soul-distill`'s self-runs and `soul-handoff`, so `init-status.py --codex` asks
   Claude's upkeep question and only adds the compaction re-read to its choices.
   Claude's transcript-based

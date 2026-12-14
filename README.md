@@ -29,7 +29,7 @@ Then, in your project:
 
 The first run shows the whole setup as one plan before it writes anything, and
 asks one question: where the record lives. Everything else has a default you can
-change (the stage stays unset), and the answers are kept in `.soul/init.md`. Run
+change (the stage stays unset), and the answers are kept in `.soul/settings.md`. Run
 it again any time: it says what is set, repairs what broke, and asks only what is
 new.
 

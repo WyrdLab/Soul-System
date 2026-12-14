@@ -4,7 +4,7 @@
 /soul-init is run by a model, and each run used to re-ask every question, worded
 its own way, because nothing kept the answers. This tool gives every run the same
 list, with fixed question wording (QUESTIONS below; the skill shows it word for
-word), and keeps the owner's answers in `.soul/init.md`, one dated line per key:
+word), and keeps the owner's answers in `.soul/settings.md`, one dated line per key:
 
     record:        git          2026-10-23
 
@@ -34,6 +34,11 @@ owner sees the whole setup, and where it ends, before anything is written.
                                      project's record and nothing links to it
   revisit <project> [key ...]        forget those answers (all but `plan` when none
                                      named: `revisit <project> plan` forgets it)
+  rename-settings <project>          rename an older project's .soul/init.md (the answers
+                                     file's name before 4.0.0) to .soul/settings.md:
+                                     the same bytes, kept ignored where git ignored the
+                                     old name, no commit. Until then every Soul tool
+                                     reads and writes the old file
 
 Exit 0 ok, 1 doc --check found a difference, 2 usage or error. Set SOUL_INIT_NO_GH=1
 to skip the `gh` visibility lookup (the tests do, so they never reach the network).
@@ -46,8 +51,8 @@ Values the skill records, per key (the option `value` fields in QUESTIONS):
   history-scan `clean <sha12>`|`findings <sha12>`|`triaged <sha12>`|declined ·
   stage prototype|pre-release|released|not-now · line-endings yes|no ·
   existing-store use|no · upkeep on|off · plan off|<path or link> ·
-  lead off|<path to the lead repo>.  `layout` keeps its own list (.soul/layout.json); `mind` has
-  no answer, only a repair. An extras question with one member is yes|no; the skill
+  lead off|<path to the lead repo>.  `layout` keeps its own list (.soul/layout.json); `mind` and
+  `settings` have no answer, only a repair. An extras question with one member is yes|no; the skill
   records the member's own value (history-scan: `declined` for no). `plan` is never
   asked here: /soul-handoff records it (or the owner, by hand), and status shows it once
   set, as the "plan.md setting" (never the setup plan), with `missing` true when the
@@ -60,6 +65,7 @@ Values the skill records, per key (the option `value` fields in QUESTIONS):
 """
 
 import argparse
+import contextlib
 import datetime
 import importlib.util
 import json
@@ -84,13 +90,12 @@ _spec.loader.exec_module(rulescopy)
 LAYOUT = os.path.join(_HERE, "layout-cleanup.py")
 GUARD = os.path.join(ROOT, "hooks", "secret-guard.py")
 
-ANSWERS = os.path.join(".soul", "init.md")
 HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
           "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
-KEYS = ("import", "vault-link", "sidecar", "record", "public", "names", "hand-hooks",
-        "history-scan", "stage", "layout", "line-endings", "mind", "existing-store", "upkeep",
-        "plan", "lead")
-RECORDABLE = tuple(k for k in KEYS if k not in ("layout", "mind"))
+KEYS = ("settings", "import", "vault-link", "sidecar", "record", "public", "names",
+        "hand-hooks", "history-scan", "stage", "layout", "line-endings", "mind",
+        "existing-store", "upkeep", "plan", "lead")
+RECORDABLE = tuple(k for k in KEYS if k not in ("settings", "layout", "mind"))
 CLAUDE_INIT_ITEMS = ("import", "mind")
 # Answers /soul-init does not own: a bare `revisit` keeps them; naming one forgets it.
 # `plan` is /soul-handoff's (v3.19.0, PL22).
@@ -99,20 +104,21 @@ NOT_INIT = ("plan",)
 # same screen as "The plan", the setup plan (v3.19.0, PL23). JSON keys never change.
 # `import` is Soul's rules copy since 4.0.0 (docs/adr/0002-rules-copy.md); the key keeps
 # the name recorded answers use.
-LABELS = {"import": "rules", "plan": "plan.md setting", "lead": "lead repo"}
+LABELS = {"settings": "settings file", "import": "rules", "plan": "plan.md setting",
+          "lead": "lead repo"}
 IMPORTERS = rulescopy.IMPORTERS  # the instruction files, in order
 STORES = ("witness.md", "ideas.md")
 HOOKS = ("pre-commit", "commit-msg", "pre-push")
 HOOK_MARK = "Soul System secret check"
 # Soul's own files, never working material. layout-cleanup.py's STORE_FILES lists them
 # too (v3.6.0); kept here so an older plugin copy's scan cannot flag them.
-LAYOUT_SKIP = (".soul/init.md", ".soul/private-names.txt")
+LAYOUT_SKIP = (".soul/settings.md", ".soul/init.md", ".soul/private-names.txt")
 EXTRAS = ("hand-hooks", "history-scan", "line-endings")
 MAIN = ("record", "stage", "names", "upkeep")
 SINGLE = ("vault-link", "existing-store", "layout", "sidecar")
 SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a sidecar
 
-LINE_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]+(.*?)(?:[ \t]+(\d{4}-\d{2}-\d{2}))?[ \t]*$")
+LINE_RE = vaultlib.ANSWER_RE
 IMPORT_RE = re.compile(r"^\s*(?:-\s+)?@(\S+)\s*$")
 STAGE_RE = re.compile(r"^\*\*Stage:\s*([A-Za-z][\w-]*)")
 PHASE_RE = re.compile(r"^\*\*Phase:")
@@ -350,7 +356,11 @@ def _recorded(key, rec, action="none", detail=""):
 # ---------------------------------------------------------------- answers file
 
 def answers_path(project):
-    return os.path.join(project, ANSWERS)
+    return os.path.join(project, vaultlib.settings_file(project))
+
+
+def _shown(path):
+    return path.replace(os.sep, "/")
 
 
 def read_answers(project):
@@ -372,6 +382,11 @@ def _write_answers(project, lines):
                         "nothing written".format(os.readlink(soul)))
     os.makedirs(soul, exist_ok=True)  # a link to a folder passes: written through it
     path = answers_path(project)
+    if not os.path.lexists(path):
+        # A clone whose .gitignore still names the old file. Not knowing is no reason to
+        # lose the answer: it is written either way.
+        with contextlib.suppress(vaultlib.VaultError, OSError):
+            vaultlib.ignore_settings(project)
     old = _read(path) or ""
     nl = "\r\n" if "\r\n" in old else "\n"
     with open(path, "w", encoding="utf-8", newline="") as f:
@@ -445,7 +460,36 @@ def record(project, key, value):
                         "— link the vault record first; nothing recorded"
                         .format(st["vault_has"]))
     _write_answers(project, out)
-    print("recorded in {}: {}".format(ANSWERS, new))
+    print("recorded in {}: {}".format(_shown(vaultlib.settings_file(project)), new))
+    return 0
+
+
+def rename_settings(project):
+    """The `settings` repair, /soul-init's alone: hooks and other tools keep to the name
+    that is there, so no file moves under a session that did not ask for it."""
+    old, new = (os.path.join(project, p) for p in (vaultlib.OLD_SETTINGS, vaultlib.SETTINGS))
+    names = _shown(vaultlib.OLD_SETTINGS), _shown(vaultlib.SETTINGS)
+    if not os.path.lexists(old):
+        print("nothing to rename: there is no {}".format(names[0]))
+        return 0
+    if os.path.lexists(new):
+        raise InitError(BOTH_SETTINGS)
+    try:
+        added = vaultlib.ignore_settings(project)
+    except vaultlib.VaultError as exc:
+        raise InitError("{}. Nothing was renamed.".format(exc))
+    known = rulescopy.tracked(project, old)
+    os.rename(old, new)
+    print("renamed {} to {}; nothing in the file changed".format(*names))
+    if added:
+        print("git ignored the old name, so it is told to ignore the new one too "
+              "(.git/info/exclude)")
+    if known:
+        print("git tracked the old name: the rename shows as one file deleted and one new, "
+              "for the next commit")
+        if _git_ok(project, "check-ignore", "-q", "--", vaultlib.SETTINGS):
+            print("git ignores the new name, so the answers would leave the repo: add "
+                  "`!{}` to .gitignore to keep sharing them".format(names[1]))
     return 0
 
 
@@ -454,7 +498,7 @@ def revisit(project, keys, *, codex=False):
         raise InitError("Claude import preferences are managed in Claude Code.")
     lines, have = read_answers(project)
     if not have:
-        print("nothing recorded in {}".format(ANSWERS))
+        print("nothing recorded in {}".format(_shown(vaultlib.settings_file(project))))
         return 0
     out, removed, kept = [], [], []
     for ln in lines:
@@ -546,6 +590,31 @@ def gather(project):
 
 # ---------------------------------------------------------------- the decisions
 
+BOTH_SETTINGS = (".soul/settings.md and .soul/init.md (its old name) are both here. Soul reads "
+                 ".soul/settings.md and ignores the other. Copy over any line you still want, "
+                 "then delete .soul/init.md.")
+
+
+def check_settings(c):
+    """The answers file's name: settings.md since 4.0.0 (`rename_settings`)."""
+    p = c["project"]
+    old, new = (os.path.lexists(os.path.join(p, f))
+                for f in (vaultlib.OLD_SETTINGS, vaultlib.SETTINGS))
+    if not old:
+        return None
+    if new:  # merging them would be a guess about which answer is the owner's latest
+        it = _item("settings", "none", detail=BOTH_SETTINGS)
+        it["notice"] = True
+        return it
+    path = os.path.join(p, vaultlib.OLD_SETTINGS)
+    where = ("it is in your vault" if os.path.islink(os.path.join(p, ".soul"))
+             else rulescopy.TRACKED[rulescopy.tracked(p, path)])
+    return _item("settings", "repair", "init.md", None, "inferred",
+                 "Your saved answers are in .soul/init.md, a name Soul no longer uses for new "
+                 "projects ({}). Rename it to .soul/settings.md (`init-status.py "
+                 "rename-settings`; skill: settings).".format(where))
+
+
 def check_import(c):
     """Soul's rules in this project: the copy at .claude/rules/soul.md (tools/rules-copy.py
     works out its state; docs/adr/0002-rules-copy.md)."""
@@ -632,7 +701,7 @@ def check_sidecar(c):
     if vaultlib.check(p)["vault_has"] or vaultlib._holds_record(soul):
         return None
     # Narrow (the owner's call): only a .soul/ holding a private file worth keeping. One
-    # holding just the gate's log and init.md has nothing the vault would add.
+    # holding just the gate's log and settings.md has nothing the vault would add.
     if not any(os.path.isfile(os.path.join(soul, n)) for n in SIDECAR_FILES):
         return None
     root = [s for s in c["stores"] if os.sep not in s]
@@ -839,7 +908,8 @@ def check_hand_hooks(c):
 # Files /soul-init itself writes. A later commit touching only these is not new work
 # to scan: recording the scan, then committing init's own edits (the Mind import, a
 # stage block, an ignore line), must not make the next run ask again.
-INIT_FILES = (".soul/init.md", "CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".gitignore")
+INIT_FILES = (".soul/settings.md", ".soul/init.md", "CLAUDE.md", ".claude/CLAUDE.md",
+              "AGENTS.md", ".gitignore")
 
 
 def _commits_since(project, sha):
@@ -1141,7 +1211,7 @@ def check_lead(c):
 
 # What `upkeep` also does under Codex (hooks/codex.py _upkeep_note), added to Claude's
 # own wording. Codex asks Claude's question, never one of its own: the answer is the one
-# `upkeep:` line in .soul/init.md that Claude's upkeep Stop hook, the held-Mind note,
+# `upkeep:` line in .soul/settings.md that Claude's upkeep Stop hook, the held-Mind note,
 # soul-distill's self-runs and soul-handoff read too, so a compaction-only question
 # would set all of those unseen (review of the Codex install branch).
 CODEX_UPKEEP = {"on": "; under Codex, also a reminder to re-read an existing handoff "
@@ -1328,6 +1398,9 @@ EXTRA_NO = {
 }
 # The "Also fixes" line: each repair in everyday words, then its explanation.
 REPAIRS = (
+    ("settings", "the settings file's name",
+     "Your saved answers move from .soul/init.md to .soul/settings.md. Nothing in the file "
+     "changes."),
     ("import", "Soul's rules file",
      "Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, "
      "git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load "
@@ -1708,8 +1781,10 @@ def doc_text():
         "explains each line of that setup and each choice you are offered.", "",
         "## How it goes", "",
         "1. Soul looks at the project and works out what is already in place. Your "
-        "answers are kept in `.soul/init.md` inside the project, so a setting you "
-        "answered before is not asked again.",
+        "answers are kept in `.soul/settings.md` inside the project, so a setting you "
+        "answered before is not asked again. (Before version 4.0.0 the file was "
+        "`.soul/init.md`; Soul still reads that name and renames the file the next time you "
+        "run `/soul-init`.)",
         "2. A few projects get a short question first: for example, whether to use a "
         "log of decisions you already keep in another folder.",
         "3. Then one dialog shows the plan: a line for each setting never answered, saying "
@@ -1769,7 +1844,7 @@ def doc_text():
     out += ["- **{}**: {}".format(label, desc) for _, label, desc in VAULT_CONFIRM_OPTIONS]
     out += [
         "", "## Changing an answer later", "",
-        "Each answer is one dated line in `.soul/init.md`. To be asked again, run "
+        "Each answer is one dated line in `.soul/settings.md`. To be asked again, run "
         "`/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with "
         "no setting named, every remembered answer but the `plan:` line is forgotten; "
         "answers Soul reads from the project's files stay. The `plan:` line is not a setup "
@@ -1799,6 +1874,7 @@ def status(project, force=(), choose=None, *, codex=False):
     vault_item = check_vault_link(c)
     public = check_public(c)
     found = {
+        "settings": check_settings(c),
         "import": None if codex else check_import(c), "vault-link": vault_item,
         "sidecar": check_sidecar(c),
         "record": check_record(c, vault_item, public["value"]), "public": public,
@@ -1955,6 +2031,8 @@ def main():
     v = sub.add_parser("revisit", help="forget answers (all when no key is named)")
     v.add_argument("project")
     v.add_argument("keys", nargs="*")
+    n = sub.add_parser("rename-settings", help="rename .soul/init.md to .soul/settings.md")
+    n.add_argument("project")
     for command in (s, e, v):
         command.add_argument("--codex", action="store_true",
                              help="leave Claude's rules copy and Mind import to Claude Code")
@@ -1973,6 +2051,8 @@ def main():
             return record(project, args.key, " ".join(args.value))
         if args.cmd == "revisit":
             return revisit(project, args.keys, codex=args.codex)
+        if args.cmd == "rename-settings":
+            return rename_settings(project)
         if args.cmd == "explain":
             sys.stdout.write(explain_text(status(project, codex=args.codex), codex=args.codex))
             return 0

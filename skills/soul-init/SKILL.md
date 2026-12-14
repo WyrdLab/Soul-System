@@ -1,6 +1,6 @@
 ---
 name: soul-init
-description: Bring the current project under the Soul System, or check one that already is — puts Soul's rules into the project as a file that keeps itself current, keeps the project's record (in git, local, or a Soul vault behind a `.soul` link), repairs what broke on this machine, and asks only the decisions never answered, remembering every answer in `.soul/init.md`.
+description: Bring the current project under the Soul System, or check one that already is — puts Soul's rules into the project as a file that keeps itself current, keeps the project's record (in git, local, or a Soul vault behind a `.soul` link), repairs what broke on this machine, and asks only the decisions never answered, remembering every answer in `.soul/settings.md`.
 disable-model-invocation: true
 ---
 
@@ -99,8 +99,9 @@ or to report a problem. The tool calls already show the work.
    changes something (`--choose`, step 5), and tell the owner why it is slow.
 
    An item with `notice: true` is something only the owner can settle (a rules file
-   changed by hand, or a `soul.md` that is not Soul's): say its `detail` once, before the
-   questions, and go on. Never edit, rename or delete that file yourself.
+   changed by hand, a `soul.md` that is not Soul's, or two settings files): say its
+   `detail` once, before the questions, and go on. Never edit, rename or delete that file
+   yourself.
 
 2. **Stop items first.** Show each one's `detail` and end the run there: TWO COPIES
    (which record is current is the owner's call — do not scaffold or link until they
@@ -193,7 +194,7 @@ or to report a problem. The tool calls already show the work.
    next section.
    1. **Line endings first** (a yes, or a repair), while nothing else has touched
       tracked files: `eol.py fix` refuses when tracked files have other edits.
-   2. **The files:** `import` (write the rules copy, or replace the old rules line with
+   2. **The files:** `settings` (rename the settings file), `import` (write the rules copy, or replace the old rules line with
       it), `existing-store`, `record` (the scaffold and `.gitignore` lines,
       or the fix a disagreeing record's detail names), `mind`, `hand-hooks` (install
       the missing ones; repair a Soul hook as its detail says), the `names`
@@ -209,7 +210,8 @@ or to report a problem. The tool calls already show the work.
    6. **The history scan last**, so it covers every commit this run made.
 
    A repair that changes tracked files the owner did not choose (untracking a
-   record; taking the old rules line out of a tracked `CLAUDE.md`) is put to the owner
+   record; taking the old rules line out of a tracked `CLAUDE.md`; renaming a tracked
+   `.soul/init.md`) is put to the owner
    first, in one line, with the detail as the reason.
 
 5. **Check.** Run `status` again. Nothing should be left to repair or ask; if
@@ -264,6 +266,16 @@ or to report a problem. The tool calls already show the work.
 
 ## How each answer is carried out
 
+**`settings`** (repair) — the saved answers are in `.soul/init.md`, the file's name before
+4.0.0. Run `python3 <root>/tools/init-status.py rename-settings .` and relay what it
+prints. The same bytes move to `.soul/settings.md`; where git ignored the old name it is
+told to ignore the new one first (`.git/info/exclude`), so a private file never shows up as
+a new one. It commits nothing: a tracked file goes in step 4's one commit, and one in a
+vault is committed by `vault.py sync .`. When the detail says the file is tracked by git, put the
+rename to the owner first, in one line; a no leaves the old name, which every Soul tool
+still reads. Exit 2: nothing was renamed; say why. Never rename it by hand, and never copy
+one file into the other: with both there, which answers hold is the owner's call.
+
 **`import`** — Soul's rules (the key keeps its old name, because recorded answers use
 it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the detail names:
 - *`rules-copy.py write`*: run `python3 <root>/tools/rules-copy.py write .`. Exit 1 says
@@ -281,7 +293,7 @@ it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the deta
   the owner can delete that line.
 
 A project whose owner wants Soul's records but not its rules keeps `import: leave` in
-`.soul/init.md` (`init-status.py record . import leave`, only when the owner asks for
+`.soul/settings.md` (`init-status.py record . import leave`, only when the owner asks for
 it); nothing then writes the copy, and an existing copy is theirs to delete.
 **Wiring in `CLAUDE.local.md`** (the old rules line, a Mind import or a Stage line is
 there; or the file exists, git does not track it and `CLAUDE.md` holds none of these —

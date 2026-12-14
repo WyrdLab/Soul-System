@@ -24,3 +24,5 @@ Body chose from drawings side by side ("B").
 repo's (`plan-status.py <lead>`).
 **Amended:** 2026-12-14 (docs/release-decision.md, blocker 6) — today's Mind refresh is recognised
 by the stamp or the saved `mind-before-<today>*.md`, since `/soul-distill` no longer commits it.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
+`.soul/settings.md`; `.soul/init.md`, its older name, is still read until `/soul-init` renames it.

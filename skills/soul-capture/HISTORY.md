@@ -33,3 +33,5 @@ that already uses Soul; the check is the first step. Elsewhere a capture the mod
 starts is dropped in silence, and one the Body types is answered with one line and added
 by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere. In a subfolder of a Soul project it
 offers to add the entry to that project's record; a root record still works beside a broken link.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — a lone `.soul/settings.md`,
+the new name of `.soul/init.md`, counts as a project that uses Soul; so does the old name.

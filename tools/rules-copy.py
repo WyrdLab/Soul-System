@@ -49,7 +49,8 @@ COPY = ".claude/rules/soul.md"
 # CLAUDE.local.md: the gitignored local file; a project going public keeps its wiring
 # there (mining pass 3, SOUL-234; tools/dispatch.py already read it).
 IMPORTERS = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "AGENTS.md", "CLAUDE.local.md")
-RECORD = ("witness.md", "ideas.md", "init.md")  # under .soul/ only; see has_record
+# Under .soul/ only; see has_record. init.md: settings.md's name before 4.0.0.
+RECORD = ("witness.md", "ideas.md", "settings.md", "init.md")
 # hooks/pre-completion-verify.py scopes on a first line starting with HEADER_MARK; a
 # change here must change it there (fence: tools/test_rules_copy.py).
 HEADER_MARK = "<!-- Soul System rules, version "
@@ -364,13 +365,11 @@ def _left(project):
     worktree that records no answer, out of its main checkout)."""
     for place in (project, main_project(project)):
         try:
-            text = _bytes(os.path.join(place or project, vaultlib.ANSWERS))
+            value = vaultlib.answer(place or project, "import")
         except OSError:
             continue
-        for ln in text.decode("utf-8", "replace").splitlines():
-            m = vaultlib.ANSWER_RE.match(ln)
-            if m and m.group(1) == "import" and m.group(2):
-                return m.group(2).strip() == "leave"
+        if value:
+            return value == "leave"
     return False
 
 
@@ -389,7 +388,7 @@ def inspect(project):
     old-import   an old line still loads operations/CLAUDE.md: a copy beside it would load
                  the rules twice, so nothing is written until /soul-init runs `migrate`.
                  A line whose target is gone loads nothing and does not count
-    left         `.soul/init.md` records `import: leave`
+    left         `.soul/settings.md` records `import: leave`
     unsafe       a link in the way, or the home folder
     missing      no copy
     foreign      a soul.md Soul did not write
@@ -525,7 +524,7 @@ def migrate(project, dry_run=False):
         return 0
     if _left(project):
         return refuse("you chose to leave Soul's rules out of this project (`import: leave` "
-                      "in .soul/init.md).")
+                      "in {}).".format(vaultlib.settings_file(project)))
     try:
         edits = _line_edits(project, files)
         if isinstance(edits, str):

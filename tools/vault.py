@@ -31,7 +31,7 @@ the helper does the mechanical parts.
   session-start                          SessionStart hook: one short line, or nothing
                                          (judged at the git top level when the cwd
                                          has no .soul of its own); one more line when
-                                         .soul/init.md names a lead repo (`lead:`)
+                                         .soul/settings.md names a lead repo (`lead:`)
 
 --sidecar moves only the private .soul/ folder (handoff, private-names list, runs); the
 record (witness.md, ideas.md, mind.md, upstream.md) stays at the project root, tracked —
@@ -1441,34 +1441,91 @@ def _session_project(cwd):
         return cwd
 
 
-# tools/init-status.py's answers file and line format (hooks/upkeep.py reads it the same
-# way): `key:  value  YYYY-MM-DD`; the first line of a key wins.
-ANSWERS = os.path.join(".soul", "init.md")
+# The project's saved answers, one line each: `key:  value  YYYY-MM-DD`; the first line of
+# a key wins. tools/init-status.py writes them. The file was `init.md` until 4.0.0, and
+# only /soul-init renames it (`init-status.py rename-settings`), so a project that has not
+# run it since still has the old name. Every module asks `settings_file` which one to read
+# or write: that is what keeps a hook from starting a second file beside an old one.
+# Fence: tools/test_init_status.py 47.
+SETTINGS = os.path.join(".soul", "settings.md")
+OLD_SETTINGS = os.path.join(".soul", "init.md")
 ANSWER_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]+(.*?)(?:[ \t]+(\d{4}-\d{2}-\d{2}))?[ \t]*$")
 
 
-def lead_of(project):
-    """The lead repo named by a `lead:` line in <project>/.soul/init.md, as an absolute
-    path (`~` expanded, a relative path read from the project), or None: no line, or
-    `off` (SOUL-I107: an inner repo's plan and cursor are kept by the lead repo)."""
+def settings_file(project):
+    """The path, from the project, of the file that holds its answers: settings.md, or
+    init.md where only that is there."""
+    if (os.path.lexists(os.path.join(project, OLD_SETTINGS))
+            and not os.path.lexists(os.path.join(project, SETTINGS))):
+        return OLD_SETTINGS
+    return SETTINGS
+
+
+def answer(project, key):
+    """The saved value of `key`, or None when there is none. OSError when the file is there
+    and cannot be read."""
     try:
-        with open(os.path.join(project, ANSWERS), encoding="utf-8") as f:
+        with open(os.path.join(project, settings_file(project)), encoding="utf-8",
+                  errors="replace") as f:
             lines = f.read().splitlines()
-    except (OSError, UnicodeDecodeError):
+    except (FileNotFoundError, NotADirectoryError):
         return None
     for ln in lines:
         m = ANSWER_RE.match(ln)
-        if m and m.group(1) == "lead" and m.group(2):
-            value = m.group(2).strip()
-            if value.lower() == "off":
-                return None
-            return os.path.normpath(os.path.join(os.path.abspath(project),
-                                                 os.path.expanduser(value)))
+        if m and m.group(1) == key and m.group(2):
+            return m.group(2).strip()
     return None
 
 
+def ignore_settings(project):
+    """Where git ignores the old name, have it ignore settings.md too, whichever file the
+    rule is in: a private file must not turn up as a new one under its new name. The rule
+    goes in .git/info/exclude, never in the project's own .gitignore. True when one was
+    added; VaultError when git cannot say, or would list the new name all the same. Asked
+    from the folder `.soul` really is, so a vault link gives the vault's answer."""
+    soul = os.path.realpath(os.path.join(project, ".soul"))
+
+    def ignored(path):
+        try:
+            r = subprocess.run(["git", "-C", soul, "check-ignore", "-q", "--",
+                                os.path.basename(path)], capture_output=True, text=True,
+                               env=dict(os.environ, LC_ALL="C"))
+        except OSError:  # no git on this machine
+            return None
+        if r.returncode in (0, 1):
+            return r.returncode == 0
+        if "not a git repository" in r.stderr:
+            return None
+        raise VaultError("git cannot say whether it ignores {}: {}".format(
+            path, " ".join(r.stderr.split())))
+
+    if not ignored(OLD_SETTINGS) or ignored(SETTINGS):
+        return False
+    prefix = _git(soul, "rev-parse", "--show-prefix") or ""
+    _add_exclude(soul, "/" + re.sub(r"([\\*?\[])", r"\\\1", prefix)
+                 + os.path.basename(SETTINGS))
+    if not ignored(SETTINGS):
+        raise VaultError("git ignores {} but does not ignore {}, even with a line for it in "
+                         ".git/info/exclude: one of the project's own ignore rules lists it "
+                         "again".format(OLD_SETTINGS, SETTINGS))
+    return True
+
+
+def lead_of(project):
+    """The lead repo named by a `lead:` line in the project's saved answers, as an absolute
+    path (`~` expanded, a relative path read from the project), or None: no line, or
+    `off` (SOUL-I107: an inner repo's plan and cursor are kept by the lead repo)."""
+    try:
+        value = answer(project, "lead")
+    except OSError:
+        return None
+    if value is None or value.lower() == "off":
+        return None
+    return os.path.normpath(os.path.join(os.path.abspath(project), os.path.expanduser(value)))
+
+
 def lead_line(project):
-    """v3.21.0 (SOUL-I107): the session-start line for a repo whose `.soul/init.md` names
+    """v3.21.0 (SOUL-I107): the session-start line for a repo whose `.soul/settings.md` names
     a lead repo, or None. A session started inside an inner repo loaded its own stale
     cursor and Mind while the lead's record held the work (SENSOR-BED, 2026-12-08)."""
     lead = lead_of(project)

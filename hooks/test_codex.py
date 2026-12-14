@@ -94,7 +94,7 @@ class CodexEvents(unittest.TestCase):
             cursor.parent.mkdir()
             cursor.write_text("Keep the next step here.\n")
             self.assertIn("Before other work, re-read .soul/handoff.md.", context())
-            (cursor.parent / "init.md").write_text("upkeep: off\n")
+            (cursor.parent / "settings.md").write_text("upkeep: off\n")
             self.assertNotIn("Context was compacted.", context())
             self.assertEqual(cursor.read_text(), "Keep the next step here.\n")
             guard.assert_not_called()

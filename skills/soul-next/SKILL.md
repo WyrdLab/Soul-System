@@ -31,7 +31,8 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    `plan.md` anywhere else is the project's own)? Run `python3 <root>/tools/plan-status.py . --summary` (the block
    step 3 opens with) and `python3 <root>/tools/plan-status.py . --json` (its flags).
    If it cannot read the file, read the file. **A `lead: <path>` line** in
-   `.soul/init.md` (not `off`): the plan is the lead repo's, so run both with `<path>`
+   `.soul/settings.md` (`.soul/init.md` in a project not yet renamed; the same wherever this
+   skill names the file), not `off`: the plan is the lead repo's, so run both with `<path>`
    in place of `.` (SOUL-I107). With a plan or
    without, run `python3 <root>/tools/witness-status.py .` for the witness entries
    still Open; if it reads no entries (another layout), skip its line in step 3.
@@ -46,7 +47,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
      `mind-before-<today>*.md`): one Later-tier line, *"Mind refreshed today: <what changed>"*.
    - **Due but not run** — the growth signal is met (≈15+ new witness entries, or a
      finding closed or an amendment accepted since the stamp): with `upkeep: off` in
-     `.soul/init.md`, surface **"consider re-distilling the Mind (N new since last
+     `.soul/settings.md`, surface **"consider re-distilling the Mind (N new since last
      distill) → `/soul-distill`"** as a Next-tier item, as before. Otherwise the
      Next-tier line is *"Mind due (N new) — it runs at the next cursor refresh"*; run
      it now only if the Body asks.
@@ -94,7 +95,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
      as without a plan: the open ideas, the Later lines of steps 2 and 2b (the Mind refreshed
      today, the upstream backlog).
    Without a plan, build the tiers as before. **A plan kept outside Soul** (a
-   `plan: <path or link>` line in `.soul/init.md`, and no `plan.md`): build the
+   `plan: <path or link>` line in `.soul/settings.md`, and no `plan.md`): build the
    tiers as without a plan, plus one line at the top of Now naming where the plan
    lives — *"Plan: kept outside Soul at <path or link>"*. Do not fetch a link
    (SOUL-I101). Either way, when `witness-status.py`

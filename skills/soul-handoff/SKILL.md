@@ -45,7 +45,8 @@ write and the summary: one minutes after a refresh asked for a second with almos
 nothing new (an adopting project's upstream note, 2026-11-16). A
 count of commits was not used: "some agents/processes commit a lot and others not so
 much" (the Body). It stays quiet in a project with no cursor yet, and when
-`.soul/init.md` holds `upkeep: off` (the owner's opt-out, asked once by
+`.soul/settings.md` (`.soul/init.md` in a project not yet renamed; the same wherever this
+skill names the file) holds `upkeep: off` (the owner's opt-out, asked once by
 `/soul-init`). The hooks are Claude Code's; elsewhere (Codex), refresh it unasked
 after a summary or a long stretch of work. A run that started itself does every step
 below, then reports in step 5.
@@ -67,7 +68,7 @@ pre-run cursor names that path (in NEXT STEP or OPEN GATES), so a later
 
 ## What to do
 
-**A repo inside a lead repo (SOUL-I107).** If `.soul/init.md` has a `lead: <path>`
+**A repo inside a lead repo (SOUL-I107).** If `.soul/settings.md` has a `lead: <path>`
 line (not `off`), this repo's plan and cursor are the lead's. Say so in one line.
 Below, `<lead>` is that path, else `.`: the plan and the cursor are the lead's (no
 `plan.md` offer here), and step 2 updates `<lead>/.soul/handoff.md` — never a new
@@ -105,7 +106,7 @@ own record, as always.
      `python3 <root>/tools/plan-status.py <lead>` and fix what it flags; if it cannot
      read the file, read it yourself. SIM-LAB's trial plan went stale within hours
      when nothing in the handoff touched it (its upstream note, 2026-12-07).
-     **No `plan.md`:** read the `plan:` line in `.soul/init.md` ([the `plan:`
+     **No `plan.md`:** read the `plan:` line in `.soul/settings.md` ([the `plan:`
      line](../../operations/plan-format.md#the-plan-line)). Never create a plan
      unasked: the offer below is the asking, and once answered it is not asked again
      (SOUL-I101; the Body, 2026-12-07).

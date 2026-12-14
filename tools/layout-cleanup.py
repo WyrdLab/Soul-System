@@ -42,8 +42,8 @@ import subprocess
 import sys
 from urllib.parse import unquote
 
-# Class 2 — never offered, wherever they sit, except plan.md (is_store). layout.json is
-# this script's own memory.
+# Class 2 — never offered, wherever they sit, except plan.md and settings.md (is_store).
+# layout.json is this script's own memory; init.md is settings.md's name before 4.0.0.
 STORE_FILES = {"witness.md", "ideas.md", "upstream.md", "mind.md", "plan.md", "handoff.md",
                "events.jsonl", "layout.json", "init.md", "private-names.txt"}
 TEXT_EXT = {".md", ".txt", ".patch", ".diff", ".log", ".html"}
@@ -123,7 +123,10 @@ def is_store(relpath, home=None):
     """True for a record store. A plan.md is one only beside witness.md (v3.19.0, PL13,
     the Body's Q35): a project whose record is in .soul/ may keep its own plan.md at the
     root, and that file is the project's, read by the name rules like any other. With
-    no record yet (home None) every plan.md counts, as before."""
+    no record yet (home None) every plan.md counts, as before. settings.md is an ordinary
+    file name, so only the one in .soul/ is Soul's."""
+    if relpath == ".soul/settings.md":
+        return True
     name = os.path.basename(relpath)
     if name != "plan.md" or home is None:
         return name in STORE_FILES

@@ -1,6 +1,6 @@
 ---
 name: soul-distill
-description: Refresh the project's Mind — compress the accumulated record (witness + findings + ideas + amendments) into mind.md as the slim form (A021) — this project's unguessables only, the things a later session cannot re-derive. The Distiller's instrument. Use when the Body asks, OR run it unasked at the growth signal (~15+ new witness entries since the Last-distilled stamp, or a finding closed or an amendment accepted), checked when the handoff cursor refreshes, at most once a day. Grades every change — minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are applied on their own with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the Body's yes, and tools/mind-guard.py is the brake (A032). With upkeep off in .soul/init.md, propose it and wait instead.
+description: Refresh the project's Mind — compress the accumulated record (witness + findings + ideas + amendments) into mind.md as the slim form (A021) — this project's unguessables only, the things a later session cannot re-derive. The Distiller's instrument. Use when the Body asks, OR run it unasked at the growth signal (~15+ new witness entries since the Last-distilled stamp, or a finding closed or an amendment accepted), checked when the handoff cursor refreshes, at most once a day. Grades every change — minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are applied on their own with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the Body's yes, and tools/mind-guard.py is the brake (A032). With upkeep off in .soul/settings.md, propose it and wait instead.
 ---
 
 # /soul-distill — refresh the Mind
@@ -59,8 +59,8 @@ Then the signal is the first accumulation that would fill one.
      the `mind-declined-<date>.md` that holds it bear on it. Read the declined files
      before drafting, and leave out what the Body already said no to — otherwise the
      next refresh re-proposes the same change every day.
-   - **Upkeep off** — `.soul/init.md` holds `upkeep: off` (the owner's opt-out,
-     asked once by `/soul-init`): never run it by itself. Propose instead — state the
+   - **Upkeep off** — `.soul/settings.md` (`.soul/init.md` in a project not yet renamed)
+     holds `upkeep: off` (the owner's opt-out, asked once by `/soul-init`): never run it by itself. Propose instead — state the
      signal ("N witness entries and M finding closures since the last distill — want
      me to refresh the Mind?") and wait for the yes, as before A032.
 

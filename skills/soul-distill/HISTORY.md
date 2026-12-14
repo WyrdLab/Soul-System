@@ -34,3 +34,5 @@ first Mind's line goes at the top of the file `init-status.py` names.
 own git is updated but never committed: the notice says "commit it with your work", and the undo
 takes out that one refresh (`git merge-file`) and keeps later edits; saved copies carry the time, so
 a second refresh on one day does not overwrite the first. Vaults still use `vault.py sync`.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
+`.soul/settings.md`; `.soul/init.md`, its older name, is still read.

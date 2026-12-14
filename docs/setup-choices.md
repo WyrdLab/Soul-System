@@ -6,7 +6,7 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
 
 ## How it goes
 
-1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/init.md` inside the project, so a setting you answered before is not asked again.
+1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/settings.md` inside the project, so a setting you answered before is not asked again. (Before version 4.0.0 the file was `.soul/init.md`; Soul still reads that name and renames the file the next time you run `/soul-init`.)
 2. A few projects get a short question first: for example, whether to use a log of decisions you already keep in another folder.
 3. Then one dialog shows the plan: a line for each setting never answered, saying what it is and what Soul would do. When where Soul's log lives is not settled, that question is in the same dialog.
 4. The dialog asks: "Here is the rest of the setup I'd make. Nothing is written until you say go. What next?"
@@ -100,6 +100,7 @@ Hand-commit hooks and the history scan are not set up by the default setup; the 
 
 Some things need no question: they follow from answers already given, or from what Soul finds in the project. The plan names them on its "Also fixes" line ("Also sets up" in a project new to Soul).
 
+- **The settings file's name**: Your saved answers move from .soul/init.md to .soul/settings.md. Nothing in the file changes.
 - **Soul's rules file**: Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **Hand-commit hooks**: Hooks you chose before are put back, or pointed at where Soul is now.
 - **The project-notes import**: A line is added so Claude reads the project notes (mind.md).
@@ -130,4 +131,4 @@ Soul then shows what would move, moving nothing yet, and asks (with the folder y
 
 ## Changing an answer later
 
-Each answer is one dated line in `.soul/init.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `plan:` line is forgotten; answers Soul reads from the project's files stay. The `plan:` line is not a setup question: `/soul-handoff` offers a `plan.md` once and records your answer there. `/soul-init revisit plan` forgets it, and the next handoff you run asks again.
+Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `plan:` line is forgotten; answers Soul reads from the project's files stay. The `plan:` line is not a setup question: `/soul-handoff` offers a `plan.md` once and records your answer there. `/soul-init revisit plan` forgets it, and the next handoff you run asks again.

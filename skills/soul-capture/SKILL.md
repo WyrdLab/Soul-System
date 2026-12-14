@@ -74,8 +74,8 @@ search upward for a place to write).
 
 **The check — does this project use Soul?** Yes when that directory holds any of:
 
-- `.soul/witness.md`, `.soul/ideas.md` or `.soul/init.md` (`.soul/events.jsonl` alone
-  does not count: a hook writes it, not the owner);
+- `.soul/witness.md`, `.soul/ideas.md`, `.soul/settings.md` or `.soul/init.md` (its older
+  name) (`.soul/events.jsonl` alone does not count: a hook writes it, not the owner);
 - a root `witness.md` in Soul's format (entries with `ID:` and `WHAT:` fields, or a
   header naming it a Witness log);
 - the rules copy, a `.claude/rules/soul.md` whose first line is Soul's own header;

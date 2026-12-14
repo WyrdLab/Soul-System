@@ -146,7 +146,7 @@ def states_and_session_start(old, new):
     check("... readable by others, as the umask allows", stat.S_IMODE(os.stat(
         os.path.join(p, COPY)).st_mode) & 0o044 == 0o044 & ~_umask())
     unchanged("current: silent, nothing written", new, p)
-    for n in ("ideas.md", "init.md"):
+    for n in ("ideas.md", "settings.md", "init.md"):  # init.md: the name before 4.0.0
         p = project("rec-" + n, {".soul/" + n: "# x\n"})
         start(new, p)
         check("missing, record is .soul/{}: written".format(n),
@@ -231,10 +231,17 @@ def states_and_session_start(old, new):
     dead_lines(new, rec)
     both_sources(old, new, rec)
 
-    p = project("left", {".soul/init.md": "import:        leave        2026-12-01\n"})
-    check("import: leave: named", state(new, p) == "left", state(new, p))
-    unchanged("import: leave: nothing written, silent", new, p)
-    p = project("added", {".soul/init.md": "import:        add          2026-12-01\n"})
+    leave, add = "import:        leave        2026-12-01\n", "import:        add          2026-12-01\n"
+    for n, (name, files) in enumerate((
+            ("settings.md", {".soul/settings.md": leave}),
+            ("init.md, the name before 4.0.0", {".soul/init.md": leave}),
+            ("both names: settings.md is read", {".soul/settings.md": leave, ".soul/init.md": add}))):
+        p = project("left{}".format(n), files)
+        check("import: leave in {}: named".format(name), state(new, p) == "left", state(new, p))
+        unchanged("import: leave in {}: nothing written, silent".format(name), new, p)
+    p = project("notsoul-settings", {"settings.md": "import: add\n", "docs/settings.md": "x\n"})
+    unchanged("a settings.md outside .soul/ is no sign of Soul: nothing written", new, p)
+    p = project("added", {".soul/settings.md": "import:        add          2026-12-01\n"})
     start(new, p)
     check("import: add is satisfied by the copy", state(new, p) == "current")
 
@@ -433,15 +440,17 @@ def git_layouts(old, new):
         start(new, w)
         check("... and the promise made when that copy is edited holds", "next session brings"
               in out.get("systemMessage", "") and state(new, w) == "current", out)
-    p = project("wtl-leave", {".gitignore": ".soul/\n", "a.txt": "x\n", ".soul/witness.md": "#\n",
-                              ".soul/init.md": "import: leave 2026-12-01\n"})
-    git(p, "add", "-A")
-    git(p, "commit", "-qm", "x")
-    w = os.path.join(TMP, "projects", "wtl-leave-w")
-    git(p, "worktree", "add", "-q", w)
-    check("a worktree: `import: leave` in the main checkout holds", state(new, w) == "left",
-          state(new, w))
-    unchanged("... nothing written", new, w)
+    for name in ("settings.md", "init.md"):
+        p = project("wtl-leave-" + name, {
+            ".gitignore": ".soul/\n", "a.txt": "x\n", ".soul/witness.md": "#\n",
+            ".soul/" + name: "import: leave 2026-12-01\n"})
+        git(p, "add", "-A")
+        git(p, "commit", "-qm", "x")
+        w = os.path.join(TMP, "projects", "wtl-leave-w-" + name)
+        git(p, "worktree", "add", "-q", w)
+        check("a worktree: `import: leave` in the main checkout's {} holds".format(name),
+              state(new, w) == "left", state(new, w))
+        unchanged("... nothing written", new, w)
     p = project("wtl-plain", {"a.txt": "x\n", "witness.md": "# their own\n"})
     git(p, "add", "-A")
     git(p, "commit", "-qm", "x")
@@ -472,7 +481,7 @@ def git_layouts(old, new):
     start(new, sub)
     check("a submodule borrows nothing from the Soul project around it",
           not os.path.exists(os.path.join(sub, COPY)))
-    write(os.path.join(sub, ".soul", "init.md"), "stage: not-now 2026-12-01\n")
+    write(os.path.join(sub, ".soul", "settings.md"), "stage: not-now 2026-12-01\n")
     start(new, sub)
     check("a submodule: written and ignored in the submodule's own repo",
           state(new, sub) == "current"
@@ -535,7 +544,7 @@ def write_and_migrate(old, new):
     for name, files in (("edited", {COPY: copy("3.9.1", OLD) + b"mine\n"}),
                         ("foreign", {COPY: "mine\n"}),
                         ("old-import", {"CLAUDE.md": OLD_LINE + "\n"}),
-                        ("left", {".soul/init.md": "import: leave 2026-12-01\n"})):
+                        ("left", {".soul/settings.md": "import: leave 2026-12-01\n"})):
         p = project("write-" + name, files)
         before = tree(p)
         r = tool(new, "write", p)
@@ -658,7 +667,7 @@ def write_and_migrate(old, new):
         "a foreign soul.md": {COPY: "mine\n", "CLAUDE.md": OLD_LINE + "\n"},
         "other words on the line": {"CLAUDE.md": "Rules: " + OLD_LINE + "\n"},
         "import: leave": {"CLAUDE.md": OLD_LINE + "\n",
-                          ".soul/init.md": "import: leave 2026-12-01\n"},
+                          ".soul/settings.md": "import: leave 2026-12-01\n"},
         "a failed write": {".claude/rules": "a file\n", "CLAUDE.md": OLD_LINE + "\n"},
         "a linked .claude/rules": {"CLAUDE.md": OLD_LINE + "\n", ".claude/x": "x\n"},
         "an instruction file outside the project": {"README.md": "x\n"},

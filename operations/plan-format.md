@@ -130,8 +130,9 @@ cursor carries a `PLAN:` pointer to the file for as long as it exists.
 
 ## The `plan:` line
 
-`.soul/init.md` keeps the project's remembered setup answers, one dated line each
-(the `upkeep:` line lives there too). A `plan:` line there says what the project does
+`.soul/settings.md` keeps the project's remembered setup answers, one dated line each
+(the `upkeep:` line lives there too). Until 4.0.0 it was `.soul/init.md`; a project where
+`/soul-init` has not run since still has that name, and every tool reads it. A `plan:` line there says what the project does
 about a plan. It takes three forms:
 
 - **No line:** `/soul-handoff` offers a `plan.md` once, when the cursor carries open
@@ -170,7 +171,7 @@ Some projects are an umbrella: one repo (the **lead**) holding other repos (the
 record. One session in the lead works across all of them, so the plan and the handoff
 cursor are kept only in the lead's record (SOUL-I107; the Body, Q45–Q49 and Q52).
 
-An inner repo says so with a `lead:` line in its `.soul/init.md`: `lead: ..` (a path
+An inner repo says so with a `lead:` line in its `.soul/settings.md`: `lead: ..` (a path
 relative to the inner repo, or absolute; `~` is the home folder), or `lead: off` when
 it keeps its own. `/soul-init` asks it once, when a parent folder holds a Soul record.
 A session started inside the inner repo then gets a session-start line naming the

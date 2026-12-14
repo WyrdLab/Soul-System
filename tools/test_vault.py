@@ -1231,12 +1231,12 @@ def main():
           and peek(os.path.join(z3, ".soul", "handoff.md")) == "# Handoff\n"
           and read(os.path.join(z3, "witness.md")) == roots["witness.md"], r.stdout + r.stderr)
     z4 = project(tmp, "zeta-clone4", dict(roots, **{".soul/events.jsonl": zev,
-                                                     ".soul/init.md": "record: git\n"}),
+                                                     ".soul/settings.md": "record: git\n"}),
                  remote="https://example.com/me/zeta")
     r = run(env, "check", z4, "--json")
     st = json.loads(r.stdout or "{}")
     r2 = run(env, "link", z4, "--key", "zeta", "--label", "private")
-    check("sidecar clone, .soul/ holds init.md too: TWO COPIES, link refused",
+    check("sidecar clone, .soul/ holds settings.md too: TWO COPIES, link refused",
           st.get("state") == "two-copies" and r2.returncode == 2
           and not os.path.islink(os.path.join(z4, ".soul")), r.stdout + r2.stderr)
 
@@ -1531,10 +1531,10 @@ def main():
     check("H: outside any repo, no .soul: silent", r.returncode == 0 and r.stdout.strip() == "",
           r.stdout + r.stderr)
 
-    # I — v3.21.0 (SOUL-I107): an inner repo whose .soul/init.md names a lead repo
+    # I — v3.21.0 (SOUL-I107): an inner repo whose .soul/settings.md names a lead repo
     #     (`lead:`) gets one more line: the plan and the cursor are the lead's. A session
     #     started there loaded its own stale cursor (SENSOR-BED, 2026-12-08).
-    init_md = os.path.join(inner, ".soul", "init.md")   # through the vault link
+    init_md = os.path.join(inner, ".soul", "settings.md")   # through the vault link
     write(init_md, "upkeep:        on           2026-12-01\n"
                    "lead:          ..           2026-12-08\n")
     write(os.path.join(outer, ".soul", "handoff.md"), "# Handoff cursor\n")
@@ -1553,7 +1553,7 @@ def main():
     check("I: the lead has no cursor: the line says missing",
           ctx.endswith("lead repo {} (its `.soul/handoff.md`, missing).".format(outer)), ctx)
     alone = os.path.join(tmp, "alone-ss")
-    write(os.path.join(alone, ".soul", "init.md"), "lead:          ~/umbrella   2026-12-08\n")
+    write(os.path.join(alone, ".soul", "settings.md"), "lead:          ~/umbrella   2026-12-08\n")
     out = json.loads(run(dict(env, HOME=os.path.join(tmp, "home-ss")), "session-start",
                          stdin=json.dumps({"cwd": alone})).stdout or "{}")
     check("I: not linked, nothing else to say: the lead line alone, `~` the home folder, "
@@ -1562,7 +1562,7 @@ def main():
                   "This repo's plan and handoff cursor are kept by the lead repo {} (lead "
                   "repo not found).".format(os.path.join(tmp, "home-ss", "umbrella"))}},
           json.dumps(out))
-    write(os.path.join(alone, ".soul", "init.md"), "lead:          off          2026-12-08\n")
+    write(os.path.join(alone, ".soul", "settings.md"), "lead:          off          2026-12-08\n")
     r = run(env, "session-start", stdin=json.dumps({"cwd": alone}))
     check("I: `lead: off` says nothing", r.returncode == 0 and r.stdout.strip() == "",
           r.stdout + r.stderr)

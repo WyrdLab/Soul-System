@@ -29,7 +29,7 @@ wants the lay of the land). Not a deep philosophy dump — point to depth, don't
    to strike one; silence keeps it; only the Body promotes a `finding`); over time
    the handoff cursor and `/soul-distill` run by themselves when they are due — small
    Mind changes apply with a one-line notice, and a cut or a changed rule waits for
-   the Body's yes (`upkeep: off` in `.soul/init.md` turns this off).
+   the Body's yes (`upkeep: off` in `.soul/settings.md` turns this off).
 
 3. **The commands.** Read `soul-*/SKILL.md` in the folder one level above this skill's
    base directory (the installed plugin's `skills/`, not the project's) at run time,

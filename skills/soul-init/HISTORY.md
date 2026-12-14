@@ -48,3 +48,7 @@ replaces a line an older run wrote (only Soul's own; a project's own
 owner typed before the project was set up, which `/soul-capture` no longer saves by itself.
 **Amended:** 2026-12-14 (docs/release-decision.md, blocker 8) — the report of a first setup says
 in one line what the secret guard does; the guard is no longer called experimental.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers move from
+`.soul/init.md` to `.soul/settings.md` (a repair, `init-status.py rename-settings`): the old name read
+like setup instructions. Every Soul tool reads the old name where only that is there, and only
+this skill renames it.

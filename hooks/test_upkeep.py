@@ -176,7 +176,7 @@ class Upkeep(unittest.TestCase):
         return json.loads(r.stdout) if r.stdout.strip() else None
 
     def answer(self, line):
-        with open(os.path.join(self.project, ".soul", "init.md"), "w") as f:
+        with open(os.path.join(self.project, ".soul", "settings.md"), "w") as f:
             f.write("# /soul-init's remembered answers (tools/init-status.py).\n" + line + "\n")
 
     # ------------------------------------------------------------- the Stop check
@@ -416,7 +416,7 @@ class Upkeep(unittest.TestCase):
         it; the inner repo keeps an old cursor of its own."""
         inner = self.make_project(os.path.join("proj", "tool"))
         self.write(os.path.join(".soul", "handoff.md"), "# Old inner cursor\n", inner)
-        self.write(os.path.join(".soul", "init.md"), "lead:          ..           2026-12-08\n",
+        self.write(os.path.join(".soul", "settings.md"), "lead:          ..           2026-12-08\n",
                    inner)
         return inner
 
@@ -666,11 +666,14 @@ class Upkeep(unittest.TestCase):
 
     def test_upkeep_recorded_on_after_three_reminders(self):
         today = time.strftime("%Y-%m-%d")
-        for existing in (None, "stage:        prototype    2026-11-01"):  # no newline at end
-            with self.subTest(existing=existing):
-                p = self.make_project("e-{}".format(bool(existing)))
+        stage = "stage:        prototype    2026-11-01"  # no newline at end
+        # This write is unattended, so it goes into the file that is there: an older
+        # project's init.md never gets a second settings file beside it.
+        for name, existing in (("settings.md", None), ("settings.md", stage), ("init.md", stage)):
+            with self.subTest(name=name, existing=existing):
+                p = self.make_project("e-{}-{}".format(name, bool(existing)))
                 if existing:
-                    self.write(os.path.join(".soul", "init.md"), existing, p)
+                    self.write(os.path.join(".soul", name), existing, p)
                 self.new_session()
                 self.add(user(), size(START, write=os.path.join(p, ".soul", "handoff.md")))
                 for i in (1, 2, 3, 4):
@@ -679,7 +682,7 @@ class Upkeep(unittest.TestCase):
                     if i < 3:
                         self.assertIn("to turn this off: /soul-init revisit upkeep", reason)
                     elif i == 3:
-                        self.assertIn("it is now recorded as on in .soul/init.md", reason)
+                        self.assertIn("it is now recorded as on in .soul/" + name, reason)
                         self.assertIn("/soul-init revisit upkeep changes it", reason)
                     else:
                         self.assertNotIn("revisit upkeep", reason)
@@ -688,6 +691,27 @@ class Upkeep(unittest.TestCase):
                 if existing:
                     self.assertEqual(got["stage"], ("prototype", "2026-11-01"))
                     self.assertEqual(lines[0], existing)
+                self.assertEqual([n for n in ("settings.md", "init.md")
+                                  if os.path.exists(os.path.join(p, ".soul", n))], [name])
+
+    def test_recorded_answer_stays_out_of_git_where_the_old_name_was_ignored(self):
+        # A clone whose .gitignore names .soul/init.md, the file's name before 4.0.0: the
+        # settings file this hook makes there unasked must not show up as a new file.
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+        def git(*args):
+            return subprocess.run(["git", "-C", self.project, *args], check=True,
+                                  capture_output=True, text=True, env=env).stdout
+        git("init", "-q")
+        self.write(".gitignore", ".soul/init.md\n")
+        before = git("status", "--porcelain", "-uall")
+        self.add(user(), size(START, write=self.cursor))
+        for i in (1, 2, 3):
+            self.add(user(), size(START + 201000 * i))
+            self.run_hook()
+        self.assertTrue(os.path.isfile(os.path.join(self.project, ".soul", "settings.md")))
+        self.assertEqual(git("status", "--porcelain", "-uall"), before)
 
     def test_all_due_reasons_make_one_block_highest_first(self):
         self.long_cursor(160)

@@ -84,7 +84,8 @@ source of truth; this loads them and continues.
    `witness.md` tail, `ideas.md`, the Mind, and the task tracker (plus `findings/`
    only in the Soul System repo — domain projects have none); report the
    state; and ask the Body for direction.
-   **A `lead: <path>` line in `.soul/init.md`** (not `off`): this repo sits inside a
+   **A `lead: <path>` line in `.soul/settings.md`** (`.soul/init.md` in a project not yet
+   renamed; not `off`): this repo sits inside a
    lead repo that keeps its plan and cursor (SOUL-I107). The cursor is
    `<path>/.soul/handoff.md` and the plan is the lead's: read those, not this repo's,
    and tell the Body which cursor you read; its relative paths (and the tools run on
@@ -111,7 +112,7 @@ source of truth; this loads them and continues.
    if the tool cannot read it, read the file. Step 3 gets no plan block, and the
    plan's flags are left to `/soul-next`: the plan shows in `/soul-next`'s lists
    (the Body, 2026-12-07, SOUL-I098). A plan kept outside Soul (the cursor marks it
-   outside; a `plan: <path or link>` line in `.soul/init.md`) is named as outside and
+   outside; a `plan: <path or link>` line in `.soul/settings.md`) is named as outside and
    not run through plan-status: say where it is. A link is not fetched; a path is
    checked only for existence (SOUL-I101).
 

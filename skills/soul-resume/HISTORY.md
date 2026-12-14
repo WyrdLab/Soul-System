@@ -25,3 +25,5 @@ witness tail.
 **Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at `.claude/rules/soul.md`: the
 wiring check says why it might not be loaded (`rules-copy.py status`), and the gate list
 names it.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
+`.soul/settings.md`; `.soul/init.md`, its older name, is still read.
