@@ -229,6 +229,7 @@ def states_and_session_start(old, new):
     check("the path named in backticks loads nothing: missing", state(new, p) == "missing")
     not_soul(new, rec)
     dead_lines(new, rec)
+    both_sources(old, new, rec)
 
     p = project("left", {".soul/init.md": "import:        leave        2026-12-01\n"})
     check("import: leave: named", state(new, p) == "left", state(new, p))
@@ -304,6 +305,10 @@ def not_soul(new, rec):
             ("the project's own file, missing", "@soul/operations/CLAUDE.md\n", {}),
             ("another tool's folder outside", "@" + other + "/operations/CLAUDE.md\n", {}),
             ("a missing path with no sign of Soul", "@/gone/operations/CLAUDE.md\n", {}),
+            ("a missing path that only has the letters soul", "@../soulcalibur/operations/CLAUDE.md\n",
+             {}),
+            ("a fence opened on a list line", "# P\n- ```md\n  " + OLD_LINE + "\n  ```\n", {}),
+            ("a fence on a two-digit list line", "10. ~~~\n    " + OLD_LINE + "\n    ~~~\n", {}),
             ("a fenced block", "# P\n```\n" + OLD_LINE + "\n```\nend\n", {}),
             ("a ~~~ fence holding a ``` line", "~~~md\n```\n" + OLD_LINE + "\n~~~\n", {}),
             ("a fence holding a quoted fence", "```\n> ```\n" + OLD_LINE + "\n```\n", {}),
@@ -321,7 +326,10 @@ def not_soul(new, rec):
               and state(new, p) == "current", (r.stdout, r.stderr, out))
     # ...and the fence, the comment or the span ending gives the next line back.
     for name, text in (("a fence", "```\nx\n```\n"), ("a quoted fence", "> ```\n> x\n"),
-                       ("a comment", "<!-- a\nb -->\n"), ("a span", "`<!--` opens one\n")):
+                       ("a comment", "<!-- a\nb -->\n"), ("a span", "`<!--` opens one\n"),
+                       ("a list fence", "1. Build:\n2. ```bash\n   make\n   ```\n\n"),
+                       ("an unclosed list fence", "- ```\n  x\n\n"),
+                       ("an unclosed <!-- in prose", "We use <!-- for notes.\n\n")):
         p = project("after-" + name.replace(" ", "-"), dict(rec, **{
             "CLAUDE.md": text + OLD_LINE + "\n"}))
         check("Soul's line after {} is seen".format(name), state(new, p) == "old-import",
@@ -351,6 +359,31 @@ def dead_lines(new, rec):
     check("... and migrate takes out both", r.returncode == 0 and state(new, p) == "current"
           and not os.path.exists(os.path.join(p, "CLAUDE.md"))
           and read(os.path.join(p, "CLAUDE.local.md")) == b"# L\n", (r.stdout, r.stderr))
+
+
+def both_sources(old, new, rec):
+    """A live old line beside Soul's copy: the rules load twice, so it must be said."""
+    clone = os.path.join(TMP, "clone", "soul-system")
+    line = "@" + clone + "/operations/CLAUDE.md\n"
+    p = project("back", {"CLAUDE.md": "# P\n" + line})
+    start(new, p)
+    had = os.path.isfile(os.path.join(p, COPY))
+    shutil.copytree(old, clone)
+    unchanged("a dead line whose folder came back: said at session start", new, p, "load twice")
+    r = tool(new, "migrate", p)
+    out, _ = start(new, p)
+    check("... and migrate ends it", had and r.returncode == 0 and out == {}
+          and read(os.path.join(p, "CLAUDE.md")) == b"# P\n", (r.stdout, r.stderr, out))
+    p = project("inside", dict(rec, **{"CLAUDE.md": "@vendor/S/operations/CLAUDE.md\n"}))
+    shutil.copytree(old, os.path.join(p, "vendor", "S"))
+    check("a live line into a Soul clone inside the project is Soul's", state(new, p)
+          == "old-import", state(new, p))
+    unchanged("... so no copy is written beside it", new, p)
+    p = project("editedlive", dict(rec, **{"CLAUDE.md": line, COPY: copy("3.9.1", OLD) + b"x\n"}))
+    r = tool(new, "migrate", p)
+    check("an edited copy beside a live line: told to run /soul-init, not to wait for a session",
+          r.returncode == 1 and "delete it and run /soul-init" in r.stderr
+          and "next session" not in r.stderr, r.stderr)
 
 
 def _umask():

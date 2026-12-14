@@ -62,6 +62,7 @@ HEADER_RE = re.compile(re.escape(HEADER_MARK) + r"(\S+), sha256 ([0-9a-f]{64})\.
 IMPORT_RE = re.compile(r"(?:^|(?<=[\s\ufeff]))@((?:\\ |\S)+)")
 ALONE_RE = re.compile(r"^\ufeff?\s*(?:[-*]\s+)?@(?:\\ |\S)+\s*$")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+LIST_RE = re.compile(r"^(?: {0,3}(?:[-+*]|\d{1,9}[.)]) +)+")
 QUOTE_RE = re.compile(r"^(?: {0,3}> ?)+")
 CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 HOOKS = ("pre-commit", "commit-msg", "pre-push")
@@ -182,7 +183,8 @@ def copy_state(project):
         return "edited", m and m.group(1), (
             "{} was changed by hand, so it no longer updates. {}; your own rules go in "
             "CLAUDE.md.".format(COPY, "Delete it and the next session brings the current rules "
-                                "back" if chose_soul(project) else
+                                "back" if chose_soul(project) and not any(
+                                    ln["live"] for ln in old_lines(project)) else
                                 "To get the current rules back, delete it and run /soul-init"))
     have = m.group(1)
     if _version_key(have) > _version_key(version):
@@ -197,11 +199,15 @@ def copy_state(project):
 def import_lines(data):
     """[(line index, [import targets], the line holds nothing else)] for each line of an
     instruction file (bytes) with an `@` import. Text in a fenced or indented code block,
-    a code span or an HTML comment is shown, not loaded, so it is skipped. Four columns
+    a code span or an HTML comment is shown, not loaded, so it is skipped. A fence may
+    open on a list line; it then ends with that list item at the latest. A `<!--` inside a
+    line that nothing ever closes is plain text. Four columns
     of indent always count as code: an import nested that deep in a list is then missed,
     which costs a second copy of the rules, never a line of the owner's."""
-    out, fence, comment = [], None, False
-    for n, raw in enumerate(data.splitlines()):
+    out, fence, comment = [], None, False  # fence: (its mark, in a quote, list indent)
+    rows = data.splitlines()
+    last_close = max((n for n, raw in enumerate(rows) if b"-->" in raw), default=-1)
+    for n, raw in enumerate(rows):
         line = raw.decode("utf-8", "replace")
         text = line.lstrip("\ufeff").expandtabs(4)
         quote = QUOTE_RE.match(text)
@@ -209,14 +215,21 @@ def import_lines(data):
             fence = None
         if not fence or fence[1]:
             text = QUOTE_RE.sub("", text)
-        mark = FENCE_RE.match(text)
+        if fence and fence[2]:
+            if text.strip() and len(text) - len(text.lstrip(" ")) < fence[2]:
+                fence = None  # the list item ended, and the fence with it
+            else:
+                text = text[fence[2]:]
+        item = None if fence else LIST_RE.match(text)
+        indent = item.end() if item else 0
+        mark = FENCE_RE.match(text[indent:])
         if fence:
             if mark and mark.group(1).startswith(fence[0]) and not text.strip(" `~"):
                 fence = None
             continue
         if not comment:
             if mark:
-                fence = (mark.group(1), bool(quote))
+                fence = (mark.group(1), bool(quote), indent)
                 continue
             if text.startswith("    "):
                 continue
@@ -226,7 +239,7 @@ def import_lines(data):
             before, found, text = text.partition("-->" if comment else "<!--")
             if not comment:
                 shown += before
-            if found:
+            if found and (comment or not shown.strip() or "-->" in text or last_close > n):
                 comment = not comment
         targets = IMPORT_RE.findall(shown)
         if targets:
@@ -250,16 +263,15 @@ def _is_install(root):
 def _old_line(project, folder, target):
     """None when an import is not Soul's own rules line, else whether its target is there.
     `operations/CLAUDE.md` is an ordinary path in other people's projects, so the name
-    alone decides nothing: the target must lie outside the project, in a Soul install,
-    or be gone with "soul" in the path."""
+    alone decides nothing: the target must be in a Soul install (a clone inside the project
+    counts), or be gone from outside the project with "soul-system" in its path. Plain
+    "soul" also matched a stranger's home folder (review, 2026-12-14)."""
     if not target.endswith("/operations/CLAUDE.md"):
         return None
     real = os.path.realpath(os.path.join(folder, os.path.expanduser(target.replace("\\ ", " "))))
-    if _inside(real, project):
-        return None
     there = os.path.isfile(real)
     if _is_install(os.path.dirname(os.path.dirname(real))) or (
-            not there and "soul" in target.lower()):
+            not there and not _inside(real, project) and "soul-system" in target.lower()):
         return there
     return None
 
@@ -328,6 +340,14 @@ def has_record(project):
     return any(os.path.isfile(os.path.join(project, ".soul", n)) for n in RECORD)
 
 
+def _has_soul_copy(project):
+    try:
+        with open(copy_path(project), encoding="utf-8-sig", errors="replace") as f:
+            return f.readline().startswith(HEADER_MARK)
+    except OSError:
+        return False
+
+
 def chose_soul(project):
     """True when session start may write a missing copy here: the project has a record, or
     an old rules line whose target is gone. A git worktree has no record when git ignores
@@ -336,15 +356,7 @@ def chose_soul(project):
     if has_record(project) or any(not ln["live"] for ln in old_lines(project)):
         return True
     main = main_project(project)
-    if not main:
-        return False
-    if has_record(main):
-        return True
-    try:
-        with open(copy_path(main), encoding="utf-8-sig", errors="replace") as f:
-            return f.readline().startswith(HEADER_MARK)
-    except OSError:
-        return False
+    return bool(main) and (has_record(main) or _has_soul_copy(main))
 
 
 def _left(project):
@@ -650,6 +662,12 @@ def _refresh(project):
         st = info["state"]
         if st == "stale" or (st == "missing" and soul):
             _put(project)
+        elif st == "old-import" and _has_soul_copy(project):
+            # The folder of a dead line came back, or a migrate was cut short. The copy is
+            # not refreshed beside a live line, so this must not stay quiet.
+            return ("Soul's rules load twice in this project: from {} and from the old line in "
+                    "{}. Run /soul-init to take the old line out.".format(COPY, " and ".join(
+                        dict.fromkeys(ln["file"] for ln in old_lines(project) if ln["live"]))))
         elif st == "edited" or (soul and st in ("foreign", "unsafe")):
             return "Soul's rules: " + info["detail"]
     except Exception as exc:

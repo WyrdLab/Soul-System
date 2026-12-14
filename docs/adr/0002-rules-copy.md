@@ -45,9 +45,11 @@ session later; nothing else breaks.
    instruction file still loads Soul's `operations/CLAUDE.md`, session start writes no
    copy: otherwise the rules would load twice. A line whose target is gone loads nothing,
    so session start writes the copy despite it, and `/soul-init` takes the line out.
-   A line is Soul's only when its target lies outside the project and belongs to a Soul
-   install, or is gone and has "soul" in its path; a project's own `operations/CLAUDE.md`
-   is never touched, nor is a line inside a code block or a comment.
+   A line is Soul's only when its target belongs to a Soul install, or is gone from
+   outside the project and has "soul-system" in its path; a project's own
+   `operations/CLAUDE.md` is never touched, nor is a line inside a code block or a
+   comment. If a line and the copy both load the rules (a missing folder came back),
+   session start says so and names `/soul-init`.
 7. **The optional hand-commit git hooks get the same care.** They name the guard script
    in the plugin's folder; session start repoints that one line when its target is gone
    or is an older version's install folder, never from a newer one to an older one.
