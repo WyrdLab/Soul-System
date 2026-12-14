@@ -22,3 +22,5 @@ Body chose from drawings side by side ("B").
 `witness.md`; a `plan.md` anywhere else is the project's own (the Body, Q35).
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — with a `lead:` line the plan is the lead
 repo's (`plan-status.py <lead>`).
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 6) — today's Mind refresh is recognised
+by the stamp or the saved `mind-before-<today>.md`, since `/soul-distill` no longer commits it.

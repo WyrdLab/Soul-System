@@ -120,10 +120,12 @@ The notebook grows. When it has grown enough (roughly 15+ entries, or a finding
 closes), `/soul-distill` runs by itself the next time the handoff note is
 refreshed: it compresses what the project has learned into `mind.md` — **the
 Mind**, a short always-on page carrying only what an AI couldn't re-derive on its
-own. Small changes (a new item, new evidence, a fixed citation) are committed on
+own. Small changes (a new item, new evidence, a fixed citation) are applied on
 their own and you get one line — "Mind refreshed: … — say no to undo" — with the
-command that undoes it. Big ones (cutting an item, changing what a rule says,
-dropping the incident behind it, merging two) wait in `.ai/distill/` for your yes.
+command that undoes it. When your project's git tracks `mind.md`, the AI does not
+commit the change: the line asks you to commit it with your work. Big ones (cutting an
+item, changing what a rule says, dropping the incident behind it, merging two) wait in
+`.ai/distill/` for your yes.
 Small changes that would push the Mind over its line cap wait too: the ones that
 fit are applied, and the rest are held with one question (cut or merge the weakest
 items, or raise the cap). While changes wait, each session starts with a line saying how many changes

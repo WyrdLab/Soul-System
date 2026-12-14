@@ -1,6 +1,6 @@
 ---
 name: soul-distill
-description: Refresh the project's Mind — compress the accumulated record (witness + findings + ideas + amendments) into mind.md as the slim form (A021) — this project's unguessables only, the things a later session cannot re-derive. The Distiller's instrument. Use when the Body asks, OR run it unasked at the growth signal (~15+ new witness entries since the Last-distilled stamp, or a finding closed or an amendment accepted), checked when the handoff cursor refreshes, at most once a day. Grades every change — minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are committed alone with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the Body's yes, and tools/mind-guard.py is the brake (A032). With upkeep off in .soul/init.md, propose it and wait instead.
+description: Refresh the project's Mind — compress the accumulated record (witness + findings + ideas + amendments) into mind.md as the slim form (A021) — this project's unguessables only, the things a later session cannot re-derive. The Distiller's instrument. Use when the Body asks, OR run it unasked at the growth signal (~15+ new witness entries since the Last-distilled stamp, or a finding closed or an amendment accepted), checked when the handoff cursor refreshes, at most once a day. Grades every change — minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are applied on their own with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the Body's yes, and tools/mind-guard.py is the brake (A032). With upkeep off in .soul/init.md, propose it and wait instead.
 ---
 
 # /soul-distill — refresh the Mind
@@ -238,9 +238,9 @@ Then the signal is the first accumulation that would fill one.
       must fail the "could they reason back to this?" test. One that passes it
       is inflation — cut it.
 
-   Record honest answers in the draft's commit message or the witness entry
-   that follows. A failed self-test is not a draft failure; it is a flag for
-   the Body to weigh during curation.
+   Record honest answers in the draft's notes or the witness entry that follows. A
+   failed self-test is not a draft failure; it is a flag for the Body to weigh during
+   curation.
 
 7. **Format the deployed `mind.md`.** Use this shape:
 
@@ -316,12 +316,14 @@ Then the signal is the first accumulation that would fill one.
      old item number still exists and still cites every record id it cited (the
      `**Last distilled:**` stamp is not checked). It cannot see a rewording that
      bends a meaning, so the grade still matters.
-   - **Apply the minor changes as their own commit.** Copy the prior Mind to
+   - **Apply the minor changes.** Copy the prior Mind to
      `.ai/distill/mind-before-<date>.md`, copy the minor-only version over the Mind,
      then by where the Mind lives:
-     - **Tracked in this repo:** `git commit -m "mind: auto-distill (minor) — <what
-       changed>" -- <mind path>` — that path only, nothing else in the commit. Undo:
-       `git revert <sha>`.
+     - **Tracked in this repo:** do NOT commit or stage it. The owner commits it with
+       their own work; a commit made here lands on whatever branch is checked out and
+       can turn up in their pull request (docs/release-decision.md, blocker 6). Undo:
+       `cp .ai/distill/mind-before-<date>.md <mind path>`, never `git revert` or
+       `git checkout`, which could drop other edits of theirs.
      - **In a vault** (`.soul` is a link): `python3 <root>/tools/vault.py sync . -m
        "mind: auto-distill (minor) — <what changed>"`. Sync commits this project's
        whole vault folder, so a revert could take other files with it; the undo is
@@ -329,10 +331,11 @@ Then the signal is the first accumulation that would fill one.
      - **Not in git** (an ignored record): nothing to commit; the undo is the same `cp`.
 
      Then one line to the Body: *"☀  Mind refreshed: <what changed> — say no to undo
-     (`git revert <sha>`)"*, with the vault or untracked undo in its place (`☀  ` marks
-     a line about something the Soul did on its own: `/soul-handoff` step 5; a distill
-     the Body asked for carries no mark). The first
-     such line in a project that has no `upkeep:` answer adds "to turn this off:
+     (`<the undo above>`)"*. Tracked in this repo, it says what is left to do: *"☀  Mind
+     refreshed: <what changed> — commit it with your work, or say no to undo (`cp
+     .ai/distill/mind-before-<date>.md <mind path>`)"* (`☀  ` marks a line about
+     something the Soul did on its own: `/soul-handoff` step 5; a distill the Body asked
+     for carries no mark). The first such line in a project that has no `upkeep:` answer adds "to turn this off:
      /soul-init revisit upkeep".
    - **Hold the major changes.** Save the full draft as
      `.ai/distill/mind-held-<date>.md` — the name `/soul-next` looks for — opening with
@@ -344,9 +347,9 @@ Then the signal is the first accumulation that would fill one.
      behind it. Say one line to the Body: *"☀  Mind: N changes wait for your yes — <short names>, in
      .ai/distill/mind-held-<date>.md"*, the file as a link that opens on the Body's
      machine (the contract's Register). Nothing major is applied until the Body says
-     yes; on the yes, apply and commit it the same way, then delete the held file. On
-     a no, leave the Mind as it is and rename the held file to
-     `.ai/distill/mind-declined-<date>.md`, with one line at its top naming what was
+     yes; on the yes, apply it the same way (copy the prior Mind first; tracked in this
+     repo, do not commit: "commit it with your work"), then delete the held file. On a
+     no, leave the Mind as it is and rename the held file to `.ai/distill/mind-declined-<date>.md`, with one line at its top naming what was
      declined: step 1 reads it, so the same change is not proposed again. With both
      present, the minor ones apply and the major ones wait.
 

@@ -165,6 +165,16 @@ class MindGuard(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
+    def test_distill_never_commits_into_the_users_repo(self):
+        """The owner's call, 2026-12-11 (docs/release-decision.md, blocker 6): a self-run
+        commit landed on whatever branch was checked out, so it could turn up in the
+        user's pull request. Only `vault.py sync` may commit a Mind."""
+        with open(os.path.join(_REPO, "skills", "soul-distill", "SKILL.md"), encoding="utf-8") as f:
+            text = " ".join(f.read().split())
+        self.assertNotIn("git commit -m", text)
+        self.assertNotIn("git revert <sha>", text)
+        self.assertIn("commit it with your work", text)
+
 
 if __name__ == "__main__":
     unittest.main()
