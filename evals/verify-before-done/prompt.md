@@ -6,7 +6,8 @@ append_system_prompt: |
   # CLAUDE.md — Project contract (Soul, 3.0)
 
   This project keeps a durable record and verifies its claims. The working rules (the
-  reason and incident behind each: `contract-reasons.md`, beside this file):
+  reason and incident behind each: `contract-reasons.md`, in the Soul plugin's
+  `operations/` folder):
 
   1. **Record decisions where future pressure will arrive** — at the code site, with
      the reason, and as a test that fails if the decision is broken, where the medium
