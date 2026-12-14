@@ -537,11 +537,11 @@ def main():
     # 16 — the old rules line is a repair whether or not its path still works, and the
     #      detail says which; somebody else's operations/CLAUDE.md is no business of ours
     p16 = repo(tmp, "deadimport", {
-        "CLAUDE.md": "@/nonexistent/plugins/cache/m/soul/3.4.0/operations/CLAUDE.md\n"})
+        "CLAUDE.md": "@/nonexistent/plugins/cache/m/soul-system/3.4.0/operations/CLAUDE.md\n"})
     st, by = status(env, p16)
     check("old line, dead path: repair naming the path", by["import"]["action"] == "repair"
           and "CLAUDE.md has an old line for Soul's rules that points at "
-              "/nonexistent/plugins/cache/m/soul/3.4.0/operations/CLAUDE.md, which does not "
+              "/nonexistent/plugins/cache/m/soul-system/3.4.0/operations/CLAUDE.md, which does not "
               "exist" in by["import"]["detail"] and "migrate" in by["import"]["detail"]
           and "still loads" not in by["import"]["detail"], by["import"])
     rules_copy(p16)
