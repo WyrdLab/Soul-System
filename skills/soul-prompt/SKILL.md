@@ -26,6 +26,9 @@ a context that never saw the conversation. What it gets instead is the project's
 doctrine, which is the durable version of the same knowledge and carries none of
 the session's momentum.
 
+**Next to `/soul-restate`:** that one says what the Body meant and adds nothing. This one
+turns a request into instructions for an AI and adds facts from the project.
+
 **This is not the multi-agent synthesis SOUL-119 warned off.** That finding is about
 splitting *judgment* across agents and losing it in the merge. Here there is one
 agent, one pass, and nothing to synthesize — the subagent exists for **context

@@ -100,9 +100,9 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   stayed open over 30 days (`tools/witness-status.py` lists the open ones). Back
   from a long or unattended run, `/soul-debrief` gives you one page on what it
   found, how sure, and what next (experimental).
-- Wrote a long message with many parts? Ask "restate what I am asking" (or type
-  `/soul-restate`): the AI says it back as a numbered list, in your order, names any
-  line it could read two ways, and waits for your yes before doing anything.
+- Wrote or dictated something rough? Ask "restate what I am saying" (or type
+  `/soul-restate`): the AI writes back what you meant, in your own terms, ready to paste.
+  Anything it had to guess comes below. If you asked for work, it waits for your yes.
 - Explore an idea before building it: `/soul-discuss` — the AI sets rivals beside
   it, gives the strongest objection first, scans a few sources, and, on your
   yes, keeps the result in the idea's entry. `/soul-next` reminds you when an idea is still

@@ -68,7 +68,7 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
 | `/soul-next` | What to do next, from the record |
 | `/soul-discuss` | Test an idea against rivals and objections before building it |
 | `/soul-explain` | Explain where things stand, without deciding anything |
-| `/soul-restate` | Before acting on a long message: say back what you asked, line by line, and wait for your yes |
+| `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
 | `/soul-debrief` | Back from a long or unattended run: one page on what it found, how sure, and what next (experimental) |
 | `/soul-distill` | Compress a grown record into `mind.md` |
 | `/soul-stage` | Declare prototype, pre-release or released |

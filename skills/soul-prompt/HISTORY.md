@@ -17,3 +17,4 @@ terminal copy, and declined a `.soul/prompt.md` save as premature (revisit if th
 copy-edit loop proves common). **Status:** draft, unproven in use.
 **Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the contract is read from the project's
 `.claude/rules/soul.md`.
+**Amended:** 2026-12-14 — one line says how it differs from `/soul-restate` (the owner's skill review).
