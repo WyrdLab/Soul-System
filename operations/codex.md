@@ -146,10 +146,9 @@ shared rule that an inherited pointer is a claim to verify.
 - **soul-discuss:** the source scan needs web search; where the host has none,
   say the scan is unrun and list what to look up, rather than citing from memory
   as if searched.
-- **soul-debrief:** where the host cannot publish a private page, write the HTML
-  file to `.ai/debriefs/` with its media beside it. The independent check needs a
-  fresh-context reviewer, as for soul-prompt; if none is available, say the check
-  is unrun and leave its brief (untested under Codex).
+- **soul-debrief:** the page is one HTML file in the project's record, so it needs no
+  publishing. If the Body asks for a separate checker and no fresh-context reviewer is
+  available, say the check is unrun (untested under Codex).
 - **soul-help:** describe Codex invocation and actual hook readiness; do not repeat
   the Claude guide's automatic-gate claim when hooks are untrusted or unexercised.
 - **soul-handoff:** preserve the shared cursor and provenance. When running in the

@@ -270,7 +270,7 @@ own record, as always.
                        tool) [read]
      - tasks:          [open task ids / subjects] [read|inherited]
      - specs/ADRs:     [relevant paths] [read|inherited]
-     - debrief:        newest line of .ai/debriefs/INDEX.md, if any [read]
+     - debrief:        newest page in .soul/debriefs/, if any [read]
    SUGGESTED ROLES / SKILLS: [for the next session]
    ```
 

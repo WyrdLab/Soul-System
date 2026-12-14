@@ -66,3 +66,4 @@ folder, since `CLAUDE.md` no longer names the plugin's path.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read until `/soul-init` renames it.
 **Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.
+**Amended:** 2026-12-14 — the debrief pointer names the newest page in `.soul/debriefs/`; the old index is gone.

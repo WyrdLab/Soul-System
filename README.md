@@ -69,7 +69,7 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
 | `/soul-discuss` | Test an idea against rivals and objections before building it |
 | `/soul-explain` | Explain where things stand, without deciding anything |
 | `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
-| `/soul-debrief` | Back from a long or unattended run: one page on what it found, how sure, and what next (experimental) |
+| `/soul-debrief` | Tell the story of a stretch of work in plain language: one page with pictures, for a team update or after time away |
 | `/soul-distill` | Compress a grown record into `mind.md` |
 | `/soul-stage` | Declare prototype, pre-release or released |
 | `/soul-prompt` | Turn a rough prompt into a clear one |

@@ -1,169 +1,100 @@
 ---
 name: soul-debrief
-description: Catch the Body up after a long or unattended run — one page that opens with a short plain story, then explains the results that change a decision (what was tried, what happened, what was learned, how sure, and what to look at or open), where the work stands, the best next move, what is worth trying, and what only the Body can decide. Numbers are re-read from the run's files, and the page gets one independent check before the Body is told it is ready. Owner-invoked.
+description: Tell the story of a stretch of work in plain language — one page for someone who knows the project but not its code, with the pictures worth showing, and a short summary in the chat. Takes any period, audience, focus or tone. Owner-invoked.
 disable-model-invocation: true
 ---
 
-# /soul-debrief — catch the Body up on a run they did not watch
+# /soul-debrief — tell the story of the work
 
-**Codex:** Read [the host integration](../../operations/codex.md) before
-following this workflow. Its Codex procedures replace Claude-specific loading,
-instruction-file, tool, and invocation mechanics; the shared workflow follows.
+`/soul-debrief [what you want]`, in the Body's own words: "last week, for the team meeting",
+"version 4, for users", "only the sensor work", "short, no page". What they say wins over
+anything below. With nothing said: the time since the last debrief (the last seven days when
+there is none), for someone who knows the project but not its code. That reader is also the
+Body after time away.
 
-The session's bottom lines (rule 10) assume the reader watched the run. This skill
-turns them into one page a returning Body can read, act on and keep. It explains
-like `/soul-explain` and looks forward like `/soul-next`, from the run's evidence.
+**Codex:** read [the host integration](../../operations/codex.md) first.
 
-Arguments (optional): `<since>` (a date, commit, witness id, or "this session");
-`<run>` (a short lowercase hyphenated slug, used in every file name below).
+## 1. Find the story
 
-## Before writing: scope, sources, fact sheet
+Read what the period left behind: the commits, the record's entries, the plan, the last
+debrief in `.soul/debriefs/`, a long run's decisions log (the handoff note names it), and what
+is still in this conversation. In a long record, read
+the headlines first and then only the entries you chose. Then answer, for yourself:
 
-1. **Set the scope** — the first that exists: `<since>`; the last commit on the
-   newest line of `.ai/debriefs/INDEX.md` (create it if missing); the commit before
-   the Body's message that launched the run; the cursor's date (it may postdate the
-   run's start if the run ended with `/soul-handoff`). None (a fresh clone): ask the
-   Body for `<since>`; do not guess. State the scope as commit and time ranges. An
-   empty scope from the first three gets one line and no page; from the cursor, ask.
-   **`.ai/` ignored first**, before any file is written there (`INDEX.md` too): the
-   check and fix in `/soul-distill` step 8 (`../soul-distill/SKILL.md`).
-2. **Gather the sources**, most trusted first: the files the run wrote (results,
-   metrics, logs, images, the code at its commits); records added in scope (witness,
-   ideas, plan changes, `git log <range>`); the decisions log at
-   `.ai/runs/<date>-<run>-decisions.md` or the path the cursor names (only if
-   neither exists, say the run kept none, and take its choices from records and
-   commits, never from memory, rule 2); the `— Bottom line:` blocks still in
-   context. Subagent reports are **leads, not sources**: re-read each number from
-   its file. Never split one result; order by importance, not by time.
-3. **Build a fact sheet before any prose.** One short script reads every number the
-   page uses from its source file into `.ai/debriefs/<date>-<run>.facts.json`, each
-   with its path; the page takes its numbers from there. A number only a summary or
-   report gives appears labelled "reported, not re-checked" with who reported it, or
-   not at all. Where the script differs from a bottom line or report, the page uses
-   the script's value and says the earlier figure was wrong. If a durable record
-   holds it too, correct it forward through `/soul-capture witness` (id scan,
-   re-read, append), never by editing the old entry; step 13 names it. Output of
-   helper scripts made for the page is a source too: read it, don't trust it.
-   A number taken from a log line or printed output: read the code that printed
-   it to confirm what it counts. In CAPTURE-RIG, a log line "missed (27/56)" counted
-   the cases detected, and the fact sheet, a record entry and the plan all read it
-   as 27 misses.
-   **A claim that something was NOT done or NOT measured needs a source too**: a
-   listing of the evidence folders, in the fact sheet with its path; without one it
-   is labelled "unchecked". In SENSOR-BED, a "not measured at all" list of four sensor
-   types came from the session's own summary while every number was right; an older
-   run had measured them, and only the independent check (step 11) caught it.
+- What were we trying to do, and why did it matter?
+- What came of it? What can someone do now that they could not before? Keep what people can
+  already use apart from what is built but not out yet.
+- What is still not true, not finished, or not looked at?
+- What comes next?
 
-## Writing the page
+A week can hold thirty entries and two or three things worth telling. You know this project,
+so choosing them is your job. A reason nobody recorded is left out or called unknown, never
+made up.
 
-4. **A plain story first:** at most five short sentences, with no numbers and no
-   term that needs explaining: what exists now, what got better, what is still
-   missing, and the best next move. Say in words how sure each point is ("checked",
-   "only reported", "no one has looked at it yet"). Then the bottom line with your
-   calls, the scope line, and a contents list with links. The story and the bottom
-   line are also the chat reply (step 13).
-   - **Only the results that change a decision get an item.** The others go in a
-     short list after the items, one line each. (In CAPTURE-RIG, seven items, each
-     with a verdict, a fold-out and tables, confused the owner, who then needed two
-     `/soul-explain` rounds to get a story that fit in four lines.)
-   - **Plain register.** Explain each term the Body may not know on first use,
-     whether from the project, the field or the Soul System. If a term needs
-     explaining and keeps coming back, reword those sentences to say what it means.
-     One explanation does not make a dense page plain. No padding or stock AI
-     phrasing (run the host's voice checker if it has one).
-5. **If a debrief already exists**, a short section next says what changed since it:
-   new results, the Body's decisions, corrections to its numbers. Apply the Body's
-   feedback (the newest index line; any witness entry with a debrief preference) and
-   say how in one line.
-6. **Each item** opens with a one-line verdict; the method and full numbers go in a
-   fold-out section. It says **what we tried, and why** (no recorded reason →
-   "reason not recorded"; never reconstruct one, rule 2); **what happened** (from
-   the fact sheet); **what we learned** (what it changes next time); **how sure** —
-   checked by an instrument that did not make the claim (rule 4), reported, or
-   unverified, said plainly in words, never by colour alone; **what to look at**.
-   When a result is a file (a model, a scene, a dataset, a build), here or in the
-   one-line list, say where it is, what opens it, and whether a person has opened
-   it ("not recorded" if the record does not say). Say plainly when no one has, or
-   when no viewer is installed: scores and test renders do not replace a person
-   looking at it.
-7. **What to look at: the form that shows the result best.** Images are one form
-   among several: a small table of key numbers; a chart of fact-sheet numbers; an
-   image or before/after pair; a short clip; a diff or code excerpt; a log excerpt;
-   an interactive view. Use an interactive view only when it answers what a static
-   one cannot: many cases to browse (a filterable or sortable table), a step or
-   parameter to scrub (a slider over saved frames or steps), or a toggle between two
-   states. It reads saved outputs only. For every form:
-   - **Pick by a stated rule, not by score** ("the middle test case of each group"),
-     and put the rule in the caption. The best-looking example misleads.
-   - **Look at (or run) every visual before captioning it**, at reduced size. Point
-     out what looks wrong or surprising; it is often the most useful line.
-   - **Cost cap:** reuse what the run wrote; at most one new visual per item. A
-     read-only render or plot from saved outputs is fine; no re-runs or retraining.
-8. **Standard viewing.** Each visual has a caption (what it shows, the selection
-   rule), alt text if an image, and a click that opens it full size in a native
-   `<dialog>` (no library), scrolling when larger than the screen, with the source
-   file's path. Media ship as files, never inlined: on the artifact route as the
-   artifact's own files, which the page loads by relative path; beside a local HTML
-   page, in a folder. On the artifact route, never offer a plain link to a published
-   file: in a new tab it reopens the page, not the file (first test, 2026-11-05).
-   Show the original in the page's dialog instead. Text written in Markdown (a
-   review, a report) is shown rendered and sanitised, never as raw marks. Follow the
-   host's own design or data-visualisation guidance (Claude Code's artifact skills,
-   for example) for layout, theme, charts and interaction.
-9. **Where the work stands, and what next.**
-   - **Where it stands** — point at the handoff cursor (`.soul/handoff.md`) and the
-     `**Stage:` line in the project's CLAUDE.md, if any; don't rebuild them. Say
-     what the run changed.
-   - **Next steps** — grounded in the records as `/soul-next` does (not its tracker
-     or distill steps); name the single best next move.
-   - **Worth trying** — each names the result from this run that suggests it.
-   - **Your call** (🙋) — if a read or read-only check would settle it, it is not the
-     Body's call: say what you would check or do, let the Body pick the order, and
-     do not run it here. Add each choice the run made on its own that the Body may
-     want to reverse: an assumed value, a fix made after seeing results, a stop.
+## 2. Write it
 
-## Delivering
+A title that says the outcome, and two to four sentences that work on their own. Then only
+the parts that have something to say: why we did this, what came of it (most important
+first, not by date), what is not done yet, what is next. Give each result a heading that
+states its point, so a section can become a slide or a paragraph of a post. Usually 400 to
+700 words. If it runs long, drop the least important result, never a caveat.
 
-10. **Publish** privately where the host allows (an artifact starts private, so
-    publishing before the check is fine); else write `.ai/debriefs/<date>-<run>.html`.
-    Either way the page heading names project, date and run; the host's own title rule (a short name, for example) governs the tab title.
-11. **One independent check, before the Body is told.** A fresh-context reviewer
-    gets the page, the fact sheet and the source paths, not your conclusions. It
-    checks for numbers that differ from the fact sheet or sources; claims with no
-    source; claims stronger than their evidence; visuals that do not match their
-    caption (it looks at, or runs, each itself); 🙋 items that are really yours. Fix
-    real defects, re-check only those against the sources, publish once more, and
-    stop (rule 4). Wording findings go on the index line's follow-up list.
-12. **Record it.** Append to `.ai/debriefs/INDEX.md`: date, run, scope, last commit
-    covered, page link, wording follow-ups; the Body's feedback is added later. A
-    preference for every future debrief is also captured as a witness entry through
-    `/soul-capture`, because `.ai/` does not survive a fresh clone.
-13. **In chat:** the story from step 4; the link (say if it needs sharing; a file goes
-    as a link that opens on the Body's side, the contract's Register); if
-    step 3 corrected a record, one line: *"Added <CODE>-NNN correcting <CODE>-MMM — say no to strike it."*; last,
-    the bottom line (rule 10) with the 🙋 items. Nothing else (rule 9).
+Write it the way you would tell a colleague from another team:
 
-## What not to do
+- **Say what happened.** Not that it is important, significant, exciting or a milestone.
+- **Plain, whole sentences.** No slogans, no "not X but Y", no groups of three for rhythm, no
+  stacked adjectives, no stock phrases ("it is worth noting", "a key step", "robust",
+  "seamless", "leverage"). Contractions are fine.
+- **Nothing the reader must look up.** No record ids, file names, branches, commit ids or
+  test counts. A number needs something to compare it with. A small example beats a
+  paragraph of description.
+- **Read it once more and ask: would a person say this to a colleague?** If not, rewrite it.
 
-- Do **not** start the next step or re-run anything; the Body chooses.
-- Do **not** retell the run in order, or repeat background the Body already knows.
-- Do **not** put an unlabelled number from a summary on the page (step 3), or leave
-  a visual for the Body to inspect when you can look at it yourself.
-- Do **not** make a page for an empty scope; one line is enough (step 1).
+If the Body has a writing guide of their own (they name one, or their instructions do), it
+wins over this list.
 
-## When to propose it
+## 3. Check it yourself
 
-Owner-invoked. The session may suggest `/soul-debrief` once, in one line, and wait:
-when the cursor says an unattended run was started and results exist since, or when
-the Body returns in the same session after a run with more than one bottom-line
-item. `/soul-handoff` asks a long unattended run to keep the decisions log.
+Go through every number and every "done", "works", "first" and "nobody has", and find it in
+the file or command output it came from. A record entry will do when the output is gone; a
+session's closing summary or a helper's report will not. For a comparison, check what it was
+compared with. Cut or correct what you cannot
+confirm. If the result is something to look at, such as a model or a plot, say whether a
+person has opened it. A separate checker runs only when the Body asks for one.
 
-**Asked for inside another message.** The session cannot start this skill itself, even
-when the Body asks for it in words. Hand back the exact command line to type, as one
-copyable line with the skill's own arguments taken from what the Body asked: `<since>`
-and a `<run>` slug naming the focus, such as `/soul-debrief 2026-12-01 rig-trial` — and
-carry on with the rest of the message. In SENSOR-BED the Body had to retype the request and its focus in a
-message of its own (2026-11-20).
+## 4. The page
+
+One HTML file that opens by itself, `.soul/debriefs/<date>-<name>.html` (beside the record
+when that is at the project root). Skip it when the Body says so.
+
+- **Pictures** the work already made, where they help. Look at each one first, and choose a
+  typical one, not the best. At most one new one, and only if it is quick: a simple redraw is
+  worth it when the original's labels would need explaining. None is fine.
+  Shrink them to what the page needs and put them inside the file; a click opens one larger
+  in a native `<dialog>`. Each has a caption that says what to notice.
+- **Looks:** one column, easy to read on a phone and in print, light and dark. Quoted
+  Markdown is shown formatted. Code only when it is the point. No badges or tabs. Something
+  interactive only when the Body asks.
+- **Sources:** one folded list at the end. One line per claim that someone may want to
+  trace: the claim in a few words, and the entry, commit or file behind it. A link only where
+  it will open for the reader.
+
+## 5. Worth sharing
+
+Choose up to three things from this period that people outside the project would care about;
+often it is none. Someone who collects news from many projects cannot judge the work; you
+can. Each needs an entry in the witness log typed Result, Milestone or Outside, with its
+`MATTERS:` line (`../../operations/witness-log-format.md`). When the work has no such entry,
+add one through `/soul-capture witness`, with the picture's path in `FILES:`. Hold back what
+is true but not ready to be told, such as a doubt about someone else's data they have not
+heard yet, and say so in the chat.
+
+## 6. In the chat
+
+Three to five sentences that tell the story, the link to the page, the worth-sharing picks in
+one line so the Body can change them, and what needs the Body, if anything does. They may
+then ask for another shape, such as a version note, talking points, slides or a blog draft:
+write it from the page.
 
 ---
 

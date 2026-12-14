@@ -97,9 +97,10 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   also runs by itself). Ask "what's
   next?" with `/soul-next`. The handoff also closes the entries in `witness.md`
   that the session resolved, and `/soul-next` adds one line when entries have
-  stayed open over 30 days (`tools/witness-status.py` lists the open ones). Back
-  from a long or unattended run, `/soul-debrief` gives you one page on what it
-  found, how sure, and what next (experimental).
+  stayed open over 30 days (`tools/witness-status.py` lists the open ones).
+- Want the story of a week, a version or a long run? `/soul-debrief` writes one page in
+  plain language, with pictures where they help: why, what came of it, what is not done,
+  what is next. Say who it is for and how long ("last week, for the team meeting").
 - Wrote or dictated something rough? Ask "restate what I am saying" (or type
   `/soul-restate`): the AI writes back what you meant, in your own terms, ready to paste.
   Anything it had to guess comes below. If you asked for work, it waits for your yes.
