@@ -20,7 +20,8 @@ release-grade caution — keeping the shim, adding the alias, accepting-and-igno
 the flag — which is right for a released project and waste in a pre-release one.
 The stage is that answer, recorded once, where the pressure arrives (rule 1): the
 project's own `CLAUDE.md`. It is not a workflow, it has no gates, and it changes
-nothing about the completion gate or the record's rules.
+nothing about the completion gate or the record's rules. Only which tests rule 1 asks for
+depends on it.
 
 **Where it writes.** The project's `CLAUDE.md` in the directory the session started
 in — never the Soul System source repo (unless the session is running in that repo,
@@ -104,7 +105,7 @@ can tell the two apart.
 - We're finding out what to build. It may be thrown away or grow into the real thing. Nothing here is promised to anyone — change anything freely.
 - Make it easy to run and easy to change, and skip the polish: no extra error handling, no abstractions.
 - Save to disk only what you need, and name it so it's obviously from a prototype.
-- Keep a handful of tests that run the main thing from start to end, and none for details. When the direction changes, delete the tests for what was dropped.
+- Write only a handful of tests that run the main thing from start to end, and none for details. When the direction changes, delete the tests for what was dropped. Other existing tests stay unless the owner says so.
 - Before code or a test is thrown away, write down what it taught (`/soul-capture idea` or `witness`). The code can go; the answer can't.
 
 *(Substance from Matt Pocock's `prototype` skill — mattpocock-skills,
@@ -113,7 +114,7 @@ plugin being installed.)*
 
 ### pre-release
 - Build fast. Test what someone using the code would notice, not how it works inside. Add detailed tests only for tricky logic and the parts others rely on.
-- When behaviour changes on purpose, update or delete its tests in the same commit.
+- When a requested change alters behaviour, update or delete its tests in the same commit.
 - No backwards compatibility — except the surfaces listed in this block. Those are promises; changing one is a coordinated change with whoever relies on it.
 - Old data, not old code: code that reads files may tolerate a field that didn't exist yet; code that writes never leaves it out. Anything else that only exists to keep old code paths alive gets deleted.
 - Delete as you go: no-op flags and options, unused parameters, shims, dead code. No deprecation paths, aliases or migration layers.
@@ -132,6 +133,16 @@ plugin being installed.)*
 `frozen` — security and critical fixes only, no refactors — exists in the wider
 vocabulary (repostatus.org "inactive", Node's "legacy" stability index). No
 adopting project has needed it, so it is not a preset; add it when one does.
+
+### Old preset lines
+In blocks written before 4.0.0. A refresh drops these; they are Soul's, not the owner's.
+- prototype: "This code exists to answer a question. Name or place it so nobody mistakes it for the real thing."
+- prototype: "Make it easy to run and skip the polish: no tests beyond what makes it run, no error handling beyond that, no abstractions."
+- prototype: "Don't save state to disk unless saving is the question; if you must, name it so it's obviously disposable."
+- prototype: "Nothing here is promised to anyone — change anything freely."
+- prototype: "Before the code is thrown away, write down the answer it produced … Main keeps only the decision."
+- pre-release: "Build fast, with tests."
+- released: "Every change ships with tests and a changelog line; a change to a public surface also ships with upgrade instructions."
 
 ## The block
 
@@ -152,15 +163,16 @@ under about fifteen lines; it is always-on text for every session in the project
   the first release is cut, a rule above is about to be overridden, or you find yourself
   adding a deprecation path, alias or shim — one sentence, then wait; only the
   owner changes the stage.
-- Always check that a change works (rule 4). Keep a test only where this stage asks for one;
-  elsewhere a comment is enough to record a decision (rule 1).
+- Always check that a change works (rule 4). Which new tests to write is set by this stage,
+  for rule 1 too: where it asks for none, a comment records the decision.
 The contract's rules and the completion gate apply unchanged.
 ```
 
-*Why the test lines:* in four projects declared prototype, about 47,500 lines of code came
-with 19 lines of tests, because the old text ruled out even the few that show the main thing
-still works. In three pre-release ones, about 17,800 lines of tests came with 14,400 of code
-and 515 were ever removed; their only rule was "Build fast, with tests" (measured 2026-12-14).
+*Why the test lines:* four of the owner's prototypes had grown to thousands of lines each
+with almost no tests, because the old text ruled out even the few that show the main thing
+still works. In three pre-release projects, whose only rule was "Build fast, with tests",
+about as much test code as code was added, and about 3% of it was ever removed (lines in
+commits since each stage was declared, tests told by file name; measured 2026-12-14).
 
 For `prototype` the "Relied on from outside" line reads `nothing — nothing is
 promised`. For `released` the "Next stage when" line reads `none — released is the
@@ -172,7 +184,7 @@ is invisible to the model by design, so the always-on block has to carry them.
 ## What to do
 
 1. **Find the existing block.** Read `CLAUDE.md` (or `CLAUDE.local.md`, per *Where it
-   writes*) in the directory the session started in (do not search upward). The block runs from a line starting `**Stage:` through the line
+   writes*, or the file a `/soul-init` notice names) in the directory the session started in (do not search upward). The block runs from a line starting `**Stage:` through the line
    `The contract's rules and the completion gate apply unchanged.` A line starting
    `**Phase:` from before this skill existed counts as the header of a hand-written
    block. What that block covers is only: the Phase paragraph itself, plus any later
@@ -201,8 +213,10 @@ is invisible to the model by design, so the always-on block has to carry them.
      asking — the 2.2.1 run printed a hint and stopped, and the Body asked whether the
      stage should be typed or picked (same day). **Argument equal to the current stage:
      refresh** — rewrite the block from the current preset keeping the owner's
-     answers. A rule line that is in no preset, old or new, is the owner's own: move it to
-     "Owner's additions" and say so. Ask nothing and write no witness entry unless the owner then asks to
+     answers. Drop the lines under *Old preset lines* below; any other rule line that is not
+     in the current preset is the owner's own, so move it to "Owner's additions". Then show
+     the new block with every line that moved or went, and any preset line the owner had
+     taken out that comes back, and write it on their go. Ask nothing else and write no witness entry unless the owner then asks to
      change an answer.
    **Handed a stage by `/soul-init`** (prototype or pre-release, a project with no
    block): skip steps 2 and 3. The block takes the preset's defaults — relied on from

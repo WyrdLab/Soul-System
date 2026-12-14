@@ -102,7 +102,9 @@ or to report a problem. The tool calls already show the work.
    An item with `notice: true` is something only the owner can settle (a rules file
    changed by hand, a `soul.md` that is not Soul's, two settings files, or a `guard:`
    line that does nothing): say its `detail` once, before the questions, and go on. Never
-   edit, rename or delete that file yourself.
+   edit, rename or delete that file yourself. The one exception is the notice about a Stage
+   block with old rules: that is an offer for the report (*How each answer is carried out*,
+   `stage`).
 
    **A `mode` item with the value `notes`:** this project only keeps notes
    (`/soul-capture`'s *Just keep notes*). It is a first setup that already has a record:
@@ -237,8 +239,8 @@ or to report a problem. The tool calls already show the work.
    the report (`/soul-capture`, *Where it writes*).
 
 6. **Report — short.** "Done." and one line per change (a file written, hooks
-   installed, a commit with its hash). Nothing changed: "All set — nothing changed."
-   and stop; do not list the checks that passed (the gap-only rule, SOUL-055). Then
+   installed, a commit with its hash). Nothing changed: "All set — nothing changed.",
+   the stage offer if there is one, and stop; do not list the checks that passed (the gap-only rule, SOUL-055). Then
    only the notes that ask something of the owner, one line each, after one line about
    the secret guard on the run that first set the project up (under Codex leave it out;
    there the guard is an opt-in): *"From your next session on, Soul checks each commit and
@@ -530,7 +532,9 @@ GitHub).
 **`stage`** — *Prototype* or *Pre-release*: write that preset's block with its
 defaults and its witness entry, with no further questions, as
 `<root>/skills/soul-stage/SKILL.md` describes for a stage handed over by
-`/soul-init`; say in one line that `/soul-stage <stage>` refines it. *Released*
+`/soul-init`; say in one line that `/soul-stage <stage>` refines it. When a block is
+already there (`revisit stage`), never use the defaults: go on in that skill as if the stage
+had been typed, so the owner's answers stay. *Released*
 continues in that skill as if it had been the argument (its screen, block and
 witness entry): what outsiders rely on has no default. The block lands where
 that skill says. The live trial asked three follow-up questions here (the next-stage
@@ -543,8 +547,9 @@ projects had the owner write "no backwards compatibility — this is beta" by ha
 consecutive days (2026-08-24/25), into two files, in two wordings.
 
 A **notice** that the block has the rules from before 4.0.0 is an offer, never a repair: put
-it in the report as one 🙋 line. On a yes, refresh the block as that skill does for the stage
-it already has, and show what changed. A no, or no answer, changes nothing.
+it in the report as one 🙋 line. On a yes, follow that skill's refresh for the stage the block
+already has: it keeps the owner's answers, shows the new block and waits for a go. A no, or
+no answer, changes nothing.
 
 **`upkeep`** — nothing to carry out but the answer (`on` or `off`). *On*, which is
 also what a project that was never asked gets: the session refreshes the handoff

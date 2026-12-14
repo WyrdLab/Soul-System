@@ -29,3 +29,8 @@ finding out what to build, not only throwaway code: two of the owner's prototype
 about 14,000 lines or more. No fourth stage, and no label on each test saying what it protects:
 more upkeep than they save. No outside guidance was searched for; the rules are long-standing
 general advice. `/soul-init` points out a block that still has the old text.
+One independent review (2026-12-14) found four wording defects, all fixed: a refresh could not
+tell Soul's old lines from the owner's (they are listed now), setup gave two opposite
+instructions, the block argued with the contract's rule 1, and the prototype lines could be
+read as leave to delete an existing test suite. Then one live refresh on an old block, headless:
+it showed the change, waited, kept the owner's own rule, and left six tests alone.

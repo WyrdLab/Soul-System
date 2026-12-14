@@ -599,8 +599,11 @@ def main():
                  + end, True),
                 ("taken out", head + "  - Other.\n" + end + "\n- " + rule + "\n- Mine.\n", False),
                 ("hand-written", head + "  - " + rule + "\n  - Other.\n", False),
-                ("current", head + preset + "\n" + end, False)):
-            pn = repo(tmp, "oldstage-{}-{}".format(stage, name.replace(" ", "")), {"CLAUDE.md": text})
+                ("current", head + preset + "\n" + end, False),
+                ("current, old rule quoted above and an old block below", "# App\n\n- " + rule
+                 + "\n- Mine.\n\n" + head + preset + "\n" + end + "\n- " + rule + "\n- x\n" + end,
+                 False)):
+            pn = repo(tmp, "oldstage-{}-{}".format(stage, re.sub(r"\W", "", name)), {"CLAUDE.md": text})
             before = read(os.path.join(pn, "CLAUDE.md"))
             st, by = status(env, pn)
             check("stage text, {} {}: {}".format(stage, name, "pointed out" if want else "quiet"),
