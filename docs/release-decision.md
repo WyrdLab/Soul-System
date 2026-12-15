@@ -33,24 +33,22 @@ confirms when the release is cut.)
 
 ## Cheap fixes: do before submitting if quick
 
-- README: Python 3 required; how to install from the directory; supported platforms
-  (Linux, WSL, native Windows; macOS untested); what the hooks do. 30 min.
-- The completion check's Stop entry has no `timeout` in `hooks/hooks.json`; the other six
-  do. 1 min.
-- `tools/init-status.py` reports a project as wired when only `AGENTS.md` loads the
-  rules, which Claude Code does not read. 1 h with a test.
-- `tools/test_codex_project.py`'s source-repo test runs against the live repo; point it at
-  a copy. 15 min.
-- `tools/test_eol.py` was failing on main (plan item PL12); check and close. 15 min.
-- Docs that may still say plans go to `.ai/` (PL14). 30 min.
-- `~/.claude/soul-private-names.txt` is created in the home folder and stays after
-  uninstall (the guard's wrapper folder lives in the plugin's data folder, which
-  uninstall removes, unless that folder is unset); say so in the README. 15 min.
-- The LICENSE says "Scott G", the manifest "Scott Greenwood": make them match. 1 min.
-- A few docs and one test show the owner's own folder paths (`docs/specs/`,
-  `hooks/test_scope.py`, `operations/contract-reasons.md`, `SYSTEM-VERSION.md`); optional clean-up. 20 min.
-- Re-run the full-tree private-name scan on the final tree before submitting (clean on
-  2026-12-11). 30 min.
+All done or checked on 2026-12-15:
+- README: Python 3.8+, platforms, what the hooks do, and that `~/.claude/soul-private-names.txt`
+  stays after uninstall. Done earlier in 4.0.0.
+- Every hook in `hooks/hooks.json` has a `timeout`, the completion check's included. Done.
+- LICENSE and manifest give the same author name. Done.
+- `tools/test_codex_project.py` works on a temporary copy; `tools/test_eol.py` passes (PL12). Done.
+- `tools/init-status.py` and an `AGENTS.md`-only project: already fixed by blocker 2's rules
+  copy. Such a project is offered the repair (write `.claude/rules/soul.md`, take the old line
+  out), not reported wired. Checked on a test project.
+- Plans and `.ai/` (PL14): `operations/contract-reasons.md` now says working plans go in
+  `.ai/` and the accepted `plan.md` is a store; the other mentions were already right.
+- The owner's folder paths: replaced in `hooks/test_scope.py`, two specs and
+  `operations/contract-reasons.md`. History files keep theirs.
+- Full-tree private-name scan (`.ai/tools/namescan_tree.py`, every tracked file and every
+  branch commit message): no private name. Its six matches are false: one name is also the title of a
+  2023 research paper Soul cites, and another sits inside an ordinary English word. Re-run it on the final tree.
 
 ## After release
 

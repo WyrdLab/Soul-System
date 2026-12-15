@@ -54,7 +54,7 @@ def main():
             failures.append("MISS: the Soul Seed title no longer scopes the gate")
 
         # 4. Seed-import form must scope.
-        imp = _project_with_claude_md(tmp, "@/mnt/d/Projects/Soul-System/operations/CLAUDE.md\n")
+        imp = _project_with_claude_md(tmp, "@/home/user/soul-system/operations/CLAUDE.md\n")
         if not _mod._is_soul_project(imp):
             failures.append("MISS: an operations/CLAUDE.md seed import no longer scopes the gate")
 

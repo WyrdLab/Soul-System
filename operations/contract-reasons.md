@@ -171,17 +171,18 @@ parent's CLAUDE.md and Mind. Owner's adoption: "adopt the small change" (2026-12
 SOUL-I109); the review that followed narrowed "the instruction file or the record" to
 the instruction file.
 
-**Working files** — plans, drafts, review output, eval results, scratch — go in
-`.ai/` (created on first use, safe to delete), never in `docs/`, the root or source
+**Working files** — working plans, drafts, review output, eval results, scratch — go
+in `.ai/` (created on first use, safe to delete), never in `docs/`, the root or source
 folders. Promoting one to project content is the owner's call; project content
-never links into `.ai/`.
+never links into `.ai/`. The accepted plan, `plan.md`, is a store beside `witness.md`,
+not a working file (operations/plan-format.md).
 
 **Register** is `plain` — use a Soul or project term only when it earns its
 place, gloss it on first use, introduce vocabulary gradually. Vocabulary only;
 LENGTH is rule 9 either way. It lives here because a copy written into a project at
 init never receives an upgrade. A `fluent` override (full Soul vocabulary) shipped
-from SOUL-I050 to v3.5; no adopting project swept (`/mnt/d/Projects`, and
-`/mnt/d/UnrealProjects` in review) had set it, the owner never used it,
+from SOUL-I050 to v3.5; no adopting project swept (the owner's
+project folders, in review) had set it, the owner never used it,
 and it cost a question at every init, so v3.6.0 dropped it (SOUL-220, SOUL-A030).
 
 **A file the owner should open** comes as a link that opens on their machine (v3.22.0).

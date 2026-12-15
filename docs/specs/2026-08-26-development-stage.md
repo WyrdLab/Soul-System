@@ -97,7 +97,7 @@ place they live; see Task 8 step 4. The first draft of this paragraph claimed th
 - [ ] **Step 1: Branch**
 
 ```bash
-cd /mnt/d/Projects/Soul-System && git checkout -b v2.2.0
+cd <repo> && git checkout -b v2.2.0
 ```
 Expected: `Switched to a new branch 'v2.2.0'`
 
@@ -652,7 +652,7 @@ override, out loud (rule 8); SOUL-180 carries it.
 - [ ] **Step 1: Confirm the next witness id is free (I027 re-read-verify)**
 
 ```bash
-cd /mnt/d/Projects/Soul-System && grep -c "^ID: *SOUL-180" witness.md
+cd <repo> && grep -c "^ID: *SOUL-180" witness.md
 ```
 Expected: `0`
 

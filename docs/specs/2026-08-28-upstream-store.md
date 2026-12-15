@@ -26,7 +26,7 @@ comes for free, and correctly.
 
 ## What is actually out there (measured 2026-08-28)
 
-**Twenty-five** `.soul/handoff.md` files exist under `/mnt/d` and `/home/fig` at depth
+**Twenty-five** `.soul/handoff.md` files exist under the owner's project and home folders at depth
 ≤ 6. Seven carry a non-empty `OWED UPSTREAM` block; this repo's own says `none from
 this repo`; the rest carry none. Total payload: **216 non-blank lines** across the
 seven.
