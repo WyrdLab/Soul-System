@@ -1,9 +1,9 @@
 # Soul System
 
 Notes and working rules for your AI coding sessions, so the next one knows what you decided and why.
-For Claude Code, with an early version for Codex.
+It adds to the AI tool you already use; it doesn't replace it.
 
-[Quick start](#quick-start) · [What it does](#what-it-does) · [Commands](#commands) · [When you don't need it](#when-you-dont-need-it)
+[Quick start](#quick-start) · [What it does](#what-it-does) · [Requirements](#requirements) · [Commands](#commands) · [When you don't need it](#when-you-dont-need-it)
 
 ## Why I built it
 
@@ -28,32 +28,20 @@ day, in a new session, you add a picnic table. On the third day you say: "The bi
   <img src="docs/media/tree.png" alt="Day 1: build a small park, keep the middle clear, a big tree goes there later. Day 2, a new session: add a picnic table. Day 3, a new session: the big tree is here, plant it. Without notes, the AI answers that it can't find the big tree. With Soul's notes, the tree stands in the middle of the park." width="100%">
 </p>
 
-In tests, the AI planted it in the middle 6 times out of 6 with Soul's notes, and once out of 6 without any.
-Nothing in the park itself says why the middle is empty. You said it once, in a chat the new session never sees.
+Nothing in the park says why the middle is empty. You said it once, in a chat the new session never sees. With
+Soul's notes, the AI put the tree in the middle every time we tried it. Without notes, it usually didn't.
+([How we tested this](docs/park-example.md))
 
-<details>
-<summary>How this was tested</summary>
+## Requirements
 
-Two tests in December 2026 with Claude Sonnet 5.5, three runs with Soul 4.0.0 and three without in each: the
-short story above (four sessions per run), and a longer one (eleven sessions per run) where the park also got a
-stream, flowers, a playground and more benches. The position of the tree was measured in the saved 3D file.
-
-- Of the five runs without notes that missed, three said they could not find a tree, and two planted it about
-  2 m off the middle.
-- Not everything differed. Both sides kept to the flower colours asked for, and both kept the playground away
-  from the water.
-- With Soul a run cost more: about $0.76 against $0.30 in the short test, and $2.90 against $1.20 in the long one.
-- It is a small test on one model, and no run had a short notes file written by hand.
-
-In earlier tests (May and June 2026), 5 of 5 sessions without a written record undid an earlier decision, and 0 of 5
-with one did. The record does not have to be Soul's. How much effort Soul saves you, we have not measured.
-
-</details>
+- **An AI coding tool.** Soul is made for Claude Code. [Codex](docs/install.md#codex-preview) works too, but that part is
+  newer and less tested. The rules and notes are plain files, so other tools may be able to use them; we haven't
+  tried.
+- **[Python](https://www.python.org/downloads/) 3.8 or newer**, on Linux or Windows. macOS should work but is untested.
+  On Windows without WSL, [read this first](docs/install.md#what-you-need).
+- **Optional: [gitleaks](https://github.com/gitleaks/gitleaks)**, for the check that keeps passwords out of commits.
 
 ## Quick start
-
-You need [Python](https://www.python.org/downloads/) 3.8 or newer. Soul runs on Linux and Windows; macOS should
-work but is untested. On Windows without WSL, [read this first](docs/install.md#what-you-need).
 
 In Claude Code:
 
@@ -73,8 +61,6 @@ can go in the project's git, in a private repo of yours, or stay only on your co
 
 After that, work as usual. End a session with `/soul-handoff` and start the next one with `/soul-resume`.
 
-Using Codex? See [Codex](docs/install.md#codex-preview).
-
 ## What it does
 
 <p align="center">
@@ -85,10 +71,9 @@ Using Codex? See [Codex](docs/install.md#codex-preview).
   and the note is marked as declined.
 - **When you stop**, `/soul-handoff` leaves a note: where you are and what comes next.
 - **When you come back**, `/soul-resume` reads it and carries on.
-- **When the AI says "done"**, a reminder asks what was really checked. It catches some of these, not all, and it
-  does not test the work itself.
-- **When the AI commits**, a check looks for passwords and for names you listed as private. The password part
-  needs [gitleaks](https://github.com/gitleaks/gitleaks).
+- **When the AI says "done"**, a reminder asks what was really checked. It misses some, and it does not test the
+  work itself.
+- **When the AI commits**, a check looks for passwords and for names you listed as private.
 
 The notes are plain text files in a `.soul` folder.
 
@@ -130,23 +115,11 @@ Nothing else is turned on.
 ## When you don't need it
 
 - The job fits in one session.
-- You already keep a short notes file and it works. In earlier tests, one written in five minutes kept the
-  decisions just as well and cost less. What Soul adds is that you don't have to set it up and keep it up yourself.
-- Every bit of usage counts. Soul makes the AI read and write more: in the 11-session test above, about $2.90 a
-  run against $1.20.
+- You already keep a short notes file and it works. In our tests, a simple one kept the decisions just as well. Soul
+  saves you setting it up and keeping it up to date.
+- You are short on usage. Soul makes the AI read and write more.
 
-It does not make the AI better at the work itself: in our tests, quality was the same with and without it.
-
-## Works alongside
-
-This is how I work, not a claim that it's the best way. Take all of Soul, or borrow one idea from it.
-
-| Tool | What for | How we know |
-|---|---|---|
-| [Matt Pocock's skills](https://github.com/mattpocock/skills) | `grilling`: the AI questions you about a plan before anything is built | I use it with Soul |
-| [Superpowers](https://github.com/obra/superpowers) | Ready-made ways of working, such as planning | One small test: both ran together, and plans went to Soul's folder for working files |
-| [gitleaks](https://github.com/gitleaks/gitleaks) | Finds passwords and keys | Soul's own check runs it |
-| [Obsidian](https://obsidian.md) | Reading your notes outside the AI tool | A suggestion: the notes are Markdown files |
+It does not make the AI better at the work itself.
 
 ## More
 
@@ -158,5 +131,5 @@ This is how I work, not a claim that it's the best way. Take all of Soul, or bor
 - [The book](philosophy/the-soul.md): the longer why, for people. The AI never reads it.
 - [Contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md) and the [license](LICENSE) (MIT).
 
-If you have a better way to solve one of these problems, I want to hear about it:
-[open an issue](https://github.com/WyrdLab/Soul-System/issues).
+This is how I work, not a claim that it's the best way. Take all of it, or borrow one idea. If you have a better way
+to solve one of these problems, I want to hear about it: [open an issue](https://github.com/WyrdLab/Soul-System/issues).
