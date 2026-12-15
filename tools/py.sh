@@ -40,7 +40,9 @@ if [ -z "$hook" ]; then
 fi
 if [ "$script ${1:-}" = "hooks/secret-guard.py --session-start" ]; then
   p=${CLAUDE_PROJECT_DIR:-.}
-  if [ -e "$p/.soul" ] || [ -e "$p/witness.md" ] || [ -e "$p/.claude/rules/soul.md" ]; then
+  # A root witness.md is an ordinary name: it counts only with the old rules line.
+  if [ -e "$p/.soul" ] || [ -e "$p/.claude/rules/soul.md" ] ||
+     { [ -e "$p/witness.md" ] && grep -qi 'operations/claude\.md' "$p/CLAUDE.md" 2>/dev/null; }; then
     if ! grep -q '^mode: *notes' "$p/.soul/settings.md" 2>/dev/null; then
       msg="Soul is not running here: $why. Until then nothing checks commits for secrets, and Soul's other checks are off."
       printf '{"systemMessage": "%s", "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "%s"}}\n' "$msg" "$msg"

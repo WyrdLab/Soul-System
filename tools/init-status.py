@@ -554,14 +554,14 @@ def soul_signs(project):
                 os.path.expanduser("~")):
             continue  # ~/.claude/CLAUDE.md is the user's own file, for every project
         text = (_read(os.path.join(project, rel)) or "").lower()
-        if any(m in text for m in gate._AGENTS_MARKERS):
+        if any(m in text for m in gate._SOUL_MARKERS):
             out.append(_shown(rel))
     return out
 
 
 def keep_notes(project):
     """/soul-capture's "Just keep notes" (the owner's ruling, 2026-12-14). The answer is
-    written before any record file: a lone witness.md turns the hooks on."""
+    written before any record file: a lone .soul/witness.md turns the hooks on."""
     soul, settings = os.path.join(project, ".soul"), _shown(vaultlib.SETTINGS)
     top = vaultlib._git_entry(project)[0]
     main = vaultlib.main_project(project)

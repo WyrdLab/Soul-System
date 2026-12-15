@@ -325,6 +325,7 @@ class Upkeep(unittest.TestCase):
 
     def test_no_cursor_yet_is_silent(self):
         bare = self.make_project("new", cursor=False)
+        self.write(".soul/witness.md", "# Witness\n", bare)  # Soul's, so only the cursor is missing
         self.add(user(), size(START), user(), size(START + 210000), compact())
         self.assertIsNone(self.run_hook(cwd=bare))
 
@@ -479,6 +480,7 @@ class Upkeep(unittest.TestCase):
         self.answer("upkeep:       off          2026-11-12")
         self.assertIsNone(self.run_hook("--compact"))
         bare = self.make_project("new", cursor=False)
+        self.write(".soul/witness.md", "# Witness\n", bare)  # Soul's, so only the cursor is missing
         self.assertIsNone(self.run_hook("--compact", cwd=bare))
 
     # ------------------------------------------------------------- SOUL-243

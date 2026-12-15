@@ -154,7 +154,8 @@ class CodexEvents(unittest.TestCase):
         self.edit()
         other = self.root / "other"
         other.mkdir()
-        (other / "witness.md").touch()
+        (other / ".soul").mkdir()
+        (other / ".soul" / "witness.md").touch()
         self.data["cwd"] = str(other)
         self.assertEqual(self.stop()[0], 0)
 

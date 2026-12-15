@@ -28,3 +28,7 @@ names it.
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read.
 **Amended:** 2026-12-14 (for 4.0.0) — no wiring check in a project that only keeps notes (`mode: notes`).
+**Amended:** 2026-12-15 (for 4.0.0, the owner's rulings Q49 and Q51) — "Gate armed?" is now "Project
+recognised?", and a clean check says "rules loaded, project recognised", not "wiring ok": the check
+reads files, so it cannot say a hook has run (found by an outside review). A root `witness.md`
+alone no longer counts.

@@ -106,8 +106,9 @@ Replace shared resume step 0 with this check, then follow its steps 1 onward:
    root even when a legacy path is stale. In the Soul System source repository,
    verify the explicit pointers in its hand-authored `AGENTS.md`.
 3. Locate the shared stores. Report ambiguity or missing records.
-4. Separate **scoped**, **startup observed**, and **Stop demonstrated**. A witness
-   file or marker proves scope only. This session's `Soul Codex SessionStart hook
+4. Separate **scoped**, **startup observed**, and **Stop demonstrated**. A
+   `.soul/witness.md` or a Soul marker proves scope only (a root `witness.md` alone proves
+   nothing: an ordinary file can have that name). This session's `Soul Codex SessionStart hook
    ran` context proves startup delivery. Only a live exercise after an edit and
    completion claim demonstrates Stop. An old event log is not proof; absent
    evidence means unknown/manual, not armed. Check enabled/trusted state in the

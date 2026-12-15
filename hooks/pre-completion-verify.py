@@ -8,10 +8,10 @@ shipping artifacts AND signaling completion, it blocks once and injects the
 verification checklist; the session must address gaps before ending.
 
 Scoping (so it is not noise):
-- Self-scopes to Soul-governed projects only: witness.md or .soul/witness.md, or
-  a specific marker in CLAUDE.md, AGENTS.md, AGENTS.override.md, or
-  .claude/CLAUDE.md (AGENTS files use a stricter set; the global ~/.claude file
-  is excluded), or Soul's own rules copy, .claude/rules/soul.md — see
+- Self-scopes to Soul-governed projects only: .soul/witness.md, or a root witness.md
+  beside Soul's own files in .soul/, or a specific marker in CLAUDE.md,
+  CLAUDE.local.md, AGENTS.md, AGENTS.override.md, or .claude/CLAUDE.md (the global
+  ~/.claude file is excluded), or Soul's own rules copy, .claude/rules/soul.md — see
   _is_soul_project.
 - Fires only when the CURRENT turn (records after the last genuine user message)
   both SHIPPED an artifact (a Write/Edit tool use) and CLAIMED completion
@@ -333,20 +333,16 @@ _SOUL_MARKERS = (
     "soul-capture",             # instrument commands
     "soul-handoff",
     "soul-resume",
-    "witness.md",               # the record store, named by doctrine
 )
-# AGENTS.md / AGENTS.override.md are ordinary project instructions in non-Soul
-# projects too, so they scope only on markers that appear when Soul is actually
-# WIRED (the contract path, the seed, the philosophy pointer, the commands) —
-# never "witness.md", which there is plain English. Shared markers gave a
-# non-Soul project whose AGENTS.md said "Keep a witness.md of test runs." an
-# armed gate and a new .soul/events.jsonl (fresh-context review of the Codex
-# branch, 2026-10-19 — demonstrated, not theorized). tools/codex-project.py's
+# NEVER "witness.md": it is an ordinary file name, so it says nothing about Soul in an
+# instruction file or as a file at the project's root. In AGENTS.md "Keep a witness.md of
+# test runs." armed the gate in a non-Soul project (fresh-context review of the Codex
+# branch, 2026-10-19 — demonstrated, not theorized); in CLAUDE.md, and as a lone root
+# file, it switched the secret guard on without a word (run 2026-12-15; the owner's
+# ruling Q49). Fence: hooks/test_scope.py cases 5 and 12-13. tools/codex-project.py's
 # block no longer carries the contract path (the plugin supplies the contract);
 # it scopes only on "soul-resume", in its $soul-system:soul-resume line, so that
-# line must stay in the block. Fence: hooks/test_scope.py cases 12-14 (14 runs
-# the real writer).
-_AGENTS_MARKERS = tuple(m for m in _SOUL_MARKERS if m != "witness.md")
+# line must stay in the block. Fence: case 14, which runs the real writer.
 _AGENTS_FILES = ("AGENTS.md", "AGENTS.override.md")
 # How the first line of Soul's rules copy starts (tools/rules-copy.py HEADER_MARK).
 _RULES_COPY_MARK = "<!-- Soul System rules, version "
@@ -398,17 +394,20 @@ def _is_soul_project(cwd: str) -> bool:
 
 
 def _has_soul_sign(cwd: str) -> bool:
-    # Both store layouts count. A project that relocated its record into .soul/
-    # AND dropped its CLAUDE.md matched neither arm of this predicate and ran
-    # with the gate silently disabled for three months — the failure mode was
-    # silence, because nothing anywhere reports "not scoped" (2026-08-20
-    # cross-repo retrospective). Adding the second path is the fix;
+    # Both store layouts count; the older one, at the root, only beside a file Soul
+    # keeps in .soul/, because the name alone is an ordinary one (see _SOUL_MARKERS).
+    # A project that relocated its record into .soul/ AND dropped its CLAUDE.md matched
+    # neither arm of this predicate and ran with the gate silently disabled for three
+    # months — the failure mode was silence, because nothing anywhere reports "not
+    # scoped" (2026-08-20 cross-repo retrospective). Adding the second path is the fix;
     # /soul-resume's wiring check is the report.
-    for store in ("witness.md", os.path.join(".soul", "witness.md")):
-        if os.path.exists(os.path.join(cwd, store)):
-            return True
+    if os.path.exists(os.path.join(cwd, ".soul", "witness.md")):
+        return True
+    if os.path.exists(os.path.join(cwd, "witness.md")) and any(
+            os.path.isfile(os.path.join(cwd, ".soul", n))
+            for n in ("settings.md", "init.md", "handoff.md")):
+        return True
     # Codex reads AGENTS.md (or its override), not Claude's @import mechanism.
-    # Those two files use the stricter _AGENTS_MARKERS (see its comment).
     # CLAUDE.local.md is the gitignored local file Claude Code also loads; a project going
     # public keeps its Soul wiring there, and the gate stayed off (mining pass 3, SOUL-234).
     names = ["CLAUDE.md", "CLAUDE.local.md", *_AGENTS_FILES]
@@ -429,8 +428,7 @@ def _has_soul_sign(cwd: str) -> bool:
             try:
                 with open(claude_md, "r", encoding="utf-8", errors="ignore") as fh:
                     txt = fh.read().lower()
-                markers = _AGENTS_MARKERS if name in _AGENTS_FILES else _SOUL_MARKERS
-                if any(marker in txt for marker in markers):
+                if any(marker in txt for marker in _SOUL_MARKERS):
                     return True
             except Exception:
                 pass

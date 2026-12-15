@@ -144,7 +144,7 @@ def make_repo(tmp, name, soul=True, email="dev@example.com", origin="https://git
     if origin:
         plain_git(repo, "remote", "add", "origin", origin)
     if soul:
-        write(repo, "witness.md", "# Witness\n")
+        write(repo, "CLAUDE.md", "@~/soul-system/operations/CLAUDE.md\n")
     write(repo, "README.md", "readme\n")
     plain_git(repo, "add", ".")
     plain_git(repo, "commit", "-qm", "init")
@@ -184,7 +184,7 @@ def notes_only(E, tmp, r1, check):
         write(repo, name, KEYLINE + "\n")
         plain_git(repo, "add", name)
         return sh(E, cwd or repo, f"git commit -qm {name}", **kw)[:2]
-    rn = make_repo(tmp, "rnotes")  # with a tracked root witness.md, a sign of Soul
+    rn = make_repo(tmp, "rnotes")  # with a tracked rules line, a sign of Soul
     write(rn, ".git/info/exclude", "/.soul/\n")
     write(rn, ".soul/witness.md", "# W\n")
     write(rn, ".soul/ideas.md", "# I\n")
@@ -423,7 +423,7 @@ def guard_off(E, tmp, r1, check):
 
     # A project in a subfolder of a repo that is not Soul's own: the session's folder decides.
     rsub = make_repo(tmp, "rsub", soul=False)
-    write(rsub, "proj/witness.md", "# W\n")
+    write(rsub, "proj/.soul/witness.md", "# W\n")
     inside = f"export SOUL_GUARD_CWD='{os.path.join(rsub, 'proj')}'\ngit commit -qm in"
     write(rsub, "cfg.py", KEYLINE + "\n")
     plain_git(rsub, "add", "cfg.py")
@@ -833,8 +833,8 @@ def main():
         plain_git(r9, "add", "cfg.py")
         rc, out, _ = sh(E, r9, "git commit -m x")
         check(rc != 0 and "BLOCKED" in out, "FIXTURE: the scope case did not block while Soul-scoped")
-        plain_git(r9, "rm", "-q", "--cached", "witness.md")
-        os.remove(os.path.join(r9, "witness.md"))
+        plain_git(r9, "rm", "-q", "--cached", "CLAUDE.md")
+        os.remove(os.path.join(r9, "CLAUDE.md"))
         rc, out, _ = sh(E, r9, "git commit -qm x")
         check(rc == 0 and "Soul secret" not in out, f"SCOPE: the guard ran in a non-Soul repo: {out!r}")
         check(os.path.exists(own_log), "CHAIN: the non-Soul repo's own pre-commit did not run")
@@ -845,9 +845,9 @@ def main():
         with open(pointer, "w") as fh:
             fh.write(os.path.join(tmp, "gone") + "\n")
         rm(own_log)
-        write(r9, "witness.md", "# Witness\n")
+        write(r9, "CLAUDE.md", "@~/soul-system/operations/CLAUDE.md\n")
         write(r9, "cfg2.py", KEYLINE + "\n")
-        plain_git(r9, "add", "witness.md", "cfg2.py")
+        plain_git(r9, "add", "CLAUDE.md", "cfg2.py")
         rc, out, _ = sh(E, r9, "git commit -qm gone")
         check(rc == 0 and MISSING in out and "/soul-init" in out, f"SILENT: a missing plugin path did not fail open loudly: {out!r}")
         check(os.path.exists(own_log), "CHAIN: with the plugin path missing, the repo's own hook did not run")
@@ -1123,7 +1123,7 @@ def main():
         # 23. M2: a repo whose top is not a Soul project is checked when the session's own
         # folder lies inside it and is one — and only then.
         r23 = make_repo(tmp, "r23", soul=False)
-        write(r23, "proj/witness.md", "# W\n")
+        write(r23, "proj/.soul/witness.md", "# W\n")
         write(r23, "cfg.py", KEYLINE + "\n")
         plain_git(r23, "add", "cfg.py")
         rc, out, _ = sh(E, r23, f"export SOUL_GUARD_CWD='{os.path.join(r23, 'proj')}'\ngit commit -qm in")

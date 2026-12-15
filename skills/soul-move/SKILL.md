@@ -42,7 +42,8 @@ this skill's directory. It is POSIX-only (Linux, macOS, WSL). Design:
 
 ## Pack (`/soul-move`)
 
-1. **Wiring check.** `witness.md` or `.soul/witness.md` present → a Soul project. If
+1. **Wiring check.** `.soul/witness.md`, or a root `witness.md` that is Soul's log (an
+   ordinary file can have that name) → a Soul project. If
    working files sit loose in the root or `docs/` (plans, reviews, handoffs), say one
    line — "record layout not current — run `/soul-init` first?" — and wait. Not a
    Soul project → say so, offer `/soul-init` (or a CLAUDE.md / AGENTS.md) once, and

@@ -56,15 +56,18 @@ source of truth; this loads them and continues.
      holds this project's record and only the link is missing (a fresh clone).
    - **Stores found?** Name where they are — project root or `.soul/`. Both are
      valid; a project with neither has never been initialized.
-   - **Gate armed?** Check exactly what the hook checks — `_is_soul_project()` in
-     `hooks/pre-completion-verify.py`, which scopes on **`witness.md` or
-     `.soul/witness.md`, a specific Soul marker in `CLAUDE.md`, `CLAUDE.local.md`,
-     `.claude/CLAUDE.md`, `AGENTS.md`, or `AGENTS.override.md`, or a
-     `.claude/rules/soul.md` whose first line is Soul's own header**.
-     Nothing else counts. In particular `.soul/events.jsonl` proves only that the
-     gate fired at some point in the past, NOT that it still scopes — a project that
-     later deleted its `CLAUDE.md` keeps a stale event log and would report armed
-     while running ungated, which is the exact failure this check exists to end.
+   - **Project recognised?** Check exactly what the hooks check — `_is_soul_project()` in
+     `hooks/pre-completion-verify.py`: **`.soul/witness.md`; a root `witness.md` beside
+     `.soul/settings.md`, `.soul/init.md` or `.soul/handoff.md`; a specific Soul marker in
+     `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, or
+     `AGENTS.override.md`; or a `.claude/rules/soul.md` whose first line is Soul's own
+     header**. Nothing else counts: a root `witness.md` alone does not (an ordinary file
+     name), so a project with only that needs `/soul-init` once. This shows that the
+     hooks would act here, not that one has run: never call a hook armed or tested from it.
+     Nor from `.soul/events.jsonl`: it proves only that the reminder fired at some point in
+     the past. A project that later deleted its `CLAUDE.md` keeps a stale event log and
+     would report all well while no hook acts, which is the exact failure this check exists
+     to end.
    - **Mind loaded?** Only if a `mind.md` exists (`.soul/` or root): state one of
      its items from context alone, WITHOUT opening it. Cannot → it is not loaded:
      nothing imports it, or the import path is wrong. Soul's rules file,
@@ -80,8 +83,8 @@ source of truth; this loads them and continues.
      contract sentinel. No `mind.md`: say nothing.
 
    Report only what is BROKEN — one line, and the repair is `/soul-init`, which is
-   idempotent and backfills whatever is missing. All green: say "wiring ok" and
-   move on. Do not recite passing checks (the SOUL-055 gap-only discipline).
+   idempotent and backfills whatever is missing. All green: say "rules loaded, project
+   recognised" and move on. Do not recite passing checks (the SOUL-055 gap-only discipline).
 
    *Why this exists:* one adopting project relocated its record into `.soul/` and
    dropped its `CLAUDE.md`, matching neither arm of the completion hook's scoping

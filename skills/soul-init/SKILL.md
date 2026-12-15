@@ -385,7 +385,8 @@ and its ID code, the folder name in capitals (`# Witness log — <project> · ID
 <CODE>-001, <CODE>-002, …`; format: `operations/witness-log-format.md`), so the
 first entry does not have to ask for one (found in the v3.6.0 live trial). **Existing projects keep their
 layout**: stores at the root or under `.soul/` ARE the record — leave them where
-they are; the gate scopes on either (`hooks/test_scope.py` cases 5 and 7). Skip
+they are. A root `witness.md` alone does not turn Soul's hooks on (an ordinary file can
+have that name: `hooks/test_scope.py`, case 5); the rules copy this run writes does. Skip
 `amendments/` and `findings/`: those record changes to the Soul and go upstream;
 scaffolding them produced 0 artifacts across 6 projects in 3+ months (2026-08-20).
 

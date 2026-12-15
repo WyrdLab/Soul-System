@@ -59,3 +59,5 @@ the report of a first setup names the command, and a bare `revisit` keeps the an
 notes (`mode: notes`) gets a first setup that keeps its record: nothing is repaired before the owner's
 go, then `init-status.py end-notes` takes the line out.
 **Amended:** 2026-12-14 (for 4.0.0) — says when a Stage block has the rules from before 4.0.0, as an offer.
+**Amended:** 2026-12-15 (for 4.0.0, the owner's ruling Q49) — a root `witness.md` alone no longer turns the
+hooks on; the rules copy does.

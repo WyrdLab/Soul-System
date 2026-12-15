@@ -1383,7 +1383,7 @@ def guard_answer(tmp, env):
           it["action"] == "ask" and not it.get("notice"), it)
 
     # Where the guard goes by another folder's answer, status says what it goes by.
-    top = repo(tmp, "top", {"witness.md": "# W\n", ".gitignore": ".soul/\n"})
+    top = repo(tmp, "top", {"CLAUDE.md": IMPORT, "witness.md": "# W\n", ".gitignore": ".soul/\n"})
     sub = os.path.join(top, "sub")
     write(os.path.join(sub, path), "guard: off 2026-12-01\n")
     write(os.path.join(sub, "witness.md"), "# W\n")

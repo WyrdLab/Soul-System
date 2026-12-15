@@ -75,8 +75,10 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   **records** it and says so in one line: "Added THERMAL-231 to witness.md — say
   no to strike it." Silence keeps it; a no marks it declined. There is nothing to
   approve or commit one by one.
-- When a session tries to finish, the **completion gate** fires: work that nothing
-  verified can't be called done; the session must name exactly what is unrun.
+- When a turn edits files and its reply says the work is done, the **completion gate**
+  reminds the session once to say what was checked and what was not run. It goes by wording
+  and sees only edits made with the AI's edit tools, so it misses some "done"s; it comes at
+  most once per 45 minutes in a project, and it does not test the work.
 - In a long session, or after the conversation is summarised, the AI **refreshes the
   handoff note** (`.soul/handoff.md`) by itself and says so in one line — "cursor
   refreshed (about 210k tokens since the last)". It does this once about 200,000

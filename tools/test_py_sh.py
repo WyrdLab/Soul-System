@@ -94,6 +94,16 @@ class Launcher(unittest.TestCase):
             self.assertEqual(self.run_it(*start, windows=windows).stdout, "")
             shutil.rmtree(os.path.join(self.project, ".soul"))
 
+    def test_no_python_a_root_witness_file_counts_only_with_the_rules_line(self):
+        start = ("--hook", "hooks/secret-guard.py", "--session-start")  # no python3 in self.bin
+        for name, text in (("witness.md", "# Court notes\n"), ("CLAUDE.md", "See witness.md.\n")):
+            with open(os.path.join(self.project, name), "w") as f:
+                f.write(text)
+        self.assertEqual(self.run_it(*start, windows=False).stdout, "")
+        with open(os.path.join(self.project, "CLAUDE.md"), "a") as f:
+            f.write("@~/soul-system/operations/CLAUDE.md\n")
+        self.assertIn("needs Python 3.8", self.run_it(*start, windows=False).stdout)
+
     def test_a_tool_run_by_hand_without_python_fails_and_says_why(self):
         r = self.run_it("tools/echo.py", windows=False)
         self.assertEqual((r.returncode, r.stdout), (127, ""))

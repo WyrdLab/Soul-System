@@ -8,8 +8,11 @@ disable-model-invocation: true
 
 **Codex:** read [the host integration](../../operations/codex.md) first.
 
-1. **See which project this is.** Look only in the current project (`ls -a . .soul`):
-   - no `.soul` folder and no `witness.md`: Soul is **not set up**;
+1. **See which project this is.** Look only in the current project
+   (`ls -a . .soul .claude/rules; grep -il 'operations/claude.md\|soul-resume' *.md`):
+   - no `.soul` folder, no `.claude/rules/soul.md`, and no `CLAUDE.md`, `CLAUDE.local.md` or
+     `AGENTS.md` in what grep lists: Soul is **not set up**. A `witness.md` alone is an
+     ordinary file;
    - `.soul/settings.md` has the line `mode: notes`: the project **only keeps notes**;
    - otherwise Soul is **set up**.
 2. **Print the page below** as normal text, with the "Start here" line for that case. Keep the

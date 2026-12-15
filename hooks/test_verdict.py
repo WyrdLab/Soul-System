@@ -151,7 +151,9 @@ def _run_hook(records, session_id=None, seed=(), prepare=None, last_message=None
     planted), and `prepare(project_dir)` runs before the hook; neither's lines are
     returned — only events the hook itself wrote are."""
     with tempfile.TemporaryDirectory() as tmp:
-        open(os.path.join(tmp, "witness.md"), "w").close()  # a Soul project
+        open(os.path.join(tmp, "witness.md"), "w").close()  # the record
+        with open(os.path.join(tmp, "CLAUDE.md"), "w") as fh:  # what says it is Soul's
+            fh.write("@~/soul-system/operations/CLAUDE.md\n")
         tpath = os.path.join(tmp, "t.jsonl")
         with open(tpath, "w") as fh:
             fh.writelines(json.dumps(r) + "\n" for r in records)

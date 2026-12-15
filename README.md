@@ -1,12 +1,12 @@
 # Soul System
 
-A project memory and a "done" check for AI coding sessions, in Claude Code
+A project memory and a "did you check it?" reminder for AI coding sessions, in Claude Code
 (and Codex, as a preview).
 
 Every new AI session starts without the decisions made before it, the reasons
 behind them, or what was half-finished, and a session will say "done" without
-having run anything. The Soul keeps a short record in your project and checks a
-"done" claim before it reaches you.
+having run anything. The Soul keeps a short record in your project, and when a session
+says it is done, reminds it to check the work first.
 
 <p align="center">
   <img src="docs/media/handoff-resume.gif" alt="Animation: a session ends before the work does; /soul-handoff writes .soul/handoff.md (where we are, next step, pointers); the next session runs /soul-resume and continues with nothing re-derived." width="100%">
@@ -65,8 +65,11 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
   `.soul/ideas.md` (what might), and later `mind.md` (the few facts a new session
   cannot work out for itself) and, if you want one, `.soul/plan.md` (the agreed
   work, in order; the handoff offers it once).
-- **A completion gate**: a hook that stops a session from ending on an unverified
-  "done".
+- **A reminder before "done"** (the completion gate): when a turn edits files and its
+  reply says the work is done, a hook keeps the session from ending once and asks what was
+  really checked. It goes by wording and sees only edits made with the AI's edit tools, so
+  it misses some "done"s, and it comes at most once per 45 minutes in a project. It does
+  not test the work itself.
 - **A secret guard**: checks each commit and push the AI makes. A password or key stops
   it (this part needs [gitleaks](https://github.com/gitleaks/gitleaks) installed); a name
   you listed as private gets a warning, unless GitHub says the repo is private. In Claude
@@ -159,7 +162,9 @@ Each release raises the plugin's version number; that is the change both tools l
 
 **Set up before 4.0.0?** Run `/soul-init` once in each project. It writes the rules copy
 and takes out the line in `CLAUDE.md` that used to load the rules, which could stop
-working after an update, and the line that loaded `mind.md`: the copy loads it now.
+working after an update, and the line that loaded `mind.md`: the copy loads it now. A
+project whose only sign of Soul was a `witness.md` at its root is no longer taken for a Soul
+project until you do: its reminder and secret guard are off.
 
 ## Uninstalling
 
@@ -185,7 +190,7 @@ session start refreshes the copy.
 ```
 operations/   The page of rules the AI reads (operations/CLAUDE.md)
 skills/       The /soul-* commands
-hooks/        The completion gate, the secret guard, plugin hooks
+hooks/        The reminder before "done", the secret guard, plugin hooks
 tools/        Scripts the commands run (vault, line endings, layout, migrate)
 philosophy/   The book for people
 docs/         Specs, decisions (adr/), user guides

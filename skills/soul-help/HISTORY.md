@@ -13,3 +13,5 @@ plugin's own folder, and Claude Code refused that read. It also named `findings/
 now written in the skill, grouped by when you need it, and `tools/test_help.py` fails when a
 command is missing. The first line depends on whether Soul is set up in the project. Links go
 to the public repository, because a user cannot easily open the plugin's folder.
+**Amended:** 2026-12-15 (for 4.0.0, the owner's ruling Q49) — a `witness.md` in the project's main folder is
+no longer taken as a sign that Soul is set up; the hooks do not take it either.

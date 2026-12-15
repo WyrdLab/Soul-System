@@ -18,9 +18,9 @@ reason and incident behind each: `contract-reasons.md`, in the Soul plugin's
 4. **Nothing is done until verified by execution** — of the property itself, read
    from the artifact, by an instrument that did not make it. If you cannot run it,
    name exactly what is unrun and hand it forward; a partial run leaves the rest
-   unrun. A Stop hook enforces this at session end. **Size checks to the change, and
-   stop:** a fix's review covers the fix and anything whose output it can change.
-   After one independent review, only a real defect (wrong output, data loss,
+   unrun. A Stop hook reminds you when a reply says the work is done. **Size checks to
+   the change, and stop:** a fix's review covers the fix and anything whose output it
+   can change. After one independent review, only a real defect (wrong output, data loss,
    security) or a false claim reopens the work, and that fix gets its own scoped
    check; test gaps and wording go on a follow-up list. More full-size review rounds
    than the plan budgets is the owner's call.

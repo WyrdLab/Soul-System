@@ -51,6 +51,16 @@ change", since MODEL-TEST's defects surfaced downstream of the fixed lines. **Wh
 make it wrong:** within a few PRs under it, a real defect ships that a full-size
 correction review would have caught and the scoped one did not.
 
+**Rule 4's Stop hook sentence (4.0.0, 2026-12-15).** It said "A Stop hook enforces this
+at session end". The hook does not check the work: it looks for a file edit and certain
+"done" wording in the reply, asks once for a self-check, at most once per 45 minutes in a
+project, and then lets the session end. Run against its pattern, "I fixed the parser"
+passes unseen and "I have not checked whether all tests passed" sets it off. An outside
+review (Codex, 2026-12-14) named the overstatement, and so did a baseline written here
+before that review was read. The owner chose the new sentence (Q50). The duty to verify is
+unchanged; only what the hook is said to do changed. **What would make it wrong:** sessions
+verify less under "reminds" than they did under "enforces" (not measured).
+
 **Rule 1's incident clause and rule 7's ask-first clause (v3.2, 2026-10-22).** Both
 come from the slim-soul test (soul-benchmark `experiments/2026-10-21-slim-soul/`,
 SOUL-214). *Rule 7:* on the stale-rule quiz a careful CLAUDE.md's sessions stopped and
