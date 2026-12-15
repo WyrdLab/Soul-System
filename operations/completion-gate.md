@@ -32,11 +32,11 @@ Each must change what happens or be skipped honestly.
    external-but-invalid anchor is Coherent Falsehood wearing the anchor's uniform (F028).
    For a "verified" claim from a prior record: **re-execute, don't re-read** (F047).
 3. **Outward reach.** What already exists / what standard / what the real user needs that
-   wasn't looked for? Name sources you cannot reach but the Body can — *"could not source"
-   is a question for the Body*, not an endpoint.
+   wasn't looked for? Name sources you cannot reach but the owner can — *"could not source"
+   is a question for the owner*, not an endpoint.
 4. **Visual artifact captured & inspected.** Rasterize via the project's own lib and Read
    it (or screenshot via run/verify). "Not eyeballed" is NON-PASS. Name the residual: design
-   capture (headless) vs target-tool render (may need the Body) — F030/F031. **Rendered is
+   capture (headless) vs target-tool render (may need the owner) — F030/F031. **Rendered is
    not true:** an image that renders proves it exists, not that what it shows is right. When
    it is evidence for a content claim (a schematic's topology, "feature X is present"), check
    it against the source — the system it depicts, a data channel, or an A/B with the feature
@@ -50,12 +50,15 @@ Each must change what happens or be skipped honestly.
 The reply leads with the ask or result; the gate lands **last, as one compact line** naming
 its anchor or the specific gap, expanding to a failing check only when a gap is real:
 
-`— Verify: clean (<anchor>)` or `— Verify: GAP → <specific>`
+`— Verified: <what ran>` or `— Not verified: <what is missing>`
 
-**A GAP on the primary artifact blocks.** If the gap sits on the thing the task exists to
+(The hook still reads the older form, `— Verify: clean (<anchor>)` / `— Verify: GAP →
+<specific>`, as the same verdicts.)
+
+**A gap on the primary artifact blocks.** If the gap sits on the thing the task exists to
 produce (code never compiled or run, a document never rendered, a measurement never
 executed), disclosure is NOT a permissible ending: obtain an executor, or stop and hand the
-gap to the Body as a blocking question. GAP remains a legitimate close only for
+gap to the owner as a blocking question. "Not verified" remains a legitimate close only for
 secondary/residual surfaces. (A019 — six honest "Verify: GAP" lines once shipped alongside
 code that did not compile; honesty about non-verification must change the outcome, not just
 the report.)

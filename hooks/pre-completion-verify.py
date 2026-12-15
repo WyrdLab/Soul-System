@@ -8,10 +8,11 @@ shipping artifacts AND signaling completion, it blocks once and injects the
 verification checklist; the session must address gaps before ending.
 
 Scoping (so it is not noise):
-- Self-scopes to Soul-governed projects only: witness.md or .soul/witness.md, or
-  a specific marker in CLAUDE.md, AGENTS.md, AGENTS.override.md, or
-  .claude/CLAUDE.md (AGENTS files use a stricter set; the global ~/.claude file
-  is excluded — see _is_soul_project).
+- Self-scopes to Soul-governed projects only: .soul/witness.md, or a root witness.md
+  beside Soul's own files in .soul/, or a specific marker in CLAUDE.md,
+  CLAUDE.local.md, AGENTS.md, AGENTS.override.md, or .claude/CLAUDE.md (the global
+  ~/.claude file is excluded), or Soul's own rules copy, .claude/rules/soul.md — see
+  _is_soul_project.
 - Fires only when the CURRENT turn (records after the last genuine user message)
   both SHIPPED an artifact (a Write/Edit tool use) and CLAIMED completion
   (completion language in assistant text). Turn-scoped, not a flat tail — see _scan.
@@ -27,7 +28,9 @@ tool-agnostic; this is the reference implementation. Reference implementation
 for SOUL-F012; see operations/completion-gate.md for the gate doctrine.
 """
 
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -151,7 +154,11 @@ _VERDICT_RE = re.compile(
     r"^[ \t]*[—–-]{1,2}[ \t]*(?:verify:\s*(?P<clean>clean)|verify:\s*(?P<gap>gap)|(?P<not>not\s+verified)\s*:|(?P<ok>verified)\s*:)",
     re.IGNORECASE | re.MULTILINE,
 )
-_GATE_MARK = "[Soul gate · SOUL-F012]"
+_GATE_MARK = "[Soul · before you finish]"
+# The old mark, from before user-facing text dropped internal ids (blocker 7 of
+# docs/release-decision.md). Still read, so a checklist an older install wrote into the
+# transcript keeps its verdict. Fence: hooks/test_verdict.py.
+_GATE_MARKS = (_GATE_MARK, "[Soul gate · SOUL-F012]")
 _FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 _QUOTE_RE = re.compile(r"^[ \t]*>.*$", re.MULTILINE)
 
@@ -224,7 +231,7 @@ def _read_verdict(transcript_path: str, last_message=None):
     for i in range(len(records) - 1, -1, -1):
         text = " ".join(b.get("text", "") for b in _content(records[i])
                         if isinstance(b, dict) and b.get("type") == "text")
-        if (_GATE_MARK in text and records[i].get("isMeta")
+        if (any(m in text for m in _GATE_MARKS) and records[i].get("isMeta")
                 and (records[i].get("message") or {}).get("role") == "user"):
             mark = i
             break
@@ -326,35 +333,81 @@ _SOUL_MARKERS = (
     "soul-capture",             # instrument commands
     "soul-handoff",
     "soul-resume",
-    "witness.md",               # the record store, named by doctrine
 )
-# AGENTS.md / AGENTS.override.md are ordinary project instructions in non-Soul
-# projects too, so they scope only on markers that appear when Soul is actually
-# WIRED (the contract path, the seed, the philosophy pointer, the commands) —
-# never "witness.md", which there is plain English. Shared markers gave a
-# non-Soul project whose AGENTS.md said "Keep a witness.md of test runs." an
-# armed gate and a new .soul/events.jsonl (fresh-context review of the Codex
-# branch, 2026-10-19 — demonstrated, not theorized). tools/codex-project.py's
+# NEVER "witness.md": it is an ordinary file name, so it says nothing about Soul in an
+# instruction file or as a file at the project's root. In AGENTS.md "Keep a witness.md of
+# test runs." armed the gate in a non-Soul project (fresh-context review of the Codex
+# branch, 2026-10-19 — demonstrated, not theorized); in CLAUDE.md, and as a lone root
+# file, it switched the secret guard on without a word (run 2026-12-15; the owner's
+# ruling Q49). Fence: hooks/test_scope.py cases 5 and 12-13. tools/codex-project.py's
 # block no longer carries the contract path (the plugin supplies the contract);
 # it scopes only on "soul-resume", in its $soul-system:soul-resume line, so that
-# line must stay in the block. Fence: hooks/test_scope.py cases 12-14 (14 runs
-# the real writer).
-_AGENTS_MARKERS = tuple(m for m in _SOUL_MARKERS if m != "witness.md")
+# line must stay in the block. Fence: case 14, which runs the real writer.
 _AGENTS_FILES = ("AGENTS.md", "AGENTS.override.md")
+# How the first line of Soul's rules copy starts (tools/rules-copy.py HEADER_MARK).
+_RULES_COPY_MARK = "<!-- Soul System rules, version "
+
+
+@functools.lru_cache(maxsize=None)
+def _vault():
+    """tools/vault.py, which reads the project's saved answers and finds a worktree's main
+    checkout; None when this plugin copy has none that loads."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "tools", "vault.py")
+    try:
+        spec = importlib.util.spec_from_file_location("soul_vault", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:
+        return None
+
+
+def _git_file(cwd: str) -> bool:
+    """Whether the repo around `cwd` has a `.git` file, as a linked worktree does."""
+    d = os.path.realpath(cwd)
+    while not os.path.lexists(os.path.join(d, ".git")):
+        if os.path.dirname(d) == d:
+            return False
+        d = os.path.dirname(d)
+    return os.path.isfile(os.path.join(d, ".git"))
 
 
 def _is_soul_project(cwd: str) -> bool:
-    # Both store layouts count. A project that relocated its record into .soul/
-    # AND dropped its CLAUDE.md matched neither arm of this predicate and ran
-    # with the gate silently disabled for three months — the failure mode was
-    # silence, because nothing anywhere reports "not scoped" (2026-08-20
-    # cross-repo retrospective). Adding the second path is the fix;
+    """Whether Soul's hooks act in `cwd`: this gate, upkeep, the secret guard and the Codex
+    adapter all ask here. Yes when it holds a sign of Soul (_has_soul_sign), unless the
+    project only keeps notes (`mode: notes`, the owner's ruling, 2026-12-14), which wins over
+    any sign. A linked git worktree with no sign of its own goes by its main checkout: the
+    record is not in the worktree when git ignores it, and until session start had written
+    the rules copy there, its first session ran with no gate and no guard (found while
+    building `guard: off`, 2026-12-14)."""
+    sign = _has_soul_sign(cwd)
+    if not sign and not _git_file(cwd):
+        return False  # most projects: no Soul, so nothing more is loaded (8 ms a command)
+    vault = _vault()
+    if vault is None:
+        return sign
+    if not sign:
+        main = vault.main_project(cwd)
+        sign = bool(main) and _has_soul_sign(main)
+    return sign and not vault.notes_only(cwd)
+
+
+def _has_soul_sign(cwd: str) -> bool:
+    # Both store layouts count; the older one, at the root, only beside a file Soul
+    # keeps in .soul/, because the name alone is an ordinary one (see _SOUL_MARKERS).
+    # A project that relocated its record into .soul/ AND dropped its CLAUDE.md matched
+    # neither arm of this predicate and ran with the gate silently disabled for three
+    # months — the failure mode was silence, because nothing anywhere reports "not
+    # scoped" (2026-08-20 cross-repo retrospective). Adding the second path is the fix;
     # /soul-resume's wiring check is the report.
-    for store in ("witness.md", os.path.join(".soul", "witness.md")):
-        if os.path.exists(os.path.join(cwd, store)):
-            return True
+    if os.path.exists(os.path.join(cwd, ".soul", "witness.md")):
+        return True
+    if os.path.exists(os.path.join(cwd, "witness.md")) and any(
+            os.path.isfile(os.path.join(cwd, ".soul", n))
+            for n in ("settings.md", "init.md", "handoff.md")):
+        return True
     # Codex reads AGENTS.md (or its override), not Claude's @import mechanism.
-    # Those two files use the stricter _AGENTS_MARKERS (see its comment).
     # CLAUDE.local.md is the gitignored local file Claude Code also loads; a project going
     # public keeps its Soul wiring there, and the gate stayed off (mining pass 3, SOUL-234).
     names = ["CLAUDE.md", "CLAUDE.local.md", *_AGENTS_FILES]
@@ -375,11 +428,23 @@ def _is_soul_project(cwd: str) -> bool:
             try:
                 with open(claude_md, "r", encoding="utf-8", errors="ignore") as fh:
                     txt = fh.read().lower()
-                markers = _AGENTS_MARKERS if name in _AGENTS_FILES else _SOUL_MARKERS
-                if any(marker in txt for marker in markers):
+                if any(marker in txt for marker in _SOUL_MARKERS):
                     return True
             except Exception:
                 pass
+    # Since 4.0.0 the rules live in .claude/rules/soul.md and /soul-init adds no rules line
+    # to CLAUDE.md (docs/adr/0002-rules-copy.md), so a project's CLAUDE.md need not name
+    # Soul at all: with a broken `.soul` vault link hiding the record, this copy is all
+    # that still scopes the gate. Only Soul's own header line counts, so another tool's
+    # soul.md does not; and never at $HOME, where .claude/rules/ is the user's global
+    # folder (as above). Fence: hooks/test_scope.py cases 17-19.
+    if not is_home:
+        try:
+            with open(os.path.join(cwd, ".claude", "rules", "soul.md"), "r",
+                      encoding="utf-8-sig", errors="ignore") as fh:
+                return fh.readline().startswith(_RULES_COPY_MARK)
+        except OSError:
+            pass
     return False
 
 
@@ -412,7 +477,7 @@ def _scan(transcript_path: str, last_message=None):
         for block in _content(rec):
             if not isinstance(block, dict):
                 continue
-            # Worker-only turns are deliberately NOT counted (Body ruling,
+            # Worker-only turns are deliberately NOT counted (Soul's owner's ruling,
             # SOUL-208): edits a delegated worker makes (`claude -p` via Bash, or
             # a subagent) never appear here as an edit tool, so such a turn can
             # claim done ungated. Counting Bash/Agent calls would mark nearly
@@ -515,34 +580,34 @@ def _checklist() -> str:
     # Terse by design (SOUL-I008): the gate must reach the AGENT to be actionable,
     # but verbose prose on every fire is noise and tokens.
     # Two audiences (SOUL-I018): the agent RUNS all five checks (rigor: F012, F022);
-    # the BODY-facing reply must LEAD with the ask, not a rote 5-line recitation that
+    # the OWNER-facing reply must LEAD with the ask, not a rote 5-line recitation that
     # buries it. So render the result as ONE compact, specific line — name the anchor
     # or the gap — and expand only when a gap is real. A reflexive "no gaps × 5"
     # recitation is itself the F022 theater; the doctrine wants specifics, not
     # checkmarks, and "run in the open" is satisfied by a compact, anchored line.
     return (
-        "[Soul gate · SOUL-F012] Shipped + claimed complete this turn — fires at most "
-        f"once per {COOLDOWN_SECONDS // 60} min in this project.\n"
-        "Run ALL of these honestly before ending:\n"
-        "0. Verify the verifier: does the executor for each execution-based check EXIST "
-        "and RUN? (asserted-but-never-run gates — SOUL-156/A019)\n"
-        "1. Global invariant, not just local tests?\n"
-        "2. Absolute claims have a VALID external anchor — trusted why / wrong if?\n"
-        "   (anchor that merely EXISTS but is flawed = Coherent Falsehood — F028)\n"
-        "3. Outward reach done (field/standard/user)? (else Universe Collapse)\n"
-        "4. Visual artifact captured & inspected — RASTERIZE via the project's own lib + Read it (or screenshot via run/verify); 'not eyeballed' is NON-PASS. Split: (a) design-capture (headless) vs (b) target-tool render (may need Body) — name the residual (SOUL-F030/F031). "
-        "Rendered ≠ true: if the image backs a content claim, check it against its source "
-        "(the depicted system, a data channel, or a feature-toggled A/B) or name the gap (SOUL-F074).\n"
-        "5. Unfinished business marked (TODO/FIXME/DEBT/HACK)?\n"
-        "REPLY (Body-facing): lead with the ask / next step; place the gate LAST as ONE "
-        "compact line — `— Verify: clean (<anchor>)` or `— Verify: GAP → <specific>` "
-        "(plain-register wording is equally valid: `— Verified: <what ran>` / "
-        "`— Not verified: <what's missing>`). "
-        "A GAP on the PRIMARY artifact (the thing the task exists to produce — code never "
-        "compiled/run, a doc never rendered, a measurement never executed) BLOCKS: obtain "
-        "an executor or stop and hand the Body the gap as a blocking question (A019). "
-        "Expand to the failing check(s) only when a gap is real; do not recite passing "
-        "checks. Full form: operations/completion-gate.md."
+        "[Soul · before you finish] This turn says work is done. (Shown at most once "
+        f"per {COOLDOWN_SECONDS // 60} min in this project.)\n"
+        "Check each of these honestly before ending:\n"
+        "0. Did every check you rely on actually run? A test or script that exists but "
+        "never ran proves nothing.\n"
+        "1. Does it hold for the whole system, not only for the tests you touched?\n"
+        "2. Does every absolute claim rest on a source outside your own work? Say why you "
+        "trust it and what would prove it wrong. A source that exists but is flawed does "
+        "not count.\n"
+        "3. Where it matters, did you check against the world outside the project: the "
+        "field, a standard, the user?\n"
+        "4. If there is something to look at (a page, a chart, a render), did you produce "
+        "it and look at it? Not looked at is not passed. Say what only the user's own tool "
+        "can show. A picture is not proof of what it shows: check it against its source, "
+        "or name the gap.\n"
+        "5. Is unfinished work marked (TODO, FIXME)?\n"
+        "In your reply to the user: lead with the answer or the next step, and end with "
+        "ONE line: `— Verified: <what ran>` or `— Not verified: <what is missing>`. If the "
+        "main thing the task exists to produce was never run (code never run, a document "
+        "never rendered, a measurement never taken), that blocks: run it, or stop and ask "
+        "the user. Go into detail only on a real gap; do not list the checks that passed. "
+        "Details: operations/completion-gate.md."
     )
 
 

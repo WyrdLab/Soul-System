@@ -1,8 +1,8 @@
 # Secret guard — credentials and private names checked when the AI commits (v1)
 
-**Status:** approved design, 2026-10-20 — the Body's grilling session (SOUL-I070
-records the approval; the Body chose to build before the machine move). Ships as
-**experimental** (the Body's decision after the third review, 2026-10-20).
+**Status:** approved design, 2026-10-20 — Soul's owner's grilling session (SOUL-I070
+records the approval; Soul's owner chose to build before the machine move). Ships as
+**experimental** (Soul's owner's decision after the third review, 2026-10-20).
 **Scope:** one hook script shared by Claude Code and Codex, two plain-text name
 lists, additions to `/soul-init`, one operations doc. No contract line.
 
@@ -17,7 +17,7 @@ Claude hook fires at Stop, after the commit. Secret scanning is a solved problem
 (gitleaks, GitHub push protection), so the Soul System wires one in and owns only
 what those miss: AI-written commit text and the owner's private-name lists.
 
-SOUL-175 recorded the Body declining a mechanical forbidden-strings guard in favour
+SOUL-175 recorded Soul's owner declining a mechanical forbidden-strings guard in favour
 of review. That ruling stands for names: names WARN, they never block. Credentials
 block.
 
@@ -32,7 +32,7 @@ Soul-governed projects only (the gate's `_is_soul_project`).~~ — superseded: s
 |---|---|---|---|
 | Credentials in staged changes (commit) or in commits not yet on the remote (push) | `gitleaks git` | all Soul repos | **block** |
 | Credentials in the commit message (commit), and in outgoing commits' and annotated tags' messages (push) — added after the fourth review | `gitleaks stdin` | all Soul repos | **block** |
-| A ref that names a blob or tree (a tag to one, a raw object id): content NOT scanned — after the ninth review, by the Body's decision | — | all Soul repos | NOT checked line |
+| A ref that names a blob or tree (a tag to one, a raw object id): content NOT scanned — after the ninth review, by Soul's owner's decision | — | all Soul repos | NOT checked line |
 | Private names in staged changes, the commit message, or outgoing commits' diffs and messages | the name lists | public Soul repos only | warn |
 | Commit author email on a name list | `git var` identities / outgoing commits' author and committer | public Soul repos only | warn |
 | A name-list file staged for commit | path match | all Soul repos | warn |
@@ -47,7 +47,7 @@ The first build ran the check from `PreToolUse` by parsing the AI's Bash command
 predict what git would commit or push. Two fresh-context reviews broke that prediction
 repeatedly — `cd` inside `( )` or `$( )`, `GIT_DIR` / `--git-dir` / `pushd`, a trailing
 `#` comment, backslash-newline, a quoted `<<EOF`, git aliases, `gh repo create --push`,
-and a time-out that dropped a credential already found. The Body approved replacing
+and a time-out that dropped a credential already found. Soul's owner approved replacing
 prediction with git itself running the check:
 
 - At session start the plugin writes a stable, read-only folder of git hook wrappers
@@ -58,7 +58,7 @@ prediction with git itself running the check:
 - `pre-commit` (and `pre-applypatch`, for `git am`) scans the staged changes,
   `commit-msg` the message, `pre-push` the commits git says it is sending. A credential
   stops git before the repo's own hook runs.
-- Third review (2026-10-20), the Body's decisions: **Codex is an opt-in** — a
+- Third review (2026-10-20), Soul's owner's decisions: **Codex is an opt-in** — a
   `PreToolUse` command rewrite was built and dropped, because Codex's exec policy then
   judges the rewritten script as one command (the owner's own prefix rules stop
   matching) and a POSIX prefix breaks every command on Windows; the owner sets the three
@@ -77,7 +77,7 @@ prediction with git itself running the check:
 - `/soul-init`'s optional hand-commit hook becomes three (`pre-commit`, `commit-msg`,
   `pre-push`), placed in the repo's own hooks folder, never overwriting an existing one.
 
-- Fourth review (2026-10-20), the Body's decisions: **credentials in messages are
+- Fourth review (2026-10-20), Soul's owner's decisions: **credentials in messages are
   scanned** (commit message at `commit-msg`; outgoing commit and annotated tag messages at
   `pre-push`, following tags that point at tags), and **a first push to a new remote keeps
   the block** on old history, with a message that says so. Current rule (sixth and

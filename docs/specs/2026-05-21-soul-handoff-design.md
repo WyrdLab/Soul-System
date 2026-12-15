@@ -1,7 +1,7 @@
 # Soul Handoff — Design Spec
 
 **Date:** 2026-05-21
-**Status:** Direction approved with the Body (grow-own, thin) — spec-first per
+**Status:** Direction approved with Soul's owner (grow-own, thin) — spec-first per
 explore-before-execute; then the `/soul-handoff` command.
 **Topic:** A lightweight, Soul-native session handoff at the context ceiling.
 
@@ -15,7 +15,7 @@ explore-before-execute; then the `/soul-handoff` command.
   where the token-economics bet (SOUL-I005) becomes visible. Carry the structure
   forward so the next session resumes without re-derivation.
 
-## Decision (settled with the Body)
+## Decision (settled with Soul's owner)
 
 1. **Grow-own, not point-to.** The borrowed part (Pocock / generic handoff) is
    trivial; the value is all Soul-specific.

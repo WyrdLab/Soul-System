@@ -6,8 +6,8 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
 
 ## How it goes
 
-1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/init.md` inside the project, so a setting you answered before is not asked again.
-2. A few projects get a short question first: for example, whether to add Soul's line to a `CLAUDE.md` you already have.
+1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/settings.md` inside the project, so a setting you answered before is not asked again. (In older versions the file was `.soul/init.md`; Soul still reads that name and renames the file the next time you run `/soul-init`.)
+2. A few projects get a short question first: for example, whether to use a log of decisions you already keep in another folder.
 3. Then one dialog shows the plan: a line for each setting never answered, saying what it is and what Soul would do. When where Soul's log lives is not settled, that question is in the same dialog.
 4. The dialog asks: "Here is the rest of the setup I'd make. Nothing is written until you say go. What next?"
    - **Use default setup**: Writes the setup shown in the plan.
@@ -36,7 +36,7 @@ To change it later, run `/soul-init revisit record`.
 
 How careful to be about breaking things.
 
-- **Prototype**: Throwaway code to answer a question; nothing is promised to anyone.
+- **Prototype**: Finding out what to build; it may be thrown away or grow, and nothing is promised to anyone.
 - **Pre-release**: Building the real thing; still free to rename, reorganise and delete.
 - **Released**: People rely on it; changes are careful and announced.
 - **Not now (the default)**: Writes nothing; treated as released until you choose.
@@ -96,13 +96,29 @@ To change it later, run `/soul-init revisit history-scan`.
 
 Hand-commit hooks and the history scan are not set up by the default setup; the plan lists them under "Not set up", and **Modify setup** can add them.
 
+## Only keeping notes
+
+A project can keep notes without the rest of Soul. Typing `/soul-capture` in a project that does not use Soul offers *Just keep notes*: the entry is saved in `.soul/`, git ignores that folder, and Soul's rules, checks, secret guard and reminders stay off (`mode: notes` in `.soul/settings.md`). Running `/soul-init` there shows the setup on this page as for a new project. When you accept it, the `mode:` line goes, every entry is kept, and you choose where the log lives. *Not now* changes nothing.
+
+## The secret guard
+
+Soul checks the commits and pushes Claude makes in a project that uses Soul. This is on from the next session after the setup, with no question. To turn it off in one project, run `/soul-init revisit guard`, which asks:
+
+> Should Soul check the commits and pushes Claude makes in this project?
+
+- **Yes, check them**: A password or key stops the commit or push; in a public repo, a name you listed as private gets a warning.
+- **No, not in this project**: Nothing is checked here, by hand-commit hooks either; one line at the start of each session says so. Other Soul settings stay as they are.
+
+`pre-commit install` and `git lfs install` fail inside a session that started with the guard on. After you turn it off they work from the next session on. [How the guard works](../operations/secret-guard.md).
+
 ## Also fixes
 
 Some things need no question: they follow from answers already given, or from what Soul finds in the project. The plan names them on its "Also fixes" line ("Also sets up" in a project new to Soul).
 
-- **The Soul line in CLAUDE.md**: The one line that loads Soul's rules is added to CLAUDE.md (made if missing), or pointed at where Soul is now.
+- **The settings file's name**: Your saved answers move from .soul/init.md to .soul/settings.md. Nothing in the file changes.
+- **Soul's rules file**: Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **Hand-commit hooks**: Hooks you chose before are put back, or pointed at where Soul is now.
-- **The project-notes import**: A line is added so Claude reads the project notes (mind.md).
+- **The project-notes import**: Claude reads the project notes (mind.md) through Soul's rules file. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **The record's git state**: The log is committed, or kept out of git, as your answer says.
 - **Line endings**: Files whose copy here has Windows line endings are rewritten; no commit.
 - **The link to the vault**: A broken link to this project's log in your vault is made again.
@@ -130,4 +146,4 @@ Soul then shows what would move, moving nothing yet, and asks (with the folder y
 
 ## Changing an answer later
 
-Each answer is one dated line in `.soul/init.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `plan:` line is forgotten; answers Soul reads from the project's files stay. The `plan:` line is not a setup question: `/soul-handoff` offers a `plan.md` once and records your answer there. `/soul-init revisit plan` forgets it, and the next handoff you run asks again.
+Each answer is one dated line in `.soul/settings.md`. To be asked again, run `/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with no setting named, every remembered answer but the `guard:`, `mode:` and `plan:` lines is forgotten; answers Soul reads from the project's files stay. The setup does not ask about those three. `/soul-handoff` offers a `plan.md` once and records your answer there: `/soul-init revisit plan` forgets it, and the next handoff you run asks again. `/soul-init revisit guard` asks about the secret guard (above).

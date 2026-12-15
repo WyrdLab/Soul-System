@@ -39,3 +39,25 @@ step changes something; `layout`: `apply` untracks a tracked file it moves into 
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — in a repo inside another Soul project (the
 first parent folder whose `.soul` holds a record), ask once whether that project keeps
 this repo's plan and cursor; recorded as `lead: <path>` or `lead: off`.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at
+`.claude/rules/soul.md`, kept current at session start; no rules line goes into
+`CLAUDE.md` any more, the question about it is gone, and `rules-copy.py migrate`
+replaces a line an older run wrote (only Soul's own; a project's own
+`operations/CLAUDE.md` import stays). Reverses "do not vendor a copy into the project".
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 2) — step 5 adds a capture the
+owner typed before the project was set up, which `/soul-capture` no longer saves by itself.
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 8) — the report of a first setup says
+in one line what the secret guard does; the guard is no longer called experimental.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers move from
+`.soul/init.md` to `.soul/settings.md` (a repair, `init-status.py rename-settings`): the old name read
+like setup instructions. Every Soul tool reads the old name where only that is there, and only
+this skill renames it.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 8) — `/soul-init revisit guard`
+turns the secret guard off in one project (`guard: off`, the owner's ruling). The setup never asks;
+the report of a first setup names the command, and a bare `revisit` keeps the answer.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 2) — a project that only keeps
+notes (`mode: notes`) gets a first setup that keeps its record: nothing is repaired before the owner's
+go, then `init-status.py end-notes` takes the line out.
+**Amended:** 2026-12-14 (for 4.0.0) — says when a Stage block has the rules from before 4.0.0, as an offer.
+**Amended:** 2026-12-15 (for 4.0.0, the owner's ruling Q49) — a root `witness.md` alone no longer turns the
+hooks on; the rules copy does.

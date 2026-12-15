@@ -1,6 +1,6 @@
 ---
 name: soul-prompt
-description: Rewrite a rough shorthand prompt into a well-formed, project-informed one and hand it back as an artifact to copy, edit, or run. Generated in a FRESH context that never saw this conversation, because the working session has already decided what the prompt means and cannot be a neutral reader of it. Invoked by the Body only; never acts on the prompt it produces.
+description: Rewrite a rough shorthand prompt into a well-formed, project-informed one and hand it back as an artifact to copy, edit, or run. Generated in a FRESH context that never saw this conversation, because the working session has already decided what the prompt means and cannot be a neutral reader of it. Started by the user only; never acts on the prompt it produces.
 disable-model-invocation: true
 ---
 
@@ -12,19 +12,22 @@ instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
 `/soul-prompt [--handoff] <rough text>`
 
-The Body writes terse prompts. A terse prompt is usually fine, but it under-names
+The user writes terse prompts. A terse prompt is usually fine, but it under-names
 the things a project already knows — the real file, the ID, the convention that
 makes one obvious-looking choice wrong. This turns the shorthand into a prompt
 that carries those, and hands it back as text to copy, edit, or run.
 
 **The whole design rests on one point: the improver must not be this session.**
-By the time the Body types `/soul-prompt`, the working session has already formed
+By the time the user types `/soul-prompt`, the working session has already formed
 a reading of what they meant. Ask it to restate the prompt and it returns its own
-existing interpretation with better grammar — it cannot surprise the Body, because
+existing interpretation with better grammar — it cannot surprise the user, because
 the surprise is exactly what it already quietly resolved. So the rewrite happens in
 a context that never saw the conversation. What it gets instead is the project's
 doctrine, which is the durable version of the same knowledge and carries none of
 the session's momentum.
+
+**Next to `/soul-restate`:** that one says what the user meant and adds nothing. This one
+turns a request into instructions for an AI and adds facts from the project.
 
 **This is not the multi-agent synthesis SOUL-119 warned off.** That finding is about
 splitting *judgment* across agents and losing it in the merge. Here there is one
@@ -36,27 +39,29 @@ never merged.
 
 1. **Parse the invocation.** Everything after the flags is the rough text, verbatim —
    do not clean it up before passing it on. Typos and fragments are signal about what
-   the Body actually cares about. `--handoff` adds `.soul/handoff.md` to the brief
+   the user actually cares about. `--handoff` adds `.soul/handoff.md` to the brief
    (what is in flight); it is the clean substitute for the conversation, because it is
    a written record rather than this session's live interpretation.
 
 2. **Skip the subagent only for a genuinely mechanical instruction** — one unambiguous
    action on one named target ("add a trailing newline to mind.md"). Reply
    `Clear as written — nothing to resolve. Say go.` and stop. Keep this bar high: when
-   in doubt, spawn. A wasted subagent costs a few thousand tokens; a rewrite the Body
+   in doubt, spawn. A wasted subagent costs a few thousand tokens; a rewrite the user
    needed and did not get costs a whole misdirected task.
 
-3. **Resolve the doctrine paths.** Read the project's root `CLAUDE.md` (small) and take
-   the absolute paths from its import lines — typically `<soul-root>/operations/CLAUDE.md`
-   and a project-local `mind.md`. Pass **paths**, not pasted content: the subagent reads
-   them itself, which keeps them out of this session's context and makes a bad path fail
-   loudly instead of silently. That is the SOUL-F038 lesson applied — an `@`-import into
+3. **Resolve the doctrine paths.** The contract is the project's `.claude/rules/soul.md`
+   (Soul's own copy; in a project not yet re-run through `/soul-init`, the
+   `operations/CLAUDE.md` path in an import line of its `CLAUDE.md`). The Mind is
+   `.soul/mind.md`, or `mind.md` at the project root; many projects have none yet: then
+   leave it out of the brief, and the footer says `no Mind yet`. Make each path absolute.
+   Pass **paths**, not pasted content: the subagent reads them itself, which keeps them out
+   of this session's context and makes a bad path fail loudly instead of silently. That is the SOUL-F038 lesson applied — an `@`-import into
    a foreign context can vanish and get confabulated at ~43%; an explicit `Read` either
    returns the file or errors.
 
-   If the project has no Soul import (a non-Soul project), fall back to whatever project
+   If the project has no contract file (a non-Soul project), fall back to whatever project
    context exists — `CLAUDE.md`, `AGENTS.md`, `README.md` — and say in the reply that the
-   doctrine was not found, so the Body knows the artifact is less informed than usual.
+   doctrine was not found, so the user knows the artifact is less informed than usual.
 
 4. **Spawn ONE subagent** with the brief below. Do not spawn more, and do not answer the
    rough prompt yourself while waiting.
@@ -70,11 +75,12 @@ never merged.
    Verbatim still means verbatim: rendering is the terminal's doing, not yours.
 
 6. **Check the sentinel.** The artifact ends with a footer naming the Mind's
-   last-distilled date. If it is missing or wrong, the doctrine did not arrive — say so
+   last-distilled date, or `no Mind yet` when the brief named no Mind. If it is missing or
+   wrong, the doctrine did not arrive — say so
    plainly and offer to re-run, rather than passing off an uninformed rewrite as an
    informed one.
 
-7. **Stop.** Do not begin the work. If the Body says go, run the artifact as the prompt —
+7. **Stop.** Do not begin the work. If the user says go, run the artifact as the prompt —
    at that point they have approved it, and execution by this session is fine.
 
 ## The brief
@@ -87,17 +93,17 @@ no conversation to fall back on, which is the point.
 > as someone already decided it should be read.
 >
 > **First, read these files** with the Read tool — they are this project's doctrine:
-> `<contract path>`, `<mind path>`<, `.soul/handoff.md` if `--handoff`>. If any read
+> `<contract path>`<, `<mind path>` if there is one><, `.soul/handoff.md` if `--handoff`>. If any read
 > fails, stop and report which one; do not proceed on a guess.
 >
 > **The rough prompt, verbatim:** `<rough text>`
 >
-> **Your job:** return the prompt the Body should have written, given what the doctrine
+> **Your job:** return the prompt the user should have written, given what the doctrine
 > says about this project. Name the real files, IDs, and conventions that bear on the
 > task. Surface a convention that would make an obvious choice wrong.
 >
 > **Preserve intent — improve specificity, not scope.** The commonest way this goes
-> wrong is adding tasks the Body never asked for: a research step, an approval gate, a
+> wrong is adding tasks the user never asked for: a research step, an approval gate, a
 > refactor "while we're in there." If you think something is missing, it goes in
 > `Assumed` as a question, never into the task as an instruction. A rewrite that grows
 > the job is not an improvement, it is a different request.
@@ -148,12 +154,12 @@ prevent.>
   matters.>
 
 **Assumed:**
-- <anything guessed, and any addition the Body did not ask for, phrased so it can
+- <anything guessed, and any addition the user did not ask for, phrased so it can
   be corrected in a few words. This is the honesty channel — an assumption that
-  only lives in the task text is a decision made on the Body's behalf without
+  only lives in the task text is a decision made on the user's behalf without
   telling them.>
 
-[doctrine: <the Last-distilled date from the Mind you read>]
+[doctrine: <the Last-distilled date from the Mind you read, or "no Mind yet" if you were given none>]
 ```
 
 ## What not to do
@@ -164,7 +170,7 @@ prevent.>
   contamination — see the framing above.
 - Do **not** pass the conversation into the brief. If the subagent needs project state,
   that is what `--handoff` is for.
-- Do **not** edit or improve the returned artifact. Print it verbatim; the Body edits it.
+- Do **not** edit or improve the returned artifact. Print it verbatim; the user edits it.
 - Do **not** let the subagent explore the record. The guard in the brief is the load-
   bearing line for cost.
 

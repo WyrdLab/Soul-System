@@ -47,7 +47,7 @@ artifact) IS an instance of the larger principle (rules > descriptions).
   3. **Generation couples with retirement.** The Distiller ships with the four
      shrinkage-invariant checks AND the six failure-mode guards from creation.
      Default-deny growth.
-  4. **The Body owns curation.** `/soul-distill` produces a draft Mind update;
+  4. **The owner owns curation.** `/soul-distill` produces a draft Mind update;
      never auto-commits. Mirrors `/soul-skill`'s draft-for-curation pattern.
   5. **Reproduction is the success measure.** The Mind is *for* enabling agents to
      produce coherent next-work reading it alone (+ seed). If that test fails, no
@@ -129,7 +129,7 @@ the rule; the cited record carries the specifics.
 
 ## Distiller cadence
 
-**On-demand MVP** via `/soul-distill`. Body invokes when the accumulating record
+**On-demand MVP** via `/soul-distill`. The owner invokes when the accumulating record
 warrants compression. Rule #2 (default simplicity) and Rule #4
 (generation-couples-with-retirement) argue against auto-fire until manual cadence
 proves insufficient.
@@ -186,7 +186,7 @@ Every fire, before producing the draft:
    Phrase-check: "X is true" = description (prune); "do Y when Z" or "prefer Y
    over Z because…" = generator (keep).
 4. **Growth check.** Compare Mind size to the previous distill. **Mind must
-   shrink or stay the same.** Growth = Distiller failed its job; flag to Body
+   shrink or stay the same.** Growth = Distiller failed its job; flag to the owner
    for explicit sign-off ("I am consciously expanding because…"). Default-deny.
 
 A deeper test — **reproduction-fidelity sampling** — deferred to deployment: take
@@ -236,7 +236,7 @@ positive on ≥2 of 3.
 1. **`commands/soul-distill.md`** — on-demand slash command. Mirrors `/soul-skill`:
    reads witness + ideas + findings + amendments + existing `mind.md`; applies
    four-buckets-plus-residual schema; runs the 4 shrinkage checks; runs the 6
-   failure-mode guards; produces a draft mind.md update for Body curation; never
+   failure-mode guards; produces a draft mind.md update for owner curation; never
    auto-commits.
 2. **The Soul System repo's own `mind.md`** — seeded from the Tier 1 candidate,
    pruned of inspection sections (bias warning, self-assessment, Tier framing).
@@ -265,7 +265,7 @@ positive on ≥2 of 3.
    for drift, force-fit, residual changes.
 2. **Run the 2–3 question deployment A/B** from the acceptance criteria.
 3. **Dogfood on a second project.** Strongest candidate: REF-03 (SOUL-064 already
-   harvested its doctrine; the Body knows the project). Emissary test against a
+   harvested its doctrine; the owner knows the project). Emissary test against a
    different domain (UE/Unreal vs Soul-meta).
 4. **Update SOUL-I026 status** based on results (Built / Built-with-residual /
    Retired-after-trial).
@@ -301,11 +301,11 @@ positive on ≥2 of 3.
 
 ---
 
-**Source:** Built by the Body + Council through the SOUL-I026 brainstorm flow.
+**Source:** Built by Soul's owner + Council through the SOUL-I026 brainstorm flow.
 Necessity-first discipline (Tier 1 → Tier 2 → Tier 3) was the structuring
 choice; the lens-layer design crystallized from Tier 2's doctrine-vs-obligation
 split evidence. **Reinforced by:** Kolmogorov complexity / MDL (Rissanen),
 constitutional-AI rules-over-examples, SOUL-033 description budget evidence,
 the amendment-process analogy (system-level Mind-work exists; this is the
 project-level analog). **Shapes:** the entire spec. **Adopted:** 2026-05-26
-(spec). **Status:** draft pending Body review → implementation via writing-plans.
+(spec). **Status:** draft pending Soul's owner's review → implementation via writing-plans.

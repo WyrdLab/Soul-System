@@ -91,7 +91,7 @@ def main():
         return stamp(args.stamp[0], int(args.stamp[1]), args.stamp[2])
     # Every project record in this machine's vault is read directly, so a project
     # that moves folders or lives on another computer needs no registry line
-    # (the Body, 2026-11-06). PROJECTS.txt lists only projects outside the vault.
+    # (Soul's owner, 2026-11-06). PROJECTS.txt lists only projects outside the vault.
     paths = []
     vault = _vault()
     pdir = os.path.join(vault, "projects") if vault else None

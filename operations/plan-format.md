@@ -1,12 +1,12 @@
 # The Plan
 
-`plan.md` holds the work the Body has accepted that spans more than one session:
+`plan.md` holds the work the owner has accepted that spans more than one session:
 what is in hand now, what comes next and in what order, and what waits. It is an
 optional record store, beside `witness.md` and `ideas.md`. **Soul's plan is the
 `plan.md` beside `witness.md`:** `.soul/plan.md` when the record is in `.soul/`, the
 root `plan.md` when the record is at the root (the older layout). A `plan.md`
 anywhere else is never Soul's: a project whose record is in `.soul/` may keep its own
-`plan.md` at the root, and Soul never reads or edits it (v3.19.0; the Body, Q35).
+`plan.md` at the root, and Soul never reads or edits it (v3.19.0; Soul's owner, Q35).
 With no `witness.md` yet, the tools look in `.soul/`, then the root. The vault tool
 (`tools/vault.py`) does not move it: a `plan.md` stays where it is when a project's
 record moves into a vault (v3.15.0 scoped check: listing it there raised false "two
@@ -14,7 +14,7 @@ copies" stops). A root-layout project that moves its record into the vault moves
 `plan.md` with it (`--also plan.md`), or the plan is no longer beside `witness.md`.
 The witness log says what happened; the plan says what is still to do.
 
-**When it exists.** A session creates it when the Body accepts work that spans
+**When it exists.** A session creates it when the owner accepts work that spans
 sessions or asks for a plan, or says yes to `/soul-handoff`'s one-time offer (see
 [the `plan:` line](#the-plan-line)). No skill creates one unasked: the offer is the
 asking. A project with no `plan.md` works as before.
@@ -87,7 +87,7 @@ A section may be empty. Next is in order: the first item is the one to do next.
   words, matched exactly: `Todo`, `Doing` (open); `Deferred` (waiting); `Done`,
   `Dropped` (closed). `Deferred` and `Dropped` carry the reason as the note.
 - **The note** after the status word, set off by a comma, says what the item is
-  waiting on, or why it was set aside: `Todo, waits on the Body`.
+  waiting on, or why it was set aside: `Todo, waits on the owner`.
 - **`after:`** names the items that must finish first, or `—`.
 - **`source:`** says where the item came from: a witness id, an idea id, a file
   and section. **`detail:`** points at a longer plan, usually in `.ai/plans/`.
@@ -122,7 +122,7 @@ cursor carries a `PLAN:` pointer to the file for as long as it exists.
     it replaces.
   - A replacement you only infer (nothing ever said the old decision was dropped) is
     not marked: note it on the open plan item it affects, or in the cursor if there
-    is none, and ask the Body.
+    is none, and ask the owner.
   These forms came from SIM-LAB's move to this shape (its upstream note, 2026-12-07):
   19 of its 20 replaced decisions were part of a larger entry, most named in words,
   not by number, and it wrote three spellings of the mark and shortened ids. One
@@ -130,12 +130,13 @@ cursor carries a `PLAN:` pointer to the file for as long as it exists.
 
 ## The `plan:` line
 
-`.soul/init.md` keeps the project's remembered setup answers, one dated line each
-(the `upkeep:` line lives there too). A `plan:` line there says what the project does
+`.soul/settings.md` keeps the project's remembered setup answers, one dated line each
+(the `upkeep:` line lives there too). Until 4.0.0 it was `.soul/init.md`; a project where
+`/soul-init` has not run since still has that name, and every tool reads it. A `plan:` line there says what the project does
 about a plan. It takes three forms:
 
 - **No line:** `/soul-handoff` offers a `plan.md` once, when the cursor carries open
-  work into the next session and no plan exists — only in a handoff the Body runs,
+  work into the next session and no plan exists — only in a handoff the owner runs,
   never in an automatic refresh or a headless run.
 - **`plan: off`:** this project keeps no plan. No offer.
 - **`plan: <path or link>`:** the plan lives outside Soul (a `ROADMAP.md`, a tracker
@@ -145,20 +146,20 @@ about a plan. It takes three forms:
 
 Record it with `python3 <root>/tools/init-status.py record . plan <value>` (`<root>`
 is the Soul System's folder). `/soul-init` never asks it; `/soul-handoff` records the
-Body's answer to its offer, or the Body sets it by hand.
+owner's answer to its offer, or the owner sets it by hand.
 
 **Changing or undoing it.** To change the line, record the new value:
 `python3 <root>/tools/init-status.py record . plan '<x>'` (quoted: a link with `&` is
 cut short otherwise), or `... record . plan off`. To forget it, run
-`/soul-init revisit plan`: the line goes, and the next handoff the Body runs offers a
+`/soul-init revisit plan`: the line goes, and the next handoff the owner runs offers a
 plan again. A bare `/soul-init revisit` (no setting named) keeps the line: it is not
 one of `/soul-init`'s questions, and forgetting it would re-arm the offer unseen
 (v3.19.0).
 
 **A moved outside plan.** A `plan:` value with no `://` is a file path, read from the
-project root. When it is not there, `/soul-handoff` asks the Body once where the plan
+project root. When it is not there, `/soul-handoff` asks the owner once where the plan
 went and records the answer (the new path or link, or `off`); in a refresh the upkeep
-hook started, a headless run or with the Body away, it asks nothing and names the
+hook started, a headless run or with the owner away, it asks nothing and names the
 missing path in the cursor's OPEN GATES. A link is never fetched or checked.
 `init-status.py status` marks a missing path too (`missing` in its JSON, "(not found)"
 on its screen), where the line shows as the "plan.md setting" (v3.19.0).
@@ -168,9 +169,9 @@ on its screen), where the line shows as the "plan.md setting" (v3.19.0).
 Some projects are an umbrella: one repo (the **lead**) holding other repos (the
 **inner** repos, as git submodules or repos added inside it), each with its own `.soul`
 record. One session in the lead works across all of them, so the plan and the handoff
-cursor are kept only in the lead's record (SOUL-I107; the Body, Q45–Q49 and Q52).
+cursor are kept only in the lead's record (SOUL-I107; Soul's owner, Q45–Q49 and Q52).
 
-An inner repo says so with a `lead:` line in its `.soul/init.md`: `lead: ..` (a path
+An inner repo says so with a `lead:` line in its `.soul/settings.md`: `lead: ..` (a path
 relative to the inner repo, or absolute; `~` is the home folder), or `lead: off` when
 it keeps its own. `/soul-init` asks it once, when a parent folder holds a Soul record.
 A session started inside the inner repo then gets a session-start line naming the
@@ -190,18 +191,18 @@ The steps `/soul-handoff`'s offer and the generic brief both follow.
 
 **Already a `plan.md` beside `witness.md`?** Do not gather or write it again: run
 `python3 <root>/tools/plan-status.py .`, fix what it flags (stale statuses, a Done item
-still listed), and show the Body Now and Next (SIM-LAB's note, 2026-12-08: the prompt
+still listed), and show the owner Now and Next (SIM-LAB's note, 2026-12-08: the prompt
 named three cases and not this one, and a literal reading would write the plan anew).
 
 1. **Gather the open work:** the cursor's NEXT STEP and its open gates and items;
    the open witness entries (`python3 <root>/tools/witness-status.py .`); the ideas
-   the Body has accepted for work (`python3 <root>/tools/ideas-status.py .`); the
+   the owner has accepted for work (`python3 <root>/tools/ideas-status.py .`); the
    files in `.ai/plans/` and any other plan files.
 2. **Write `plan.md`** beside `witness.md`: one item per effort. Each follow-up from
    a review is its own item, with its source. A detailed plan file is linked by
    `detail:`, not copied.
 3. **Check it:** `python3 <root>/tools/plan-status.py .`, and fix what it flags.
-4. **Ask the Body to accept it.** Show them Now and Next (the plan-status output).
+4. **Ask the owner to accept it.** Show them Now and Next (the plan-status output).
    The plan holds accepted work, so it is not final until they say yes. A **no**:
    delete the draft `plan.md` (an unaccepted plan left on disk would be read as
    accepted work), then ask once whether to record `plan: off`.
@@ -226,7 +227,7 @@ in words gets this block (through `/soul-next`): what was done since the window 
 marked `◀ here`), every Next item with what it waits on, counts for Later and for
 Deferred and dropped, and the open follow-ups with how many were added and closed in
 the window (`· growing` when more came than went). The wait is the item's status note
-(`Todo, waits on the Body`), else the `after:` ids not yet Done or Dropped. The window
+(`Todo, waits on the owner`), else the `after:` ids not yet Done or Dropped. The window
 starts 7 days back, or at `--since YYYY-MM-DD`; what was done is read from the plan's
 git history (a plan younger than the window counts from its first commit), so a plan
 outside git shows the rest and says the history is missing. `/soul-next` opens with

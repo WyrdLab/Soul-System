@@ -94,7 +94,7 @@ class CodexEvents(unittest.TestCase):
             cursor.parent.mkdir()
             cursor.write_text("Keep the next step here.\n")
             self.assertIn("Before other work, re-read .soul/handoff.md.", context())
-            (cursor.parent / "init.md").write_text("upkeep: off\n")
+            (cursor.parent / "settings.md").write_text("upkeep: off\n")
             self.assertNotIn("Context was compacted.", context())
             self.assertEqual(cursor.read_text(), "Keep the next step here.\n")
             guard.assert_not_called()
@@ -128,7 +128,7 @@ class CodexEvents(unittest.TestCase):
         code, out, err = self.stop()
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
-        self.assertIn("Verify the verifier", err)
+        self.assertIn("Did every check you rely on actually run?", err)
         event = json.loads((self.project / ".soul/events.jsonl").read_text())
         self.assertEqual(event["genaisessionid"], "session-a")
         self.assertEqual(event["type"], "soul.gate.completion.flagged")
@@ -154,7 +154,8 @@ class CodexEvents(unittest.TestCase):
         self.edit()
         other = self.root / "other"
         other.mkdir()
-        (other / "witness.md").touch()
+        (other / ".soul").mkdir()
+        (other / ".soul" / "witness.md").touch()
         self.data["cwd"] = str(other)
         self.assertEqual(self.stop()[0], 0)
 

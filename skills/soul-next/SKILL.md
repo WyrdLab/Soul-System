@@ -1,6 +1,6 @@
 ---
 name: soul-next
-description: "Refresh the task tracker against the durable records, then present a tiered list of likely next options (now / next / later) and report what Mind upkeep ran or what waits for the Body. The forward-momentum guardrail — surfaces grounded next steps so the agent doesn't invent direction and the Body doesn't have to ask. Also use when the Body asks where the plan stands (\"where are we in the plan?\"): with a plan.md, the reply opens with tools/plan-status.py --summary."
+description: "Refresh the task tracker against the project's record, then present a tiered list of likely next options (now / next / later) and report what Mind upkeep ran or what waits for the user. It surfaces grounded next steps so the AI does not invent direction and the user does not have to ask. Also use when the user asks where the plan stands (\"where are we in the plan?\"): with a plan.md, the reply opens with tools/plan-status.py --summary."
 ---
 
 # /soul-next — refresh the tracker, show what's next
@@ -9,8 +9,12 @@ description: "Refresh the task tracker against the durable records, then present
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
+
 The forward guardrail (pairs with `/soul-explain` as present↔next): surface where to go
-next, grounded in the durable records, so the agent doesn't invent direction and the Body
+next, grounded in the durable records, so the agent doesn't invent direction and the user
 doesn't have to ask (SOUL-I010 / proactive-next-steps). The harness task list goes stale
 across sessions; this reconciles it with reality and emits a tiered next-options view.
 
@@ -31,7 +35,8 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    `plan.md` anywhere else is the project's own)? Run `python3 <root>/tools/plan-status.py . --summary` (the block
    step 3 opens with) and `python3 <root>/tools/plan-status.py . --json` (its flags).
    If it cannot read the file, read the file. **A `lead: <path>` line** in
-   `.soul/init.md` (not `off`): the plan is the lead repo's, so run both with `<path>`
+   `.soul/settings.md` (`.soul/init.md` in a project not yet renamed; the same wherever this
+   skill names the file), not `off`: the plan is the lead repo's, so run both with `<path>`
    in place of `.` (SOUL-I107). With a plan or
    without, run `python3 <root>/tools/witness-status.py .` for the witness entries
    still Open; if it reads no entries (another layout), skip its line in step 3.
@@ -42,14 +47,14 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    when the cursor refreshes (SOUL-A032), so this step reports rather than reminds:
    - **Major changes waiting** — a `.ai/distill/mind-held-<date>.md`: one Now-tier
      line, *"Mind: N changes wait for your yes — <short names> (.ai/distill/<file>)"*.
-   - **It ran today** (a `mind: auto-distill (minor)` commit, or the stamp is today):
-     one Later-tier line, *"Mind refreshed today: <what changed>"*.
+   - **It ran today** (the stamp is today, or `.ai/distill/` holds a
+     `mind-before-<today>*.md`): one Later-tier line, *"Mind refreshed today: <what changed>"*.
    - **Due but not run** — the growth signal is met (≈15+ new witness entries, or a
-     finding closed or an amendment accepted since the stamp): with `upkeep: off` in
-     `.soul/init.md`, surface **"consider re-distilling the Mind (N new since last
+     finding closed or an amendment accepted since the stamp): with `upkeep: off` or
+     `mode: notes` (the project only keeps notes) in `.soul/settings.md`, surface **"consider re-distilling the Mind (N new since last
      distill) → `/soul-distill`"** as a Next-tier item, as before. Otherwise the
      Next-tier line is *"Mind due (N new) — it runs at the next cursor refresh"*; run
-     it now only if the Body asks.
+     it now only if the user asks.
    Nothing to report: no line. In MODEL-LIB the reminder said "distill due" two days
    running and nothing ran (SOUL-235) — the reason the reminder became a report.
 
@@ -66,7 +71,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    registered adopting projects' `upstream.md` files that carry no `**Mined:**`
    line. If the total is non-zero, surface ONE Later-tier line: *"N unmined upstream
    notes across M projects → mining pass."* Nothing more — no per-project breakdown
-   unless the Body asks.
+   unless the user asks.
 
    **In any other project, this step does not exist.** Do not count, do not mention
    `upstream.md`, do not report a backlog. That reporting fired in the adopting
@@ -79,13 +84,13 @@ across sessions; this reconciles it with reality and emits a tiered next-options
    - **Now** — in-flight or immediate.
    - **Next** — ripe; earns doing soon (the distill prompt lands here when due).
    - **Later** — parked, trigger-gated, or awaiting evidence.
-   **With a plan, the reply opens with its summary** (the Body, 2026-12-08, SOUL-I098
+   **With a plan, the reply opens with its summary** (Soul's owner, 2026-12-08, SOUL-I098
    round 3: "B"): the `--summary` text as the tool prints it, in a code block — what
    was done lately, Now, Next with what each item waits on, counts for the rest, and
-   whether the follow-ups are piling up. A plan the Body accepted is the order of work
+   whether the follow-ups are piling up. A plan the user accepted is the order of work
    (2026-12-07), so the tiers below the block neither rebuild nor repeat it:
    - **Now** and **Next** — no plan items (the block shows them), and no follow-ups
-     one by one (the block's side-work line counts them; list them only when the Body
+     one by one (the block's side-work line counts them; list them only when the user
      asks). They keep everything else they would hold without a plan: the Stage
      line, step 2's Mind lines in the tiers step 2 gives them, and the plan's flags as
      one Next-tier line: *"Plan: N flags — <what they are> → fix at the next
@@ -94,7 +99,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
      as without a plan: the open ideas, the Later lines of steps 2 and 2b (the Mind refreshed
      today, the upstream backlog).
    Without a plan, build the tiers as before. **A plan kept outside Soul** (a
-   `plan: <path or link>` line in `.soul/init.md`, and no `plan.md`): build the
+   `plan: <path or link>` line in `.soul/settings.md`, and no `plan.md`): build the
    tiers as without a plan, plus one line at the top of Now naming where the plan
    lives — *"Plan: kept outside Soul at <path or link>"*. Do not fetch a link
    (SOUL-I101). Either way, when `witness-status.py`
@@ -118,7 +123,7 @@ across sessions; this reconciles it with reality and emits a tiered next-options
 
 4. **Tag by value/effort** where it helps. Keep it skimmable.
 
-5. **Recommend the single best next move** — but do not start it. The Body chooses.
+5. **Recommend the single best next move** — but do not start it. The user chooses.
 
 ## What not to do
 

@@ -1,6 +1,6 @@
 ---
 name: soul-handoff
-description: Write a thin Soul-native handoff cursor (.soul/handoff.md) so the next session resumes without re-deriving state. Flushes volatile state into the durable records first; leans on /compact for the prose recap.
+description: Write a thin Soul-native handoff file (.soul/handoff.md) so the next session resumes without re-deriving state. Flushes volatile state into the durable records first; leans on /compact for the prose recap.
 ---
 
 # /soul-handoff — hand off to the next session
@@ -8,6 +8,10 @@ description: Write a thin Soul-native handoff cursor (.soul/handoff.md) so the n
 **Codex:** Read [the host integration](../../operations/codex.md) before
 following this workflow. Its Codex procedures replace Claude-specific loading,
 instruction-file, tool, and invocation mechanics; the shared workflow follows.
+
+**Windows without WSL:** in the Bash tool, run every `python3 <root>/tools/x.py …` below as
+`sh <root>/tools/py.sh tools/x.py …`. Plain `python3` there is usually a Microsoft Store
+placeholder.
 
 Produce a thin handoff **cursor** so a fresh session resumes where this one left off —
 without re-deriving the abstraction layer, open gates, or witness state. The durable
@@ -44,9 +48,11 @@ at least half the step or 50,000 tokens, whichever is higher, came between the l
 write and the summary: one minutes after a refresh asked for a second with almost
 nothing new (an adopting project's upstream note, 2026-11-16). A
 count of commits was not used: "some agents/processes commit a lot and others not so
-much" (the Body). It stays quiet in a project with no cursor yet, and when
-`.soul/init.md` holds `upkeep: off` (the owner's opt-out, asked once by
-`/soul-init`). The hooks are Claude Code's; elsewhere (Codex), refresh it unasked
+much" (Soul's owner). It stays quiet in a project with no cursor yet, and when
+`.soul/settings.md` (`.soul/init.md` in a project not yet renamed; the same wherever this
+skill names the file) holds `upkeep: off` (the owner's opt-out, asked once by
+`/soul-init`) or `mode: notes` (the project only keeps notes: wherever this skill says
+`upkeep: off`, that counts as it). The hooks are Claude Code's; elsewhere (Codex), refresh it unasked
 after a summary or a long stretch of work. A run that started itself does every step
 below, then reports in step 5.
 
@@ -67,7 +73,7 @@ pre-run cursor names that path (in NEXT STEP or OPEN GATES), so a later
 
 ## What to do
 
-**A repo inside a lead repo (SOUL-I107).** If `.soul/init.md` has a `lead: <path>`
+**A repo inside a lead repo (SOUL-I107).** If `.soul/settings.md` has a `lead: <path>`
 line (not `off`), this repo's plan and cursor are the lead's. Say so in one line.
 Below, `<lead>` is that path, else `.`: the plan and the cursor are the lead's (no
 `plan.md` offer here), and step 2 updates `<lead>/.soul/handoff.md` — never a new
@@ -85,13 +91,13 @@ own record, as always.
      not captured in `ideas.md` (minimal)? Capture it through `/soul-capture`
      (id scan, re-read-verify): **append it at once, with no mark — it counts as
      accepted** (*Who fires this* there). Do not hold it for a go: this step usually
-     runs as the Body leaves, and the cursor's old content is replaced, so a held draft
+     runs as the user leaves, and the cursor's old content is replaced, so a held draft
      is discarded (F065).
    - **A plan exists** (`plan.md` beside `witness.md`: `.soul/plan.md` when the
      record is in `.soul/`, the root `plan.md` when it is at the root; the accepted work
      that spans sessions, format in `<root>/operations/plan-format.md`)? A `plan.md`
      anywhere else is the project's own file: never Soul's plan, never edited here
-     (v3.19.0; the Body, Q35). Update it now,
+     (v3.19.0; Soul's owner, Q35). Update it now,
      after the capture above and before the cursor: each item's status word; new
      follow-ups from reviews, each with its source; a Done item removed only after
      its witness entry exists (name that entry's id in the commit or cursor if
@@ -105,31 +111,31 @@ own record, as always.
      `python3 <root>/tools/plan-status.py <lead>` and fix what it flags; if it cannot
      read the file, read it yourself. SIM-LAB's trial plan went stale within hours
      when nothing in the handoff touched it (its upstream note, 2026-12-07).
-     **No `plan.md`:** read the `plan:` line in `.soul/init.md` ([the `plan:`
+     **No `plan.md`:** read the `plan:` line in `.soul/settings.md` ([the `plan:`
      line](../../operations/plan-format.md#the-plan-line)). Never create a plan
      unasked: the offer below is the asking, and once answered it is not asked again
-     (SOUL-I101; the Body, 2026-12-07).
+     (SOUL-I101; Soul's owner, 2026-12-07).
      - `plan: off` → skip this.
      - `plan: <path or link>` → the plan is kept outside Soul. The cursor's `PLAN:`
        names it, marked as outside; skip the update. Soul never edits that plan.
        A value with no `://` is a path: check it exists from the project root, with
        a leading `~` written as `$HOME` and the path in double quotes (`test -e
        "$HOME/notes/roadmap.md"`; single quotes keep `~` literal, and an existing plan
-       then reads as missing every time). Missing → ask the Body once where the plan went, and
+       then reads as missing every time). Missing → ask the user once where the plan went, and
        record the answer: `python3 <root>/tools/init-status.py record . plan '<x>'`,
        or `... record . plan off`. **Not now** (below) → ask nothing; name the missing
        path in the cursor's OPEN GATES. A link is never fetched or checked (v3.19.0;
-       the Body, Q36).
+       Soul's owner, Q36).
      - **No `plan:` line, and the cursor about to be written carries open work into
-       the next session** → ask the Body once, one question: start a `plan.md`?
+       the next session** → ask the user once, one question: start a `plan.md`?
        **Yes** → build it now by plan-format.md's "Starting a plan in an existing
-       project" (the Body accepts it in its step 4). **No** → record it:
+       project" (the user accepts it in its step 4). **No** → record it:
        `python3 <root>/tools/init-status.py record . plan off`. **"It lives
        elsewhere: <x>"** → `python3 <root>/tools/init-status.py record . plan '<x>'` (quoted: a link
        with `&` is cut short otherwise).
        **Not now** — a refresh the upkeep hook started, a headless run (`claude
-       -p`), or the Body has left → ask nothing and record nothing; offer at the
-       next handoff the Body runs themselves (the Body, 2026-12-07: an automatic
+       -p`), or the user has left → ask nothing and record nothing; offer at the
+       next handoff the user runs themselves (Soul's owner, 2026-12-07: an automatic
        refresh must not end their turn with a question that can start a large
        plan build).
    - **Close the witness entries this session resolved:** edit each one's `STATUS`
@@ -145,12 +151,12 @@ own record, as always.
      or not, the ones just added here included — in the cursor's `NEW ENTRIES` field
      (step 2); step 5 names them in one line. Every one, so the list is the same
      whoever reads it and still holds after an unattended run. Nothing is scanned
-     for and nothing waits for an answer: the Body's no is the only thing that
+     for and nothing waits for an answer: the user's no is the only thing that
      changes an entry (`/soul-capture`).
 
      **Why no mark (SOUL-A031, from SOUL-I085):** entries used to be appended
      marked `unconfirmed` and ratified one by one later — an extra step and an
-     extra commit each. The Body: "should be autoratified with opt out. this way it
+     extra commit each. Soul's owner: "should be autoratified with opt out. this way it
      isn't an extra commit or extra step."
    - Is the task tracker current? Update it.
    - Any counter-default fence relied on this session? Verify its **force** — the incident
@@ -168,15 +174,15 @@ own record, as always.
    tracked files, never the record, which is private under `.soul/`; never
    "the witness log uses `SOUL-###`", which reads true in adopting projects too. If
    so there is no upstream: a system lesson goes in through `/soul-capture witness`,
-   appended as in step 1 (or `/soul-capture finding` if the Body graduates it). Skip
+   appended as in step 1 (or `/soul-capture finding` if the user graduates it). Skip
    the rest of 1b, and never create an `upstream.md` here (SOUL-187).
 
    **The test is a lookup, not a judgement: name the file that would change.**
-   The surface is small and you can read it — your `CLAUDE.md` imports the contract
-   from the installed plugin, and the rest of it sits beside that path: the contract
-   `operations/CLAUDE.md`, every `skills/*/SKILL.md`, a doc in `operations/` or
-   `docs/` (witness-log format, completion gate, …), a `tools/*` helper, and the
-   hooks `hooks/pre-completion-verify.py`, `upkeep.py`, `secret-guard.py` and
+   The surface is small and you can read it in the installed plugin, two levels above
+   this skill's base directory: the contract `operations/CLAUDE.md` (your project's
+   `.claude/rules/soul.md` is a copy of it), every `skills/*/SKILL.md`, a doc in
+   `operations/` or `docs/` (witness-log format, completion gate, …), a `tools/*` helper,
+   and the hooks `hooks/pre-completion-verify.py`, `upkeep.py`, `secret-guard.py` and
    `codex.py`. Name one of those, or it is not upstream,
    however sharp the lesson. (The docs and `tools/*` entries were added after three
    notes in mining pass 2 correctly named an operations doc the old list left out —
@@ -188,9 +194,8 @@ own record, as always.
    engineering lessons with no Soul file to change.** (b) The lookup fails the other
    way too: `operations/CLAUDE.md` is a plausible answer to almost any
    doctrine-shaped lesson, so naming it is not enough — say what in it would change.
-   And if you are running under `claude -p`, where cross-project imports fail
-   silently and get confabulated (F038), you cannot see the surface at all: say so
-   rather than naming a file you did not read.
+   And if you cannot open that folder (a confined or headless run), you cannot see the
+   surface at all: say so rather than naming a file you did not read.
 
    **If it passes:** append it to `upstream.md` (beside `witness.md`; create the
    file if absent), in the project's own words, under a dated `### ` heading. Do
@@ -226,7 +231,9 @@ own record, as always.
    `/soul-distill` now — by itself, at most once a day, and not with
    `upkeep: off` (then name it as due in step 5 instead). It applies its minor
    changes and holds its major ones; its one line joins step 5's report, and held
-   changes go in OPEN GATES.
+   changes go in OPEN GATES. No `mind.md` yet and about 15+ witness entries in all: run
+   `/soul-distill` the same way to draft the first one, which is always held for the
+   user's yes.
 2. **Update `.soul/handoff.md` in place — one cursor, never appended to** (create
    `.soul/` if missing). Edit only the fields that changed (the Edit tool); rewrite the
    whole file with Write only when most of it changes or there is no cursor yet. Either
@@ -244,7 +251,7 @@ own record, as always.
    hours ahead, two on a day not yet come (SENSOR-BED's upstream note, 2026-12-01).
    ```
    # Handoff cursor — [date, from the clock]
-   NEXT-SESSION FOCUS: [from the argument, if given; the Body's own words for a topic
+   NEXT-SESSION FOCUS: [from the argument, if given; the user's own words for a topic
                         are quoted with what they referred to, or "referent
                         unknown — ask" (step 3)]
    WHERE WE ARE:       [one short paragraph — no count that goes stale; write the
@@ -269,7 +276,7 @@ own record, as always.
                        tool) [read]
      - tasks:          [open task ids / subjects] [read|inherited]
      - specs/ADRs:     [relevant paths] [read|inherited]
-     - debrief:        newest line of .ai/debriefs/INDEX.md, if any [read]
+     - debrief:        newest page in .soul/debriefs/, if any [read]
    SUGGESTED ROLES / SKILLS: [for the next session]
    ```
 
@@ -306,12 +313,12 @@ own record, as always.
      up". Exit 2 with `NOT PUSHED`: committed in the vault, safe on this machine, not on
      the server — say why (its line names it: a conflict, a file in use, something
      staged, no upstream, a refused push). Then merging is a deliberate step — the
-     Body's, or a session's when no other session is writing in the vault, with the
+     user's, or a session's when no other session is writing in the vault, with the
      commands that line names (never stash, autostash, rebase or reset: SOUL-234) —
      then sync again. Any other exit 2 (no `NOT PUSHED` in its line): nothing was
      committed; report its line. Exit 4: a running sync holds the lock — nothing is
      committed; say so, and sync again once it finishes. Or the lock "looks stale" —
-     give the Body its removal step word for word (remove that file once they have
+     give the user its removal step word for word (remove that file once they have
      checked no git runs in the vault); never remove it yourself.
      The merge is not part of the handoff. Three adopting projects and this repo hit
      the error (mining pass 3, SOUL-233/234).
@@ -339,15 +346,15 @@ own record, as always.
 
    **CARRY FORWARD anything still owed.** Before writing, read the OLD cursor and
    move any unfinished obligation into the new one — an open gate, a NEXT STEP
-   obligation, a `[inherited]` pointer not yet expired, a Body call still
+   obligation, a `[inherited]` pointer not yet expired, a user call still
    unanswered. (`NEW ENTRIES` is never carried: it is written fresh for each cursor,
-   and an entry needs nothing from the Body to stay. An old cursor's `UNCONFIRMED`
+   and an entry needs nothing from the user to stay. An old cursor's `UNCONFIRMED`
    field is dropped the same way: those entries are treated as accepted, and a mark
    left on them is harmless text — do not remove it.) **An inherited OPEN GATES or
    NEXT STEP obligation is checked in this session — the one that inherits it — or
    dropped, and the cursor says which;**
    checked, it carries `[read]`. It is not carried `[inherited]` to a later cursor
-   (confirmed by the Body, 2026-10-19). A carried pointer keeps its mark:
+   (confirmed by Soul's owner, 2026-10-19). A carried pointer keeps its mark:
    checked this session, it becomes `[read]`; otherwise it stays `[inherited]`
    (step 3).
 
@@ -370,7 +377,7 @@ own record, as always.
    OPEN GATES item and the NEXT STEP carry `[read]` (step 2's carry-forward). A
    cursor pointer is a claim, not a fact: an
    unmarked or `[inherited]` pointer once propagated a false "the ADR is not on
-   disk" into a Body decision (F061; cost to check was one `ls`). The obligations
+   disk" into a user decision (F061; cost to check was one `ls`). The obligations
    are claims too: MODEL-TEST carried an unmarked NEXT STEP obligation forward
    false twice — inside the three-cursor expiry, which is why an inherited
    obligation is checked at once rather than given a pointer's three cursors
@@ -379,11 +386,11 @@ own record, as always.
    is load-bearing**, prefer removing the seam (move the artifact in; add a
    red/green check) over annotating it.
 
-   **The focus keeps what the Body's words pointed at.** When NEXT-SESSION FOCUS
-   uses the Body's own words for a topic ("the new layout", "that drawing"), quote
+   **The focus keeps what the user's words pointed at.** When NEXT-SESSION FOCUS
+   uses the user's own words for a topic ("the new layout", "that drawing"), quote
    them **and** say what they referred to — a file, a drawing, an earlier turn — so
    the next session can find it. If you cannot tell, write "referent unknown — ask".
-   A LEARN-APP cursor's focus kept the Body's words but lost what they referred to
+   A LEARN-APP cursor's focus kept the user's words but lost what they referred to
    (upstream mining, 2026-11-12). Related to
    SOUL-F075 (a quote not tied to an owner turn); this does not close it.
 
@@ -396,7 +403,7 @@ own record, as always.
    to must reproduce the work without the original session's context — but it does not shield
    the next session from the surrounding repo; a worker may still read sibling files for
    consistency. A vague handoff is the named cause of duplicated work and gaps.
-5. Report that the cursor was written and remind the Body that the next session
+5. Report that the cursor was written and remind the user that the next session
    should read `.soul/handoff.md` first. A run that started itself says one line
    instead — *"☀  cursor refreshed (about 110k tokens since the last)"* or *"☀  cursor
    refreshed (a summary happened)"* — adds "to turn this off: /soul-init revisit
@@ -412,11 +419,11 @@ own record, as always.
    something the Soul did on its own — this refresh, a Mind refresh or its held
    changes (`/soul-distill` step 8), a capture the model started (`/soul-capture`) —
    and nothing else, so those lines can be told at a glance from an answer to what
-   was asked. The Body, 2026-11-13: "when the soul-system does some auto thign like
+   was asked. Soul's owner, 2026-11-13: "when the soul-system does some auto thign like
    update the mind or soul-handoff is there a little sun symbol that can preceed it?"
-   Two spaces, not one: with one the Body saw the sun touch the word ("sunmark is
+   Two spaces, not one: with one Soul's owner saw the sun touch the word ("sunmark is
    good but needs a space before the first word", the same day).
-   A line the Body asked for (a `/soul-handoff` they typed, a witness entry they
+   A line the user asked for (a `/soul-handoff` they typed, a witness entry they
    dictated) carries no mark.
 
 ## What not to do
@@ -431,7 +438,7 @@ own record, as always.
   obligation is real; the pestering is not. Its predecessor was a field in this
   cursor that escalated at three uncollected rides, and it fired in the one seat —
   the adopting project's session — where the owner could do nothing about it
-  (2026-08-28, the Body's call; SOUL-I062). Reporting belongs to `/soul-next` run
+  (2026-08-28, Soul's owner's call; SOUL-I062). Reporting belongs to `/soul-next` run
   in the Soul System repo, which is where a mining pass can actually be run.
 
 ---

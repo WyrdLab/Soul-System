@@ -10,7 +10,7 @@ in the same command); those exact forms are here and must BLOCK, because git —
 a parser — now runs the check. A credential must block before the repo's own hook
 runs; the repo's own hooks (git-lfs pre-push) must still run with the same
 arguments and input, and their exit status must stand. A private name must WARN
-and never block — SOUL-175 recorded the Body declining a mechanical
+and never block — SOUL-175 recorded Soul's owner declining a mechanical
 forbidden-strings guard. A credential may get through only VISIBLY (SOUL-178/185:
 the by-hand scan missed twice): each unchecked path must say NOT checked. A
 NAME-MAP name must never be printed (SOUL-169/175). Leaks this answers: SOUL-151
@@ -144,7 +144,7 @@ def make_repo(tmp, name, soul=True, email="dev@example.com", origin="https://git
     if origin:
         plain_git(repo, "remote", "add", "origin", origin)
     if soul:
-        write(repo, "witness.md", "# Witness\n")
+        write(repo, "CLAUDE.md", "@~/soul-system/operations/CLAUDE.md\n")
     write(repo, "README.md", "readme\n")
     plain_git(repo, "add", ".")
     plain_git(repo, "commit", "-qm", "init")
@@ -176,6 +176,56 @@ def sh(E, cwd, command, shell="sh", envfile=None, **envkw):
     return r.returncode, out, time.monotonic() - t0
 
 
+def notes_only(E, tmp, r1, check):
+    """38. `mode: notes` (the owner's ruling, 2026-12-14): a project that only keeps notes is
+    out of scope, so nothing is armed, checked or said there. A wrong value is no such line."""
+    def commit(repo, name, cwd=None, **kw):
+        plain_git(repo, "reset", "-q")
+        write(repo, name, KEYLINE + "\n")
+        plain_git(repo, "add", name)
+        return sh(E, cwd or repo, f"git commit -qm {name}", **kw)[:2]
+    rn = make_repo(tmp, "rnotes")  # with a tracked rules line, a sign of Soul
+    write(rn, ".git/info/exclude", "/.soul/\n")
+    write(rn, ".soul/witness.md", "# W\n")
+    write(rn, ".soul/ideas.md", "# I\n")
+    os.makedirs(os.path.join(rn, "sub"))
+    wt = os.path.join(tmp, "rnotes-w")
+    plain_git(rn, "worktree", "add", "-q", wt)
+    for n, (text, quiet) in enumerate((("upkeep: on\n", False), ("mode: note\n", False),
+                                       ("mode: NOTES\n", False), ("mode: notes 2026-12-14\n", True))):
+        write(rn, ".soul/settings.md", text)
+        for where, cwd in (("top", rn), ("sub", os.path.join(rn, "sub")), ("worktree", wt)):
+            own = os.path.join(tmp, f"notes-env-{n}-{where}.sh")
+            repo = wt if cwd == wt else rn
+            out = session_start(E, cwd, envfile=own).stdout
+            armed = slurp(own) != ""
+            write(tmp, os.path.basename(own), slurp(own))  # an unarmed session's is empty
+            rc, said = commit(repo, f"own-{n}-{where}.py", cwd, envfile=own)
+            rc2, said2 = commit(repo, f"other-{n}-{where}.py", cwd)  # armed elsewhere
+            notice = pretool(E, cwd, "git push --tags")
+            if quiet:
+                check(not armed and out.strip() == "" and (rc, said, rc2, said2) == (0, "", 0, "")
+                      and notice is None, f"NOTES {where}: armed={armed} {out!r} {rc} {said!r} "
+                      f"{rc2} {said2!r} {notice!r}")
+            else:
+                check(armed and rc != 0 and "BLOCKED" in said and rc2 != 0 and notice is not None,
+                      f"NOTES control {text!r} {where}: armed={armed} {rc} {rc2} {notice!r}")
+
+
+    # The line arrives in a project that used Soul, under a session armed there (a pull, the
+    # AI): the check is off, and each commit says so (review, 2026-12-14).
+    rp = make_repo(tmp, "rnotes-pulled")
+    write(rp, ".git/info/exclude", "/.soul/\n")
+    write(rp, ".soul/witness.md", "# W\n")
+    own = os.path.join(tmp, "notes-env-pulled.sh")
+    session_start(E, rp, envfile=own)
+    rc, said = commit(rp, "before.py", envfile=own)
+    write(rp, ".soul/settings.md", "mode: notes\n")
+    rc2, said2 = commit(rp, "after.py", envfile=own)
+    check(rc != 0 and "BLOCKED" in said and rc2 == 0 and said2.count("not checked") == 1
+          and "mode: notes" in said2, f"NOTES mid-session: {rc} {rc2} {said2!r}")
+
+
 def slurp(path):
     return open(path).read() if os.path.exists(path) else ""
 
@@ -205,13 +255,207 @@ def session_start(E, cwd, session="s1", envfile=None, **envkw):
     return r
 
 
-def pretool(E, cwd, command):
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
+def pretool(E, cwd, command, tool="Bash", **envkw):
+    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": cwd,
                "session_id": "s1", "tool_input": {"command": command}}
     r = subprocess.run([sys.executable, "-B", HOOK], input=json.dumps(payload),
-                       capture_output=True, text=True, env=E.env())
+                       capture_output=True, text=True, env=E.env(**envkw))
     OUTPUTS.append(r.stdout + r.stderr)
     return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def off_line(where=".soul/settings.md"):
+    return f"Soul secret guard: off for this repo (guard: off in {where}), not checked\n"
+
+
+def guard_off(E, tmp, r1, check):
+    """37. `guard: off` in a project's settings (the owner's ruling, 2026-12-14): no check in
+    that project, and one line that says so: at session start, or at each commit and push
+    from a session that is armed. Every "passes" here has a control: the same commit, the
+    answer anything but an exact `off`, is blocked."""
+    def answers(repo, text, name="settings.md"):
+        write(repo, ".soul/" + name, text)
+
+    def commit(repo, msg="x", cwd=None, **kw):
+        """Stage a new file with a credential and commit it from the armed session:
+        (blocked, output). What an earlier case left staged is dropped first."""
+        plain_git(repo, "reset", "-q")
+        name = msg.replace(" ", "-") + ".py"
+        write(repo, name, KEYLINE + "\n")
+        plain_git(repo, "add", name)
+        before = head(repo)
+        rc, out, _ = sh(E, cwd or repo, f"git commit -qm '{msg}'", **kw)
+        check((rc == 0) == (head(repo) != before), f"OFF: exit {rc} does not match what git did ({msg})")
+        return rc != 0 and "BLOCKED" in out, out
+
+    OFF = "upkeep:        on           2026-12-14\nguard:         off          2026-12-14\n"
+
+    # A session that starts there: one line, git's hooks path left alone, no folder made.
+    roff = make_repo(tmp, "roff")
+    answers(roff, OFF)
+    os.makedirs(os.path.join(roff, "sub", "dir"))
+    data = os.path.join(tmp, "off-data")
+    for cwd in (roff, os.path.join(roff, "sub", "dir")):
+        fresh = os.path.join(tmp, "off-env.sh")
+        write(tmp, "off-env.sh", "")
+        out = json.loads(session_start(E, cwd, envfile=fresh, CLAUDE_PLUGIN_DATA=data).stdout or "{}")
+        want = "Soul secret guard: off in this project (guard: off in .soul/settings.md)."
+        check(out.get("systemMessage") == want
+              and out.get("hookSpecificOutput", {}).get("additionalContext") == want,
+              f"OFF: the session start line is {out!r}")
+        check(slurp(fresh) == "" and not os.path.exists(data),
+              "OFF: a session that starts in an off project was armed all the same")
+    if shutil.which("git-lfs"):  # what the armed session cannot do
+        rc, out, _ = sh(E, roff, "git lfs install --local", envfile=fresh)
+        check(rc == 0 and os.path.exists(os.path.join(roff, ".git", "hooks", "pre-push")),
+              f"OFF: `git lfs install` failed in a session that starts there: {out!r}")
+        shutil.rmtree(os.path.join(roff, ".git", "hooks"))
+
+    # No notices and no refusal there, nor anywhere in a session that started there (it is
+    # unarmed everywhere); in any other session the next project keeps them.
+    for cmd in ("git commit --no-verify -m x", "pre-commit install", "git push --tags"):
+        check(pretool(E, r1, cmd) is not None, f"OFF control: {cmd!r} drew nothing in a guarded project")
+        check(pretool(E, roff, cmd) is None, f"OFF: {cmd!r} drew a notice or a refusal in an off project")
+        check(pretool(E, r1, cmd, CLAUDE_PROJECT_DIR=roff) is None,
+              f"OFF: {cmd!r} drew a notice in a session that started in an off project")
+        check(pretool(E, r1, cmd, CLAUDE_PROJECT_DIR=r1) is not None,
+              f"OFF control: {cmd!r} drew nothing in a session that started in a guarded project")
+    check(pretool(E, roff, "git commit -m x", tool="PowerShell") is None,
+          "OFF: a PowerShell commit was refused in an off project")
+    check(pretool(E, r1, "git commit -m x", tool="PowerShell", CLAUDE_PROJECT_DIR=roff) is None,
+          "OFF: a PowerShell commit was refused in a session that started in an off project")
+
+    # An armed session commits into it: not checked, said once, the repo's own hook runs.
+    log = os.path.join(tmp, "off-hook.log")
+    recorder(os.path.join(roff, ".git", "hooks", "pre-commit"), log)
+    for cwd in (roff, os.path.join(roff, "sub", "dir")):
+        rm(log)
+        blocked, out = commit(roff, "off " + os.path.basename(cwd), cwd=cwd)
+        check(not blocked and out == off_line(), f"OFF: a commit into an off repo printed {out!r}")
+        check("ARGS:" in slurp(log), "OFF: the repo's own pre-commit did not run")
+    # A merge runs commit-msg only, so it must say the line itself.
+    plain_git(roff, "checkout", "-q", "-b", "side")
+    plain_git(roff, "commit", "-q", "--no-verify", "--allow-empty", "-m", "side")
+    plain_git(roff, "checkout", "-q", "main")
+    rc, out, _ = sh(E, roff, "git merge -q --no-ff --no-edit side")
+    check(rc == 0 and out == off_line(), f"OFF: a merge into an off repo printed {out!r}")
+    bare = os.path.join(tmp, "roff.git")
+    plain_git(tmp, "init", "-q", "--bare", bare)
+    plain_git(roff, "remote", "set-url", "origin", bare)
+    rm(log)
+    recorder(os.path.join(roff, ".git", "hooks", "pre-push"), log)
+    rc, out, _ = sh(E, roff, "git push -q origin main")
+    check(rc == 0 and out == off_line() and f"IN:refs/heads/main {head(roff)} " in slurp(log),
+          f"OFF: a push from an off repo: rc={rc} {out!r} {slurp(log)!r}")
+
+    # Only an exact `off` turns it off, from the file Soul reads.
+    rvar = make_repo(tmp, "rvar")
+    for n, (text, off) in enumerate((
+            ("guard: off\n", True), ("guard: off 2026-12-14\r\n", True), ("guard: offf\n", False),
+            ("guard: OFF\n", False), ("guard: off # for now\n", False), ("guard: no\n", False),
+            ("guard: on\nguard: off\n", False), ("# guard: off\n", False), ("upkeep: off\n", False))):
+        answers(rvar, text)
+        blocked, out = commit(rvar, f"v{n}")
+        check((not blocked and out == off_line()) if off else (blocked and "guard: off" not in out),
+              f"OFF: settings {text!r}: blocked={blocked} {out[-200:]!r}")
+    answers(rvar, OFF)
+    path = os.path.join(rvar, ".soul", "settings.md")
+    os.chmod(path, 0)
+    if not os.access(path, os.R_OK):  # root reads anything
+        check(commit(rvar, "unreadable")[0], "OFF: a settings file nobody can read turned the guard off")
+    os.chmod(path, 0o644)
+    answers(rvar, OFF, "init.md")
+    answers(rvar, "upkeep: on\n")
+    check(commit(rvar, "both names")[0], "OFF: init.md was read although settings.md is there")
+    rm(path)
+    blocked, out = commit(rvar, "old name")
+    check(not blocked and out == off_line(".soul/init.md"), f"OFF: the older file name: {out!r}")
+    # A plugin copy that cannot load the settings reader checks (31's copy holds two files).
+    write(rvar, "cfg.py", KEYLINE + "\n# no reader\n")
+    plain_git(rvar, "add", "cfg.py")
+    r = subprocess.run([sys.executable, "-B", os.path.join(tmp, "plugin-copy", "hooks", "secret-guard.py"),
+                        "--git-hook", "pre-commit"], cwd=rvar, capture_output=True, text=True, env=E.env())
+    OUTPUTS.append(r.stdout + r.stderr)
+    check(r.returncode == sg.BLOCK_EXIT, f"OFF: the guard was off without reading the answer: {r.stderr!r}")
+    plain_git(rvar, "reset", "-q")
+
+    # Switched while the session is armed: on every commit the answer of that moment counts.
+    rmid = make_repo(tmp, "rmid")
+    mid = os.path.join(tmp, "mid-env.sh")
+    check(session_start(E, rmid, envfile=mid).stdout.strip() == "", "OFF fixture: rmid was not armed")
+    for n, (text, off) in enumerate((("guard: on\n", False), ("guard: off\n", True), ("guard: on\n", False))):
+        answers(rmid, text)
+        blocked, out = commit(rmid, f"m{n}", envfile=mid)
+        check((not blocked and out == off_line()) if off else blocked,
+              f"OFF: changed mid-session to {text!r}: blocked={blocked} {out[-200:]!r}")
+
+    # A worktree without a settings file of its own goes by its main checkout's.
+    rwt = make_repo(tmp, "rwt")
+    write(rwt, ".gitignore", ".soul/\n")
+    wt = os.path.join(tmp, "rwt-w")
+    plain_git(rwt, "worktree", "add", "-q", wt)
+    check(commit(wt, "w0")[0], "OFF control: a commit in a worktree was not checked")
+    answers(rwt, OFF)
+    blocked, out = commit(wt, "w1")
+    check(not blocked and out == off_line("the main checkout's .soul/settings.md"),
+          f"OFF: a worktree of an off project: {out!r}")
+    wdata = json.loads(session_start(E, wt, envfile=os.path.join(tmp, "wt-env.sh")).stdout or "{}")
+    check("the main checkout's .soul/settings.md" in wdata.get("systemMessage", ""),
+          f"OFF: a session that starts in a worktree of an off project: {wdata!r}")
+    answers(wt, "guard: on\n")
+    check(commit(wt, "w2")[0], "OFF: a worktree's own `guard: on` did not win over its main checkout")
+
+    # Through a vault link; and the vault itself, which is no project, cannot be turned off.
+    rvl = make_repo(tmp, "vault-off", soul=True)
+    write(rvl, "vault.md", "# V\n")
+    write(rvl, "projects/p/soul/witness.md", "# W\n")
+    write(rvl, "projects/p/soul/settings.md", OFF)
+    rln = make_repo(tmp, "rln")
+    os.symlink(os.path.join(rvl, "projects", "p", "soul"), os.path.join(rln, ".soul"))
+    write(rln, ".git/info/exclude", ".soul\n")
+    blocked, out = commit(rln, "linked")
+    check(not blocked and out == off_line(), f"OFF: the answer behind a vault link: {out!r}")
+    answers(rvl, OFF)
+    check(commit(rvl, "vault")[0], "OFF: `guard: off` in the vault turned the guard off there")
+    out = session_start(E, rvl, envfile=os.path.join(tmp, "vault-off-env.sh")).stdout
+    check(out.strip() == "" and slurp(os.path.join(tmp, "vault-off-env.sh")) != "",
+          f"OFF: a session that starts in the vault was not armed: {out!r}")
+
+    # A project in a subfolder of a repo that is not Soul's own: the session's folder decides.
+    rsub = make_repo(tmp, "rsub", soul=False)
+    write(rsub, "proj/.soul/witness.md", "# W\n")
+    inside = f"export SOUL_GUARD_CWD='{os.path.join(rsub, 'proj')}'\ngit commit -qm in"
+    write(rsub, "cfg.py", KEYLINE + "\n")
+    plain_git(rsub, "add", "cfg.py")
+    check(sh(E, rsub, inside)[0] != 0, "OFF control: the subfolder project's commit was not checked")
+    answers(os.path.join(rsub, "proj"), OFF)
+    rc, out, _ = sh(E, rsub, inside)
+    check(rc == 0 and out == off_line("proj/.soul/settings.md"), f"OFF: a project in a subfolder: {out!r}")
+
+    # The hand-commit hooks: the same answer, the same line, once with and without a session.
+    body = re.search(r"```sh\n(#!/bin/sh\n# Soul System secret check.*?)\n```",
+                     open(SKILL, encoding="utf-8").read(), re.S).group(1) + "\n"
+    rh = make_repo(tmp, "rhand-off")
+    for hk in ("pre-commit", "commit-msg", "pre-push"):
+        p = os.path.join(rh, ".git", "hooks", hk)
+        write(os.path.dirname(p), hk, body.replace("<root>", os.path.dirname(_HERE)).replace("<hook>", hk))
+        os.chmod(p, 0o755)
+    write(tmp, "no-session.sh", "")
+    for n, envfile in enumerate((os.path.join(tmp, "no-session.sh"), E.envfile)):
+        answers(rh, "guard: on\n")
+        check(commit(rh, f"h{n}", envfile=envfile)[0], "OFF control: the hand hook did not block")
+        answers(rh, OFF)
+        blocked, out = commit(rh, f"h{n}", envfile=envfile)
+        check(not blocked and out == off_line(), f"OFF: the hand hook printed {out!r}")
+
+    # Codex: its session start says the same line, not how to arm the guard.
+    r = subprocess.run([sys.executable, "-B", CODEX], capture_output=True, text=True,
+                       env={**E.env(), "PLUGIN_DATA": data, "CODEX_HOME": os.path.join(tmp, "no-codex")},
+                       input=json.dumps({"hook_event_name": "SessionStart", "cwd": roff, "session_id": "cx"}))
+    OUTPUTS.append(r.stdout + r.stderr)
+    ctx = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
+    check("Soul secret guard: off in this project (guard: off in .soul/settings.md)." in ctx
+          and "NOT armed" not in ctx and not os.path.exists(data), f"OFF: Codex session start: {ctx[-300:]!r}")
 
 
 def main():
@@ -318,7 +562,7 @@ def main():
         unlock(target)
         write(E.stable, "pre-commit", "#!/bin/sh\nexit 0\n")
         out = pretool(E, r1, "ls")
-        check(out is not None and "modified — reinstalled" in out["systemMessage"]
+        check(out is not None and "something changed it) — reinstalled" in out["systemMessage"]
               and sg.OWNED in slurp(target) and os.stat(target).st_mode & 0o222 == 0,
               f"REINSTALL: a modified wrapper was not restored and reported: {out!r}")
         os.chmod(E.stable, 0o700)
@@ -329,6 +573,34 @@ def main():
         if not os.path.isdir(E.stable):   # keep the rest of the fence running
             sg.install(E.data)
         check(pretool(E, r1, "ls") is None, "NOISE: an intact folder drew a PreToolUse message")
+
+        # 1g. Wrappers and an env block an older version wrote (their comments said
+        # "experimental" until 4.0.0): SessionStart refreshes them without a word and the
+        # env file still adds one entry. A plugin updated in place under an open session is
+        # refreshed before the next command, and the notice names an update as a cause.
+        def older_version():
+            os.chmod(E.stable, 0o700)
+            for name in sg.HOOK_NAMES:
+                path = os.path.join(E.stable, name)
+                text = slurp(path).replace("(SOUL-I070)", "(SOUL-I070, experimental)")
+                os.chmod(path, 0o755)
+                write(E.stable, name, text)
+                os.chmod(path, 0o555)
+            os.chmod(E.stable, 0o555)
+        current = slurp(target)
+        older_version()
+        old_block = os.path.join(tmp, "older-env.sh")
+        write(tmp, "older-env.sh", sg.env_snippet(E.stable, "s1", os.path.realpath(r1))
+              .replace("(SOUL-I070)", "(SOUL-I070, experimental)"))
+        r = session_start(E, r1, envfile=old_block)
+        check(r.stdout.strip() == "" and slurp(target) == current and "experimental" not in current,
+              f"UPDATE: SessionStart did not quietly refresh an older version's wrappers: {r.stdout!r}")
+        rc, out, _ = sh(E, r1, "echo \"N=$GIT_CONFIG_COUNT H=$(git config core.hooksPath)\"", envfile=old_block)
+        check(f"N=1 H={E.stable}" in out, f"UPDATE: an older env block plus the new one gave {out!r}")
+        older_version()
+        out = pretool(E, r1, "ls")
+        check(out is not None and "Soul was updated" in out["systemMessage"] and slurp(target) == current,
+              f"UPDATE: an older version's wrappers were not refreshed, or only called changed: {out!r}")
         for form in ("git lfs install", "pre-commit install", "npx husky init", "git config core.hooksPath .husky",
                      "lefthook install", "git lfs track '*.bin'"):
             out = pretool(E, r1, form)
@@ -469,6 +741,24 @@ def main():
         check(pretool(E, plain_dir, "git push --tags") is None,
               "SCOPE: a push of every tag was refused outside a Soul project")
 
+        # PowerShell never runs the env file, so git there has no Soul hooks: a commit, push
+        # or am is sent to the Bash tool, also when it reaches the project from elsewhere.
+        def ps(cwd, cmd, **kw):
+            out = pretool(E, cwd, cmd, tool="PowerShell", **kw)
+            return out and out["hookSpecificOutput"].get("permissionDecision")
+        for form in ("git commit -am two", "git.exe push origin main", "git -C x commit -m y",
+                     "git -c user.name=a commit -m y", "cd sub; git am < p.mbox",
+                     "git `\n  commit -m y", "Write-Output x; git push"):
+            check(ps(r1, form) == "deny", f"POWERSHELL: {form!r} was not refused")
+        check(ps(plain_dir, "git -C r1 commit -m y", CLAUDE_PROJECT_DIR=r1) == "deny",
+              "POWERSHELL: a commit from another folder in a session started in a Soul project passed")
+        for form in ("git log --grep commit", "git stash push -m wip", "git help commit",
+                     "git config push.default simple", "git add commit.md", "git status && echo push",
+                     "git checkout push-fix", "Get-ChildItem .git/hooks/commit-msg"):
+            check(ps(r1, form) is None, f"POWERSHELL: {form!r} was refused")
+        check(ps(plain_dir, "git commit -m y") is None,
+              "POWERSHELL: a commit outside any Soul project was refused")
+
         # 5. Push: an unpushed credential commit (made by hand, outside the session) is blocked;
         # the remote is unchanged; the repo's own pre-push (fake git-lfs) never runs for it.
         bare = os.path.join(tmp, "remote.git")
@@ -543,8 +833,8 @@ def main():
         plain_git(r9, "add", "cfg.py")
         rc, out, _ = sh(E, r9, "git commit -m x")
         check(rc != 0 and "BLOCKED" in out, "FIXTURE: the scope case did not block while Soul-scoped")
-        plain_git(r9, "rm", "-q", "--cached", "witness.md")
-        os.remove(os.path.join(r9, "witness.md"))
+        plain_git(r9, "rm", "-q", "--cached", "CLAUDE.md")
+        os.remove(os.path.join(r9, "CLAUDE.md"))
         rc, out, _ = sh(E, r9, "git commit -qm x")
         check(rc == 0 and "Soul secret" not in out, f"SCOPE: the guard ran in a non-Soul repo: {out!r}")
         check(os.path.exists(own_log), "CHAIN: the non-Soul repo's own pre-commit did not run")
@@ -555,14 +845,14 @@ def main():
         with open(pointer, "w") as fh:
             fh.write(os.path.join(tmp, "gone") + "\n")
         rm(own_log)
-        write(r9, "witness.md", "# Witness\n")
+        write(r9, "CLAUDE.md", "@~/soul-system/operations/CLAUDE.md\n")
         write(r9, "cfg2.py", KEYLINE + "\n")
-        plain_git(r9, "add", "witness.md", "cfg2.py")
+        plain_git(r9, "add", "CLAUDE.md", "cfg2.py")
         rc, out, _ = sh(E, r9, "git commit -qm gone")
         check(rc == 0 and MISSING in out and "/soul-init" in out, f"SILENT: a missing plugin path did not fail open loudly: {out!r}")
         check(os.path.exists(own_log), "CHAIN: with the plugin path missing, the repo's own hook did not run")
         out = pretool(E, r1, "ls")
-        check(out is not None and "modified — reinstalled" in out["systemMessage"], "REINSTALL: a tampered pointer was not restored")
+        check(out is not None and "something changed it) — reinstalled" in out["systemMessage"], "REINSTALL: a tampered pointer was not restored")
 
         # 10b. N2: a marker set from outside never skips the wrapper's check.
         write(r9, "cfg3.py", KEYLINE + "\n")
@@ -798,7 +1088,7 @@ def main():
               "CODEX: SessionStart did not say the guard is not armed and how to opt in")
         write(E.codex_home, "config.toml", sg.codex_opt_in(E.stable) + "\n")
         ctx = (codex(ss) or [{}])[0].get("hookSpecificOutput", {}).get("additionalContext", "")
-        check("routes git hooks" in ctx and "NOT armed" not in ctx, "CODEX: the opt-in config was not recognised")
+        check("routes git hooks" in ctx and "NOT armed" not in ctx and "experimental" not in ctx, "CODEX: the opt-in config was not recognised")
         before = head(r18)
         rr = subprocess.run([os.path.join(E.base, "sh"), "-c", cmd], cwd=r18, capture_output=True, text=True,
                             env=E.env(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath",
@@ -833,7 +1123,7 @@ def main():
         # 23. M2: a repo whose top is not a Soul project is checked when the session's own
         # folder lies inside it and is one — and only then.
         r23 = make_repo(tmp, "r23", soul=False)
-        write(r23, "proj/witness.md", "# W\n")
+        write(r23, "proj/.soul/witness.md", "# W\n")
         write(r23, "cfg.py", KEYLINE + "\n")
         plain_git(r23, "add", "cfg.py")
         rc, out, _ = sh(E, r23, f"export SOUL_GUARD_CWD='{os.path.join(r23, 'proj')}'\ngit commit -qm in")
@@ -843,7 +1133,7 @@ def main():
 
         # 23b. A Soul vault is in scope from a session in another folder: a credential is
         # blocked (I079). A listed name is NOT warned there unless gh says the vault is
-        # PUBLIC: it holds those names by nature (the Body, SOUL-243: "quiet private-name
+        # PUBLIC: it holds those names by nature (Soul's owner, SOUL-243: "quiet private-name
         # warnings in the vault"). A non-GitHub remote: visibility unknown, as for most vaults.
         rv = make_repo(tmp, "rv", soul=False, origin="https://git.example.net/me/vault.git")
         write(rv, "vault.md", "\ufeff# My renamed vault\n")  # scoped on structure, not title
@@ -1526,7 +1816,33 @@ def main():
                 check(res.returncode == 0 and len(uploaded) == 1,
                       f"HAND-LFS: the hand pre-push uploaded {uploaded!r}: {res.stderr!r}")
 
+        guard_off(E, tmp, r1, check)
+        notes_only(E, tmp, r1, check)
+
     # 21. No secret value in any output; this file carries no detectable credential.
+    # The guard runs `gh repo view`, so the plugin manifest must name the host it reaches
+    # (docs/release-decision.md, blocker 5). Claude Code ignores any other shape at load.
+    with open(os.path.join(_HERE, "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    check(manifest.get("network") == {"hosts": ["api.github.com"]},
+          f"MANIFEST: plugin.json does not declare the guard's host: {manifest.get('network')!r}")
+
+    # The guard is on by default and explained, not "experimental" (the owner's call,
+    # docs/release-decision.md, blocker 8). Codex support keeps that label.
+    def description(*rel):
+        with open(os.path.join(_HERE, "..", *rel), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return (data["plugins"][0] if "plugins" in data else data)["description"]
+    for where, text in (
+            ("the wrapper", sg.wrapper_text("pre-commit", "/x")),
+            ("the env block", sg.env_snippet("/x")),
+            ("plugin.json", description(".claude-plugin", "plugin.json")),
+            ("marketplace.json", description(".claude-plugin", "marketplace.json")),
+            ("hooks.json", description("hooks", "hooks.json")),
+            ("the Codex plugin.json", description(".codex-plugin", "plugin.json").split("Codex support")[0])):
+        check("guard" in text and "experimental" not in text.lower(),
+              f"LABEL: {where} calls the guard experimental, or does not name it")
+
     joined = "\n".join(OUTPUTS)
     check(FAKE_AWS not in joined and "AK" + "IA" not in joined, "LEAK: a secret value appeared in hook output")
     # One path per run: `gitleaks dir` takes a single [path]. Given two, it did not scan

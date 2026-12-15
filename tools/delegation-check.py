@@ -25,7 +25,7 @@ where the check sat: the workflow, the role, its ladder rung, the repair round a
 the dispatch run id (absent when not given, so older records keep their shape).
 `review` writes a soul.workflow.review record: how many findings a reviewer raised
 and how many the host accepted — handed in, never seen, so `self_reported: true`.
-`stats` turns both into the table the Body uses to improve or retire a role: per
+`stats` turns both into the table the owner uses to improve or retire a role: per
 role and TOOL:MODEL, checks passed and failed and the highest rung reached (a record
 with no role is listed under its tier); per reviewer, runs, findings raised and
 accepted. Only observed checks count, as in the completion gate.

@@ -6,9 +6,9 @@
 > result before the merge, briefed with the claims below as "verify, do not trust" · the
 > orchestrator runs the checks itself and commits. Steps use `- [ ]` checkboxes.
 
-**Status:** PLANNED 2026-08-26 — grilled with the Body in-session (24 questions, all
-settled; the distilled screen replaced a seven-question draft at the Body's push-back).
-Execution order changed the same day at the Body's call: **release first (Task 8), live run after (Task 9)** — the override is stated in SOUL-180.
+**Status:** PLANNED 2026-08-26 — grilled with Soul's owner in-session (24 questions, all
+settled; the distilled screen replaced a seven-question draft at Soul's owner's push-back).
+Execution order changed the same day at Soul's owner's call: **release first (Task 8), live run after (Task 9)** — the override is stated in SOUL-180.
 
 **Goal:** a project can declare its development stage — `prototype` / `pre-release` /
 `released` — once, in its own `CLAUDE.md`, and every later session knows what may be
@@ -97,7 +97,7 @@ place they live; see Task 8 step 4. The first draft of this paragraph claimed th
 - [ ] **Step 1: Branch**
 
 ```bash
-cd /mnt/d/Projects/Soul-System && git checkout -b v2.2.0
+cd <repo> && git checkout -b v2.2.0
 ```
 Expected: `Switched to a new branch 'v2.2.0'`
 
@@ -139,9 +139,9 @@ WHY:       The owner supplied the same rule by hand in two projects on
 DEVELOP:   Steward — the one measured question is Q23's locked prediction
            (shim/deprecation churn falls after declaration; a miss would be
            over-deletion breaking a reader). Check at the next distill.
-NOTES:     Captured with the Body's go at the close of the grill (A022). The
+NOTES:     Captured with Soul's owner's go at the close of the grill (A022). The
            seven-question draft was cut to one choice + two questions + a free
-           line at the Body's push-back: four questions were the stage restated.
+           line at Soul's owner's push-back: four questions were the stage restated.
 ```
 ````
 
@@ -341,7 +341,7 @@ is invisible to the model by design, so the always-on block has to carry them.
 **Source:** Built 2026-08-26 from an adopting project's OWED UPSTREAM item (project
 stage as a contract dimension, with two carve-outs learned by running under a
 hand-written beta block, 2026-08-24/25) and a second project's owner stating the
-same rule by hand the day before. Design grilled with the Body:
+same rule by hand the day before. Design grilled with Soul's owner:
 `docs/specs/2026-08-26-development-stage.md`. Idea: SOUL-I061. Prototype preset
 substance credited to mattpocock-skills `prototype`. **Adopted:** 2026-08-26
 (v2.2.0). **Status:** active.
@@ -598,7 +598,7 @@ git commit -m "docs: the lifecycle page and README carry the development stage"
 - [ ] **Step 2: SYSTEM-VERSION.md** — `Current: **2.1.1**` → `Current: **2.2.0**`, and insert this row directly under the table header (newest first):
 
 ```markdown
-| 2.2.0 | 2026-08-26 | **The development stage — a declared answer to rule 7.** A project may now declare `prototype` / `pre-release` / `released` in its own CLAUDE.md through a new owner-invoked `/soul-stage`, which writes a ≤15-line block saying what may be broken and what must be kept; `/soul-init` offers it once with a skip; `/soul-resume` restates it; `/soul-next` re-reads its exit trigger. The contract gains one sentence: undeclared means released — protect what others may depend on and ask before breaking it. Nothing else changes: not the completion gate, not the hook, not the record's rules; each stage change is one witness entry and no other entry gains a field. **Why:** the owner supplied the same "no backwards compatibility, this is beta" rule by hand in two adopting projects on consecutive days (one surviving only in a witness narrative), while a third needs the inverse; the model's default is release-grade caution and the contract never said which project it was in (SOUL-I061; origin SENSOR-FORGE cursor OWED UPSTREAM #11, with two carve-outs learned by running under the hand-written rule — REF-14-061/062, REF-14-064). **Designed by grill**, 24 questions; a seven-question screen was cut to one choice + two questions + a free line at the Body's push-back. **Placement of the model's proposal triggers moved after the grill** on a verified fact: `disable-model-invocation` skills are invisible to the model, so the triggers live in the block's last line, not the skill. **Unrun at cut — stated as an OVERRIDE per rule 8, not merely disclosed:** the Body chose release-first so every adopting project receives it at once; the live run on SENSOR-FORGE follows the push (SOUL-181) and any defect becomes v2.2.1. SOUL-180 carries the override and the locked prediction. Spec: `docs/specs/2026-08-26-development-stage.md`. |
+| 2.2.0 | 2026-08-26 | **The development stage — a declared answer to rule 7.** A project may now declare `prototype` / `pre-release` / `released` in its own CLAUDE.md through a new owner-invoked `/soul-stage`, which writes a ≤15-line block saying what may be broken and what must be kept; `/soul-init` offers it once with a skip; `/soul-resume` restates it; `/soul-next` re-reads its exit trigger. The contract gains one sentence: undeclared means released — protect what others may depend on and ask before breaking it. Nothing else changes: not the completion gate, not the hook, not the record's rules; each stage change is one witness entry and no other entry gains a field. **Why:** the owner supplied the same "no backwards compatibility, this is beta" rule by hand in two adopting projects on consecutive days (one surviving only in a witness narrative), while a third needs the inverse; the model's default is release-grade caution and the contract never said which project it was in (SOUL-I061; origin SENSOR-FORGE cursor OWED UPSTREAM #11, with two carve-outs learned by running under the hand-written rule — REF-14-061/062, REF-14-064). **Designed by grill**, 24 questions; a seven-question screen was cut to one choice + two questions + a free line at Soul's owner's push-back. **Placement of the model's proposal triggers moved after the grill** on a verified fact: `disable-model-invocation` skills are invisible to the model, so the triggers live in the block's last line, not the skill. **Unrun at cut — stated as an OVERRIDE per rule 8, not merely disclosed:** Soul's owner chose release-first so every adopting project receives it at once; the live run on SENSOR-FORGE follows the push (SOUL-181) and any defect becomes v2.2.1. SOUL-180 carries the override and the locked prediction. Spec: `docs/specs/2026-08-26-development-stage.md`. |
 ```
 
 - [ ] **Step 3: Regression — the hook is untouched and must still hold**
@@ -641,18 +641,18 @@ git commit -m "review: fresh-context findings on the v2.2.0 applied result"
 
 **Files:** `witness.md` (append SOUL-180) · git · the local plugin
 
-Order changed at the Body's call (2026-08-26): release first, so every adopting
+Order changed at Soul's owner's call (2026-08-26): release first, so every adopting
 project receives it at once; the live run follows the push. `main` is the plugin's
 distribution channel, so the merge IS the release, and the skill ships unexercised
 — the same shape as v2.1.0/v2.1.1, where review caught the breakage both times
 (SOUL-179). A019 says a GAP on the primary artifact blocks and disclosure is not a
-permissible ending; the Body waived the pre-merge exercise explicitly. That is the
+permissible ending; Soul's owner waived the pre-merge exercise explicitly. That is the
 override, out loud (rule 8); SOUL-180 carries it.
 
 - [ ] **Step 1: Confirm the next witness id is free (I027 re-read-verify)**
 
 ```bash
-cd /mnt/d/Projects/Soul-System && grep -c "^ID: *SOUL-180" witness.md
+cd <repo> && grep -c "^ID: *SOUL-180" witness.md
 ```
 Expected: `0`
 
@@ -668,8 +668,8 @@ WHERE:        skills/soul-stage/SKILL.md · operations/CLAUDE.md (one paragraph)
               docs/specs/2026-08-26-development-stage.md
 WHAT:         A project can now declare prototype / pre-release / released once, in
               its own CLAUDE.md, as a standing answer to rule 7; undeclared means
-              released. SHIPPED UNEXERCISED, AS AN OVERRIDE STATED PER RULE 8: the
-              Body chose release-first so every adopting project receives it at
+              released. SHIPPED UNEXERCISED, AS AN OVERRIDE STATED PER RULE 8: Soul's
+              owner chose release-first so every adopting project receives it at
               once, and declined serving the branch locally from the marketplace
               clone; the live run on SENSOR-FORGE follows the push (SOUL-181) and any defect
               becomes v2.2.1. Fresh-context review of the applied result found
@@ -721,7 +721,7 @@ PY
 ```
 Expected: `DIFF hits: 0` and `MSGS hits: 0`. The scan reads the private map (`registry/` is gitignored) and prints only REF ids, so it can be run and its output quoted without ever writing a name. Both codenames used here (SENSOR-FORGE, SENSOR-VIEW) ARE map entries — REF-14 and REF-15 — added 2026-08-28; the map's second column carries the real strings the scan searches for, so the codenames themselves never appear in a hit. *This step is not ceremony:* on 2026-08-26 it caught two map names the author had written into the spec and the idea entry in local commits; the branch was replayed from `main` before anything was pushed.
 
-- [ ] **Step 5: Merge, tag, push** — authorised by the Body's "go straight to release":
+- [ ] **Step 5: Merge, tag, push** — authorised by Soul's owner's "go straight to release":
 
 ```bash
 git checkout main && git merge --no-ff v2.2.0 -m "merge: v2.2.0 — the development stage" && git tag v2.2.0 && git branch -d v2.2.0 && git push origin main refs/tags/v2.2.0
@@ -812,4 +812,4 @@ Expected: exactly one `**Stage: pre-release**` line and no `**Phase:` line; `1`;
 - Spec coverage: Q1–Q24 and every carried assumption map to a task (Q1/Q3/Q11/Q18/Q19-iv → Task 2; Q2/Q4/Q7/Q8/Q10/Q12–Q17/Q19-i–iii/Q20/Q21 → Task 1; Q5/Q21 → Task 1 step 5 + Task 4; Q6 → Task 6 step 3 (regression only); Q9 → Task 3; Q22 → Task 9; Q23 → Task 8 step 2; Q24 → Tasks 0/8; resume echo → Task 4; docs → Task 5).
 - Placeholders: the only bracketed text is in SOUL-180 and is explicitly "fill from what happened" — it cannot be pre-written without inventing history (rule 2).
 - Name consistency: the block's terminating line is identical in the skill template, step 1 of the skill, and Task 9 step 4's grep; the id `SOUL-I061`/`SOUL-180`/`REF-14-065` are each checked free before use; `2.2.0` appears in plugin.json, SYSTEM-VERSION, the tag, and the cache directory check.
-- Deliberately not done: no change to `philosophy/the-soul.md` (the human book; a stage paragraph is a follow-up if the Body wants one); no `frozen` preset; no per-entry witness field; no hook change; no migration of the other five projects.
+- Deliberately not done: no change to `philosophy/the-soul.md` (the human book; a stage paragraph is a follow-up if Soul's owner wants one); no `frozen` preset; no per-entry witness field; no hook change; no migration of the other five projects.

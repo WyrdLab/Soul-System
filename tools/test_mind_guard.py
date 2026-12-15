@@ -17,6 +17,7 @@ Run: python3 tools/test_mind_guard.py  (exit 0 = PASS)
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -164,6 +165,43 @@ class MindGuard(unittest.TestCase):
                             os.path.join(self.dir, "missing.md")],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
+
+    def test_distill_never_commits_into_the_users_repo(self):
+        """The owner's call, 2026-12-11 (docs/release-decision.md, blocker 6): a self-run
+        commit landed on whatever branch was checked out, so it could turn up in the
+        user's pull request. Only `vault.py sync` may commit a Mind."""
+        with open(os.path.join(_REPO, "skills", "soul-distill", "SKILL.md"), encoding="utf-8") as f:
+            text = " ".join(f.read().split())
+        self.assertNotIn("git commit -m", text)
+        self.assertNotIn("git revert <sha>", text)
+        self.assertIn("commit it with your work", text)
+
+    def test_distill_undo_keeps_later_edits(self):
+        """Runs the undo command the skill prints. A plain copy of the saved Mind dropped
+        what the owner had added after the refresh (review, 2026-12-14)."""
+        with open(os.path.join(_REPO, "skills", "soul-distill", "SKILL.md"), encoding="utf-8") as f:
+            cmds = re.findall(r"`(git merge-file -p [^`]+?) > [^`]+`", f.read())
+        self.assertEqual(len(cmds), 1)
+        before = "1. one\n\n2. two\n\n3. three\n\n4. four\n"
+        after = before.replace("2. two", "2. two, new evidence")
+        with tempfile.TemporaryDirectory() as d:
+            def undo(mind):
+                files = {"<mind path>": mind, ".ai/distill/mind-after-<stamp>.md": after,
+                         ".ai/distill/mind-before-<stamp>.md": before}
+                cmd = cmds[0]
+                for i, (name, text) in enumerate(files.items()):
+                    path = os.path.join(d, "f%d" % i)
+                    with open(path, "w", encoding="utf-8", newline="") as f:
+                        f.write(text)
+                    self.assertIn(name, cmd)
+                    cmd = cmd.replace(name, path)
+                return subprocess.run(cmd.split(), capture_output=True, text=True)
+            same = undo(after)
+            self.assertEqual((same.returncode, same.stdout), (0, before))
+            edited = undo(after + "\n5. the owner's own line\n")
+            self.assertEqual((edited.returncode, edited.stdout),
+                             (0, before + "\n5. the owner's own line\n"))
+            self.assertNotEqual(undo(after.replace("new evidence", "reworded")).returncode, 0)
 
 
 if __name__ == "__main__":

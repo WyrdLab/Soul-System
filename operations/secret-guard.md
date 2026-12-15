@@ -1,11 +1,13 @@
-# The Secret Guard (experimental)
+# The Secret Guard
 
 git itself checks every commit and push the AI makes in a Soul project. Credentials
 **block**; private names **warn**. Code: `hooks/secret-guard.py`; fence:
 `hooks/test_secret_guard.py`; design: `docs/specs/2026-10-20-secret-guard.md` (SOUL-I070).
 
-**Experimental** (the owner's call, 2026-10-20): it changes how git finds its hooks for
-the whole session. Expect rough edges, and read "Not covered" before relying on it.
+**On by default** in every Soul project under Claude Code (the owner's call, 2026-12-11,
+`docs/release-decision.md`); under Codex it is an opt-in. It changes how git finds its
+hooks for the whole session, so `pre-commit install` and `git lfs install` fail during a
+session: run them in a terminal outside it. Read "Not covered" before relying on it.
 
 The leaks in this system's own history came through text the AI wrote, not code: real
 project names in record entries and in a commit subject (SOUL-169, SOUL-175, SOUL-178),
@@ -48,7 +50,10 @@ in a subfolder of a Soul repo:
 
 `PreToolUse` on Bash re-checks the folder before every command (a couple of dozen small
 reads). If a wrapper was changed or the folder is gone, it reinstalls it and says so in
-one line. It also gives two warn-only notices, and refuses a push of every ref (below).
+one line; a plugin updated in place under an open session shows the same line, which names
+an update as a possible cause. At session start wrappers from an older version are
+refreshed without a message. It also gives two warn-only notices, and refuses a push of
+every ref (below).
 
 ### Codex — opt-in
 
@@ -171,7 +176,14 @@ forms that broke the earlier command-parsing build.
 
 **Scope:** a repository is checked when its top folder is a Soul project (the completion
 gate's scope test), or when the session's own folder lies inside it and is one.
-Elsewhere the wrappers only run the repo's own hooks.
+Elsewhere the wrappers only run the repo's own hooks. A linked git worktree with no sign of
+Soul of its own goes by its main checkout. A project that only keeps notes (`mode: notes`
+in `.soul/settings.md`, `/soul-capture`'s *Just keep notes*) is not a Soul project here: no
+session is armed there, no commit is checked, and nothing is said. When that line turns up
+in a project that did use Soul (a pull, a hand edit, the AI), it is said: at each commit
+and push of a session already armed there ("Soul secret guard: off for this repo (mode:
+notes in its Soul settings), not checked"), and at session start while Soul's rules file is
+still there.
 
 ## What it checks
 
@@ -371,8 +383,48 @@ or Markdown-style mention passes: ``grep '`git push --tags`' file``,
 The message gives the way out: write the text to a file with the editor or Write tool
 (not a shell heredoc) and use `git commit -F <file>`, or reword it.
 
+## Turning it off in one project
+
+The guard is on in every Soul project. `/soul-init revisit guard` asks about it, and *No*
+writes `guard: off` in that project's `.soul/settings.md` (`.soul/init.md` in a project not
+yet renamed). It turns off the guard and nothing else (the owner's ruling, 2026-12-14).
+
+- **A session that starts in that project** is not armed. git's hooks path stays the
+  repo's own, so `pre-commit install` and `git lfs install` work; there are no notices and
+  no refusal of a push of every ref. One line says so at the start: "Soul secret guard: off
+  in this project (guard: off in .soul/settings.md)." That session is unarmed
+  **everywhere**: a commit it makes in another Soul project is not checked either, and
+  nothing says so there. Start a session in the other project to have it checked.
+- **A session that started elsewhere** and commits or pushes in that repo: the wrapper
+  skips the check, prints "Soul secret guard: off for this repo (guard: off in
+  .soul/settings.md), not checked", and runs the repo's own hook as always.
+- **Switched during a session:** every commit and push reads the answer again. Turned off,
+  the next commit prints that line, but git's hooks path stays the guard's until the
+  session ends. The notices and the refusal stop at once, in other projects too when the
+  answer changed in the one the session started in; commits and pushes there are still
+  checked. Turned on again in a session that started with it off, it checks from the
+  next session.
+- **The hand-commit hooks** go by the same answer and print the same line.
+- **Which file counts:** the one at the repo's top folder when that is a Soul project; else
+  the one of the Soul project the session started in, when that is a subfolder of the
+  repo. A linked worktree with no `guard:` line of its own goes by its main checkout's. A
+  `.soul` that links to a vault is followed. The vault repo itself is not a project: no
+  answer in it turns the guard off there.
+- **Only an exact `off` counts.** A typo, another word, or a file that cannot be read
+  leaves the guard on, and `/soul-init` says when a recorded value is not understood.
+- **Codex:** the session start says the "off in this project" line instead of how to arm
+  the guard. With the opt-in in its config, commits and pushes there print the "off for
+  this repo" line.
+
 ## Not covered
 
+- **A project with `guard: off`** (above). The AI could write that line itself, and a
+  cloned repo can bring it along when its `.soul/` is committed. Nothing prevents either:
+  the line at session start, and at every commit and push from a session that started with
+  the guard on, is what makes it visible. If you see it and did not choose it, run `/soul-init revisit guard`.
+- The session that runs the first `/soul-init`. The guard is armed at session start, and
+  that came before the project used Soul: its commits are not checked, and nothing says
+  so. The next session is covered.
 - Commits and pushes after any of the bypasses above: a bypass is **visible, not
   prevented** (the notice is a warning on the command text; any mention of
   `SOUL_GUARD_` in a command draws it). The wrapper itself ignores a `SOUL_GUARD_ACTIVE`
@@ -436,8 +488,15 @@ The message gives the way out: write the text to a file with the editor or Write
   - a remote configured with `mirror = true` or a `remote.<name>.push` refspec: a plain
     `git push backup` then sends them;
   - a git alias, or a built-up command (`cmd=git; $cmd push --tags`).
-- Claude Code commands run in PowerShell: per the hooks docs, PowerShell copies only plain
-  assignments from the env file and never runs it, so this shell is not applied.
+- git run in Claude Code's PowerShell tool: PowerShell never runs the env file, so git there
+  has no Soul hooks. The guard refuses a `git commit`, `push` or `am` typed there, when the
+  folder it runs in or the session's start folder is a Soul project, and names the Bash tool
+  instead. A git alias, or a script that runs git, still gets past it.
+- Commits you make yourself on Windows without WSL: `/soul-init` does not offer the
+  hand-commit hooks there. The guard itself works there inside AI sessions, with Git for
+  Windows and a real Python (run 2026-12-14 on Windows 11, Claude Code 2.1.270: it armed and
+  named a private name at each commit; the credential check was not run there, because
+  gitleaks was not installed).
 - A repo's own `reference-transaction` and `post-index-change` hooks, inside AI sessions.
 - **Unknown:** whether subagents' Bash commands get `$CLAUDE_ENV_FILE` (the hooks docs do
   not say); the opt-in under Codex on Windows (git for Windows would get a hooks path to

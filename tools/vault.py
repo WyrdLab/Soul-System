@@ -31,7 +31,7 @@ the helper does the mechanical parts.
   session-start                          SessionStart hook: one short line, or nothing
                                          (judged at the git top level when the cwd
                                          has no .soul of its own); one more line when
-                                         .soul/init.md names a lead repo (`lead:`)
+                                         .soul/settings.md names a lead repo (`lead:`)
 
 --sidecar moves only the private .soul/ folder (handoff, private-names list, runs); the
 record (witness.md, ideas.md, mind.md, upstream.md) stays at the project root, tracked —
@@ -67,7 +67,11 @@ What the link test (2026-10-22, I079 LINK TEST) made non-negotiable, each kept b
 - On WSL with the project on a Windows drive the link is a junction (`mklink /J`):
   Windows tools cannot follow a WSL-made symlink. WSL sees a junction as a symlink
   whose target reads back as the /mnt path, and unlink removes only the link.
-  So the vault must be on a Windows drive too.
+  So the vault must be on a Windows drive too. On native Windows the link is a
+  junction as well: it needs no privilege, where a symlink needs Developer Mode
+  (measured 2026-12-14). Windows Python does not call a junction a link
+  (os.path.islink is False, and os.walk goes into it), so every link test here goes
+  through `is_link` and every read of a target through `link_target`.
 - Claude Code refuses writes through the link until the vault is listed in
   `.claude/settings.local.json` `permissions.additionalDirectories`.
 - A broken link turns the gate off and git stays quiet, so `check` and the
@@ -85,6 +89,7 @@ import os
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -103,6 +108,31 @@ KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 class VaultError(Exception):
     pass
+
+
+# Copied verbatim into tools/layout-cleanup.py and tools/migrate.py, which must run as
+# a lone copy and cannot import this file; tools/test_junction.py fails if they differ.
+def is_link(path):
+    """True for a symlink or a Windows directory junction. On native Windows
+    os.path.islink is False for a junction and os.walk goes into one: a walk that
+    deleted files deleted the vault's files through it (measured 2026-12-14)."""
+    if os.path.islink(path):
+        return True
+    try:
+        tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+    except (OSError, ValueError):
+        return False
+    return tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+
+
+def link_target(path):
+    r"""os.readlink without the \\?\ prefix Windows puts on a junction's target."""
+    target = os.readlink(path)
+    if target.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + target[8:]
+    if target.startswith("\\\\?\\"):
+        return target[4:]
+    return target
 
 
 class VaultLocked(VaultError):
@@ -327,7 +357,7 @@ def _has_local(project):
 
 def _real_soul(project):
     soul = os.path.join(project, ".soul")
-    return os.path.isdir(soul) and not os.path.islink(soul)
+    return os.path.isdir(soul) and not is_link(soul)
 
 
 EVENT_LOG = "events.jsonl"
@@ -434,10 +464,12 @@ def _tree_hashes(root):
         for name in dirnames + filenames:
             p = os.path.join(dirpath, name)
             rel = os.path.relpath(p, root)
-            if os.path.islink(p):
-                out[rel] = "link:" + os.readlink(p)
+            if is_link(p):
+                out[rel] = "link:" + link_target(p)
             elif os.path.isfile(p):
                 out[rel] = _file_hash(p)
+        # A junction is hashed as a link, never walked into (os.walk would on Windows).
+        dirnames[:] = [d for d in dirnames if not is_link(os.path.join(dirpath, d))]
     return out
 
 
@@ -463,7 +495,11 @@ def _on_windows_drive(path):
 
 
 def link_kind(project, vault):
-    """'junction' or 'symlink'; raises when Windows tools could not reach the vault."""
+    """'junction' or 'symlink'; raises when Windows tools could not reach the vault.
+    Native Windows takes a junction: a symlink there needs Developer Mode (WinError
+    1314), a junction no privilege at all (measured 2026-12-14)."""
+    if os.name == "nt":
+        return "junction"
     if _is_wsl() and _on_windows_drive(project):
         if not _on_windows_drive(vault):
             raise VaultError("the project is on a Windows drive but the vault ({}) is not — "
@@ -474,14 +510,27 @@ def link_kind(project, vault):
 
 
 def _make_link(kind, link, target):
-    if kind == "symlink":
+    if kind == "symlink":  # never on native Windows: link_kind gives it a junction
         os.symlink(target, link)
+        return
+    if os.name == "nt":  # native paths already
+        # One command string, both paths quoted: Python quotes an argv element only for a
+        # space or tab, so `D:\R&D\vault` reached cmd bare and cmd split the line at `&`
+        # (a junction to `D:\R`). A `"` cannot occur in a Windows path, and the line
+        # after /c starts with mklink, so cmd's outer-quote stripping does not apply.
+        r = subprocess.run('cmd.exe /c mklink /J "{}" "{}"'.format(link, target),
+                           capture_output=True, text=True, errors="replace",
+                           cwd=os.path.dirname(link))
+        if r.returncode != 0 or not is_link(link):
+            raise VaultError("Windows could not make the link to the vault (mklink /J: {}). "
+                             "If the vault is on a network drive, move it to a local drive: "
+                             "a junction cannot point there".format((r.stdout + r.stderr).strip()))
         return
     win = lambda p: subprocess.run(["wslpath", "-w", p], capture_output=True,
                                    text=True, check=True).stdout.strip()
     r = subprocess.run(["cmd.exe", "/c", "mklink", "/J", win(link), win(target)],
                        capture_output=True, text=True, cwd=os.path.dirname(link))
-    if r.returncode != 0 or not os.path.islink(link):
+    if r.returncode != 0 or not is_link(link):
         raise VaultError("mklink /J failed: " + (r.stdout + r.stderr).strip())
 
 
@@ -492,10 +541,31 @@ def _add_exclude(project, line):
         return False
     path = os.path.join(project, path) if not os.path.isabs(path) else path
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-    if line not in text.splitlines():
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
+    # As bytes: git takes any bytes here, so a pattern in another encoding is no reason to
+    # fail (a Latin-1 one stopped Soul's rules copy: review, 2026-12-14).
+    text, new = b"", os.fsencode(line)
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            text = f.read()
+    if new not in text.splitlines():
+        with open(path, "ab") as f:
+            f.write((b"" if not text or text.endswith(b"\n") else b"\n") + new + b"\n")
+    return True
+
+
+def _drop_exclude(project, line):
+    """Take `line` out of .git/info/exclude; True when it was there."""
+    path = _git(project, "rev-parse", "--git-path", "info/exclude")
+    path = path and os.path.join(project, path)
+    if not path or not os.path.isfile(path):
+        return False
+    with open(path, "rb") as f:
+        lines = f.read().splitlines(keepends=True)
+    kept = [ln for ln in lines if ln.rstrip(b"\r\n") != os.fsencode(line)]
+    if len(kept) == len(lines):
+        return False
+    with open(path, "wb") as f:
+        f.write(b"".join(kept))
     return True
 
 
@@ -532,7 +602,13 @@ def _allow_dir(project, vault, data):
     return True
 
 
+# Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
 # `@mind.md`, `@./mind.md`, `@../mind.md`, `- @mind.md`, with or without a trailing note.
+# Since 4.0.0 Soul's rules copy imports the Mind and Soul writes no such line; an older
+# project keeps its line until /soul-init moves it, so a move still repoints it. The copy
+# (`@../../mind.md`) is not rewritten here: once mind.md has moved, the unedited copy is
+# stale and the next session start rewrites it to `@../../.soul/mind.md`
+# (tools/rules-copy.py; tools/test_rules_copy.py "the Mind moved into .soul/").
 MIND_IMPORT = re.compile(r"(?m)^([ \t]*(?:-[ \t]+)?)@((?:\.{1,2}/)*)mind\.md(?=\s|$)")
 
 
@@ -599,7 +675,7 @@ def _also_paths(project, paths, keeps_root=False):
             raise no("reached through a link")
         if not os.path.lexists(full):
             raise no("no such file or folder")
-        if os.path.islink(full):
+        if is_link(full):
             raise no("a link")
         if os.path.lexists(full + PARK):
             raise no("{} is left from an interrupted move — compare and remove it by hand"
@@ -609,7 +685,7 @@ def _also_paths(project, paths, keeps_root=False):
                 if n == ".git":
                     raise no("holds a nested .git ({})".format(
                         os.path.relpath(os.path.join(dirpath, n), project)))
-                if os.path.islink(os.path.join(dirpath, n)):
+                if is_link(os.path.join(dirpath, n)):
                     raise no("holds a link ({})".format(
                         os.path.relpath(os.path.join(dirpath, n), project)))
         try:
@@ -627,15 +703,15 @@ def _also_paths(project, paths, keeps_root=False):
 
 def _path_hashes(path):
     """{relative path: hash} for a file, a link or a folder (a file's key is '')."""
-    if os.path.islink(path):
-        return {"": "link:" + os.readlink(path)}
+    if is_link(path):
+        return {"": "link:" + link_target(path)}
     if os.path.isfile(path):
         return {"": _file_hash(path)}
     return _tree_hashes(path)
 
 
 def _remove(path):
-    if os.path.isdir(path) and not os.path.islink(path):
+    if os.path.isdir(path) and not is_link(path):
         shutil.rmtree(path)
     elif os.path.lexists(path):
         os.remove(path)
@@ -736,6 +812,14 @@ def _tag_yaml(tag):
     return '"{}"'.format(tag) if tag.lower() in YAML_WORDS else tag
 
 
+JUNCTION_HISTORY_WARNING = (
+    "WARNING: this project's git history holds old copies of the record. On Windows, Git "
+    "for Windows can write those old copies into the vault, or delete files there, when it "
+    "goes back to an old version or undoes changes (checkout, stash, reset, restore). Here, "
+    "use git from WSL, or sync the vault first (`/soul-handoff`) — anything synced can be "
+    "restored from the vault.")
+
+
 def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=False,
          also=()):
     project = os.path.realpath(project)
@@ -773,8 +857,8 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
     if clash:
         raise VaultError("vault project {!r} belongs to another repo ({}) — choose another "
                          "key; nothing changed".format(key, clash))
-    if os.path.islink(soul):
-        current = os.readlink(soul)
+    if is_link(soul):
+        current = link_target(soul)
         if os.path.realpath(soul) == os.path.realpath(target) and os.path.isdir(target):
             print("already linked: .soul → {}".format(target))
             mode = "linked"
@@ -857,7 +941,7 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
                     raise VaultError("the record read through the link did not match — "
                                      "rolled back; .soul/ untouched")
             except BaseException:
-                if os.path.islink(soul):
+                if is_link(soul):
                     os.unlink(soul)
                 os.rename(parked, soul)
                 shutil.rmtree(target, ignore_errors=True)
@@ -942,10 +1026,19 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
     if tracked:
         print("STILL TRACKED in git — until a `git rm --cached` of these is committed, a git "
               "reset, stash, restore or checkout can put the old committed copy back in place "
-              "of the link, and writes then go to that stale copy (check reports TWO COPIES). "
+              "of the link, and writes then go to that stale copy (check reports TWO COPIES); "
+              "through a junction, Git for Windows writes the old copy into the vault instead. "
               "History keeps the old copies either way:")
         for t in tracked.splitlines():
             print("  " + t)
+    # Git for Windows treats a junction as a plain folder: in a project whose history
+    # once tracked .soul/ (even excluded and untracked at HEAD), `git checkout -- .soul`
+    # wrote the old committed copy into the vault, and a checkout of an old commit and
+    # back, or a stash, deleted the file from the vault (Git for Windows 2.56.1,
+    # measured 2026-12-15). Git from WSL sees a link and does not. The owner's call:
+    # link anyway, and say so here, at link time.
+    if kind == "junction" and _git(project, "log", "--all", "-1", "--format=%h", "--", ".soul"):
+        print(JUNCTION_HISTORY_WARNING)
     if not dry_run:
         index(vault)
     # Last, once the link is whole (exclude, settings, project.md, index): a failure here
@@ -1053,7 +1146,7 @@ def _vault_git(vault, *args):
 def _sync_target(project):
     """(vault, key) from a working `.soul` link: <vault>/projects/<key>/soul."""
     soul = os.path.join(os.path.realpath(project), ".soul")
-    if not (os.path.islink(soul) and os.path.isdir(soul)):
+    if not (is_link(soul) and os.path.isdir(soul)):
         raise VaultError(".soul is not a working link into a vault — nothing to sync "
                          "(`check` says why)")
     home = os.path.dirname(os.path.realpath(soul))
@@ -1069,7 +1162,7 @@ def linked_vault(project):
     vault.md at <vault>), or None. It need not be the machine's default vault, so
     confine.py and dispatch.py hide this one from workers as well (SOUL-I092)."""
     soul = os.path.join(project, ".soul")
-    if not os.path.islink(soul):
+    if not is_link(soul):
         return None
     target = os.path.realpath(soul)
     vault = os.path.dirname(os.path.dirname(os.path.dirname(target)))
@@ -1287,8 +1380,8 @@ def _commits(n):
 
 
 def _merge_server(vault, remote, merge, head, up):
-    """Merge the server's commits when git can do it cleanly, then push (SOUL-243: the
-    Body, "yes on both. go" — sync merges the server's commits itself when git can do
+    """Merge the server's commits when git can do it cleanly, then push (SOUL-243: Soul's
+    owner, "yes on both. go" — sync merges the server's commits itself when git can do
     it cleanly and reports only a real conflict). The merge is checked first in memory
     (`merge-tree --write-tree`: a conflict exits 1 and touches no file), then against
     the files in use here. The merge commit is built from that tree with `commit-tree`
@@ -1366,8 +1459,8 @@ def check(project):
     in the vault; the record stays at the project root)."""
     project = os.path.realpath(project)
     soul = os.path.join(project, ".soul")
-    if os.path.islink(soul):
-        target = os.readlink(soul)
+    if is_link(soul):
+        target = link_target(soul)
         if not os.path.isabs(target):
             target = os.path.normpath(os.path.join(project, target))
         state = "linked" if os.path.isdir(soul) else "broken"
@@ -1426,7 +1519,7 @@ def _session_project(cwd):
     does not stop the walk up: the gate writes it in whatever folder a session runs in
     (review of v3.20.0). git runs only when the cwd is not a top level itself, and a
     missing git means the cwd: the hook stays silent where it was."""
-    if os.path.islink(os.path.join(cwd, ".soul")) or _second_record(cwd):
+    if is_link(os.path.join(cwd, ".soul")) or _second_record(cwd):
         return cwd
     if os.path.lexists(os.path.join(cwd, ".git")):
         return cwd
@@ -1436,34 +1529,156 @@ def _session_project(cwd):
         return cwd
 
 
-# tools/init-status.py's answers file and line format (hooks/upkeep.py reads it the same
-# way): `key:  value  YYYY-MM-DD`; the first line of a key wins.
-ANSWERS = os.path.join(".soul", "init.md")
+# The project's saved answers, one line each: `key:  value  YYYY-MM-DD`; the first line of
+# a key wins. tools/init-status.py writes them. The file was `init.md` until 4.0.0, and
+# only /soul-init renames it (`init-status.py rename-settings`), so a project that has not
+# run it since still has the old name. Every module asks `settings_file` which one to read
+# or write: that is what keeps a hook from starting a second file beside an old one.
+# Fence: tools/test_init_status.py 47.
+SETTINGS = os.path.join(".soul", "settings.md")
+OLD_SETTINGS = os.path.join(".soul", "init.md")
 ANSWER_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]+(.*?)(?:[ \t]+(\d{4}-\d{2}-\d{2}))?[ \t]*$")
 
 
-def lead_of(project):
-    """The lead repo named by a `lead:` line in <project>/.soul/init.md, as an absolute
-    path (`~` expanded, a relative path read from the project), or None: no line, or
-    `off` (SOUL-I107: an inner repo's plan and cursor are kept by the lead repo)."""
+def settings_file(project):
+    """The path, from the project, of the file that holds its answers: settings.md, or
+    init.md where only that is there."""
+    if (os.path.lexists(os.path.join(project, OLD_SETTINGS))
+            and not os.path.lexists(os.path.join(project, SETTINGS))):
+        return OLD_SETTINGS
+    return SETTINGS
+
+
+def answer(project, key):
+    """The saved value of `key`, or None when there is none. OSError when the file is there
+    and cannot be read."""
     try:
-        with open(os.path.join(project, ANSWERS), encoding="utf-8") as f:
+        with open(os.path.join(project, settings_file(project)), encoding="utf-8",
+                  errors="replace") as f:
             lines = f.read().splitlines()
-    except (OSError, UnicodeDecodeError):
+    except (FileNotFoundError, NotADirectoryError):
         return None
     for ln in lines:
         m = ANSWER_RE.match(ln)
-        if m and m.group(1) == "lead" and m.group(2):
-            value = m.group(2).strip()
-            if value.lower() == "off":
-                return None
-            return os.path.normpath(os.path.join(os.path.abspath(project),
-                                                 os.path.expanduser(value)))
+        if m and m.group(1) == key and m.group(2):
+            return m.group(2).strip()
     return None
 
 
+def ignored(folder, path, shown=None):
+    """Whether git ignores `path` (from `folder`): True, False, or None where there is no git
+    repo, or no git. VaultError, with git's words, when git cannot say."""
+    try:
+        r = subprocess.run(["git", "-C", folder, "check-ignore", "-q", "--", path],
+                           capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"))
+    except OSError:
+        return None
+    if r.returncode in (0, 1):
+        return r.returncode == 0
+    if "not a git repository" in r.stderr:
+        return None
+    raise VaultError("git cannot say whether it ignores {}: {}".format(
+        shown or path, " ".join(r.stderr.split())))
+
+
+def exclude_line(folder, name):
+    """The .git/info/exclude line for `name` in `folder`, from the top of its repo."""
+    prefix = _git(folder, "rev-parse", "--show-prefix") or ""
+    return "/" + re.sub(r"([\\*?\[])", r"\\\1", prefix) + name
+
+
+def ignore_settings(project):
+    """Where git ignores the old name, have it ignore settings.md too, whichever file the
+    rule is in: a private file must not turn up as a new one under its new name. The rule
+    goes in .git/info/exclude, never in the project's own .gitignore. True when one was
+    added; VaultError when git cannot say, or would list the new name all the same. Asked
+    from the folder `.soul` really is, so a vault link gives the vault's answer."""
+    soul = os.path.realpath(os.path.join(project, ".soul"))
+
+    def is_ignored(path):
+        return ignored(soul, os.path.basename(path), path)
+
+    if not is_ignored(OLD_SETTINGS) or is_ignored(SETTINGS):
+        return False
+    _add_exclude(soul, exclude_line(soul, os.path.basename(SETTINGS)))
+    if not is_ignored(SETTINGS):
+        raise VaultError("git ignores {} but does not ignore {}, even with a line for it in "
+                         ".git/info/exclude: one of the project's own ignore rules lists it "
+                         "again".format(OLD_SETTINGS, SETTINGS))
+    return True
+
+
+def _git_entry(path):
+    """(top folder, its `.git`) of the repo around `path`, read from disk; (None, None)
+    outside one."""
+    d = os.path.realpath(path)
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return d, os.path.join(d, ".git")
+        if os.path.dirname(d) == d:
+            return None, None
+        d = os.path.dirname(d)
+
+
+def main_project(project):
+    """The same project in the main checkout, when `project` is in a linked git worktree,
+    else None. Read from the files git keeps, with no git process. A submodule's `.git`
+    is a file too, but its folder in the parent's git dir has no `commondir`: it is a
+    repo of its own and borrows nothing from its parent."""
+    top, entry = _git_entry(project)
+    if not entry or not os.path.isfile(entry):
+        return None
+    try:
+        with open(entry, encoding="utf-8", errors="surrogateescape") as f:
+            text = f.read()
+        if not text.startswith("gitdir:"):
+            return None
+        gitdir = os.path.join(top, text[len("gitdir:"):].strip())
+        with open(os.path.join(gitdir, "commondir"), encoding="utf-8",
+                  errors="surrogateescape") as f:
+            common = os.path.realpath(os.path.join(gitdir, f.read().strip()))
+    except (OSError, ValueError):
+        return None
+    if os.path.basename(common) != ".git":  # a bare repo: no main checkout
+        return None
+    here = os.path.realpath(project)
+    main = os.path.normpath(os.path.join(os.path.dirname(common), os.path.relpath(here, top)))
+    return main if main != here and os.path.isdir(main) else None
+
+
+def notes_only(project):
+    """True when the project only keeps notes: exactly `mode: notes` among its saved answers
+    (`init-status.py keep-notes`; the owner's ruling, 2026-12-14). Its record is in Soul's
+    format, and everything else of Soul's stays off there, whatever else in the project
+    names Soul. Every hook asks this one function. A linked worktree with no `mode:` line of
+    its own goes by its main checkout's: an ignored `.soul/` is not in the worktree. No
+    line, another value or a file that cannot be read: not notes-only.
+    Fence: tools/test_init_status.py 49."""
+    try:
+        value = answer(project, "mode")
+        if value is None:
+            main = main_project(project)
+            value = answer(main, "mode") if main else None
+    except OSError:
+        return False
+    return value == "notes"
+
+
+def lead_of(project):
+    """The lead repo named by a `lead:` line in the project's saved answers, as an absolute
+    path (`~` expanded, a relative path read from the project), or None: no line, or
+    `off` (SOUL-I107: an inner repo's plan and cursor are kept by the lead repo)."""
+    try:
+        value = answer(project, "lead")
+    except OSError:
+        return None
+    if value is None or value.lower() == "off":
+        return None
+    return os.path.normpath(os.path.join(os.path.abspath(project), os.path.expanduser(value)))
+
+
 def lead_line(project):
-    """v3.21.0 (SOUL-I107): the session-start line for a repo whose `.soul/init.md` names
+    """v3.21.0 (SOUL-I107): the session-start line for a repo whose `.soul/settings.md` names
     a lead repo, or None. A session started inside an inner repo loaded its own stale
     cursor and Mind while the lead's record held the work (SENSOR-BED, 2026-12-08)."""
     lead = lead_of(project)
@@ -1475,13 +1690,15 @@ def lead_line(project):
         state = "its `.soul/handoff.md`"
     else:
         state = "its `.soul/handoff.md`, missing"
-    return ("This repo's plan and handoff cursor are kept by the lead repo {} ({})."
+    return ("This repo's plan and handoff file are kept by the lead repo {} ({})."
             .format(lead, state))
 
 
 def session_start(data):
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else os.getcwd()
     project = _session_project(cwd)
+    if notes_only(project):
+        return None
     st = check(project)
     line = check_line(st)
     lead = lead_line(project)
@@ -1573,4 +1790,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main())

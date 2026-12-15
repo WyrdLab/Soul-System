@@ -43,12 +43,16 @@ def _say(text):
 
 
 FEEDBACK = _user("Stop hook feedback: [python3 hook]: " + _mod._GATE_MARK
-                 + " Shipped + claimed complete this turn — fires at most once per 45 min in this project.",
+                 + " This turn says work is done. (Shown at most once per 45 min in this project.)",
                  isMeta=True)
+# The checklist as installs before the plain-words rename wrote it: still a checklist.
+OLD_FEEDBACK = _user("Stop hook feedback: [python3 hook]: [Soul gate · SOUL-F012] Shipped + "
+                     "claimed complete this turn — fires at most once per 45 min in this project.",
+                     isMeta=True)
 OTHER_HOOK = _user("Stop hook feedback: [codex review gate]: please review", isMeta=True)
 # The shape a live `claude -p` trial recorded for the upkeep hook's block (2026-11-12).
-UPKEEP = _user("Stop hook feedback:\n[Soul upkeep · SOUL-A032] The handoff cursor "
-               "(.soul/handoff.md) is stale ...", isMeta=True)
+UPKEEP = _user("Stop hook feedback:\n[Soul upkeep] The handoff file "
+               "(.soul/handoff.md) needs updating: ...", isMeta=True)
 START = [_user("fix calc.py"), _say("The fix is done.")]
 
 CASES = [
@@ -79,6 +83,8 @@ CASES = [
      START + [FEEDBACK, _say("— Verified: unit tests\n— Not verified: the deploy")], "gap"),
     ("plain register, Verified only -> verified",
      START + [FEEDBACK, _say("— Verified: ran the build and the 3 tests")], "verified"),
+    ("checklist under the old mark -> verified",
+     START + [OLD_FEEDBACK, _say("— Verified: ran the build")], "verified"),
     ("no Verify line -> unreported",
      START + [FEEDBACK, _say("Okay, all good.")], "unreported"),
     ("another hook's block -> no event",
@@ -145,7 +151,9 @@ def _run_hook(records, session_id=None, seed=(), prepare=None, last_message=None
     planted), and `prepare(project_dir)` runs before the hook; neither's lines are
     returned — only events the hook itself wrote are."""
     with tempfile.TemporaryDirectory() as tmp:
-        open(os.path.join(tmp, "witness.md"), "w").close()  # a Soul project
+        open(os.path.join(tmp, "witness.md"), "w").close()  # the record
+        with open(os.path.join(tmp, "CLAUDE.md"), "w") as fh:  # what says it is Soul's
+            fh.write("@~/soul-system/operations/CLAUDE.md\n")
         tpath = os.path.join(tmp, "t.jsonl")
         with open(tpath, "w") as fh:
             fh.writelines(json.dumps(r) + "\n" for r in records)

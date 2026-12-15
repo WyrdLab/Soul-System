@@ -28,3 +28,14 @@ runs itself, graded, from SOUL-A032 (2026-11-12).
 automation remain deferred.
 **Amended:** 2026-11-13 (v3.13.0) — `☀  ` starts the two lines a self-run distill says.
 **Amended:** 2026-12-09 (v3.22.0, PL35) — the held-changes notice names its file as a link that opens on the Body's side (the contract's Register).
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the contract is a file of its own, not an import; a
+first Mind's line goes at the top of the file `init-status.py` names.
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 6) — a Mind tracked in the project's
+own git is updated but never committed: the notice says "commit it with your work", and the undo
+takes out that one refresh (`git merge-file`) and keeps later edits; saved copies carry the time, so
+a second refresh on one day does not overwrite the first. Vaults still use `vault.py sync`.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
+`.soul/settings.md`; `.soul/init.md`, its older name, is still read.
+**Amended:** 2026-12-14 (review of the blocker 6 work) — a draft, minor or held, is redone when the Mind
+changed since it was written; the undo says it also stops at neighbouring lines and at a later refresh.
+**Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.

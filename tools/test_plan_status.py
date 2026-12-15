@@ -248,7 +248,7 @@ class PlanStatus(unittest.TestCase):
         rep = self.report(PLAN, "proj/.soul/plan.md")
         self.assertEqual(rep["stale"], {"updated": "2026-11-20", "cursor": "2026-11-25"})
         code, out, _ = self.run_tool(os.path.join(self.dir, "proj"))
-        self.assertIn("Updated 2026-11-20 is older than the cursor (2026-11-25): the plan "
+        self.assertIn("Updated 2026-11-20 is older than the handoff file (2026-11-25): the plan "
                       "may be stale", out)
         # Same day: not stale. A plan at the root reads the cursor in .soul/.
         self.write("# Handoff cursor — 2026-11-20\n", "flat/.soul/handoff.md")
@@ -303,7 +303,7 @@ class PlanStatus(unittest.TestCase):
         self.assertEqual(json.loads(out)["path"], os.path.join(self.dir, "flat", "plan.md"))
 
     def test_directory_reads_the_plan_beside_witness(self):
-        # v3.19.0 (PL25, the Body's Q35): Soul's plan.md is the one beside witness.md. A
+        # v3.19.0 (PL25, Soul's owner's Q35): Soul's plan.md is the one beside witness.md. A
         # project whose record is in .soul/ may keep its own, non-Soul plan.md at the
         # root: that file is never read as Soul's plan (the handoff would edit it).
         proj = os.path.join(self.dir, "proj")
@@ -392,7 +392,7 @@ def plan(now=(), nxt=(), later=(), deferred=(), fu=(), updated="2026-11-20"):
 
 
 class PlanSummary(unittest.TestCase):
-    """--summary (SOUL-I098 round 3, the Body's pick "B", 2026-12-08): what was done
+    """--summary (SOUL-I098 round 3, Soul's owner's pick "B", 2026-12-08): what was done
     since the window start, Now, Next with its waits, and the follow-up trend, read from
     the plan's git history. Each case builds its own repo in a temp folder, with commit
     dates set, and runs the tool with TZ=UTC so a commit's day is fixed."""
@@ -545,7 +545,7 @@ class PlanSummary(unittest.TestCase):
         self.commit(d, "plan.md", plan(
             now=["[PL01] Wire the heater — Doing · after: —",
                  "[PL08] Check the pump — Doing · after: —"],
-            nxt=["[PL05] Send the brief — Todo, waits on the Body · after: PL01",
+            nxt=["[PL05] Send the brief — Todo, waits on the owner · after: PL01",
                  "[PL06] Test the map — Todo · after: PL05, PL07",
                  "[PL07] Tidy the deck — Todo · after: —"],
             later=["[PL09] Port it — Todo · after: —", "[PL10] Ship it — Todo · after: —"],
@@ -553,7 +553,7 @@ class PlanSummary(unittest.TestCase):
         s = self.summary(d, "--since", "2026-11-02")
         # The status note wins over after:; else the unmet after: ids; else no wait.
         self.assertEqual(s["next"], [
-            {"id": "PL05", "title": "Send the brief", "wait": "waits on the Body"},
+            {"id": "PL05", "title": "Send the brief", "wait": "waits on the owner"},
             {"id": "PL06", "title": "Test the map", "wait": "after PL05, PL07"},
             {"id": "PL07", "title": "Tidy the deck", "wait": None}])
         lines = self.run_tool(d, "--since", "2026-11-02").splitlines()
@@ -561,7 +561,7 @@ class PlanSummary(unittest.TestCase):
         self.assertEqual(lines[4:11], [
             "Now   PL01 Wire the heater  ◀ here",
             "      PL08 Check the pump",
-            "Next  PL05 Send the brief  (waits on the Body)",
+            "Next  PL05 Send the brief  (waits on the owner)",
             "      PL06 Test the map  (after PL05, PL07)",
             "      PL07 Tidy the deck",
             "Later 2 · Deferred and dropped 1", ""])
@@ -648,7 +648,7 @@ class PlanSummary(unittest.TestCase):
         # The status note feeds --summary only; the default --json keeps its shape.
         d = self.repo()
         self.write(os.path.join(d, "plan.md"), plan(
-            nxt=["[PL05] Send the brief — Todo, waits on the Body · after: —"]))
+            nxt=["[PL05] Send the brief — Todo, waits on the owner · after: —"]))
         r = subprocess.run([sys.executable, _TOOL, d, "--json", "--since", "2026-11-01"],
                            capture_output=True, text=True, env=self.env)
         rep = json.loads(r.stdout)

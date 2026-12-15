@@ -357,7 +357,21 @@ def main():
             check("a {} store is not offered for a move".format(rel),
                   [c["path"] for c in cands] == [], json.dumps(cands))
 
-        # v3.19.0 (PL13, the Body's Q35): Soul's plan.md is the one beside witness.md.
+        # Soul's settings file (init.md before 4.0.0) is the one in .soul/ only: a
+        # settings.md anywhere else is the project's own, read by the folder rules.
+        proj = os.path.join(tmp, "settingsfile")
+        for rel in (".soul/witness.md", ".soul/settings.md", ".soul/init.md",
+                    "docs/plans/settings.md"):
+            os.makedirs(os.path.dirname(os.path.join(proj, rel)), exist_ok=True)
+            with open(os.path.join(proj, rel), "w", encoding="utf-8") as fh:
+                fh.write("upkeep: on\n")
+        git(proj, "init", "-q")
+        cands = json.loads(run("scan", proj, "--json").stdout)["candidates"]
+        check(".soul/settings.md and the older .soul/init.md are not offered for a move; "
+              "a settings.md elsewhere is like any file",
+              [c["path"] for c in cands] == ["docs/plans/settings.md"], json.dumps(cands))
+
+        # v3.19.0 (PL13, Soul's owner's Q35): Soul's plan.md is the one beside witness.md.
         # A plan.md anywhere else is the project's own file, read by the name rules.
         for layout, record, stray, group in ((".soul", ".soul/witness.md", "plan.md",
                                               "plans"),

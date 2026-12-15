@@ -1,6 +1,6 @@
 ---
 name: soul-explain
-description: On-demand, read-only explanation of the current state or what was just shared — describe without deciding, re-planning, or proposing new options. The `council` mode gives a multi-lens read (Skeptic/Advocate/Accountant angles, single pass). Use when the Body wants understanding, not action.
+description: On-demand, read-only explanation of the current state or what was just shared — describe without deciding, re-planning, or proposing new options. The `council` mode gives a multi-lens read (Skeptic/Advocate/Accountant angles, single pass). Use when the user wants understanding, not action.
 disable-model-invocation: true
 ---
 
@@ -31,7 +31,7 @@ this one only illuminates.
      equivalent or defined inline on first use. No bare acronyms; no Soul-System
      vocabulary (Witness/Council/Mind/Finding/etc) without a one-clause gloss.
    - `--eli5` — preset shortcut: equivalent to `--depth=low --no-jargon` AND
-     prefer concrete analogies over abstract framings. For when the Body wants
+     prefer concrete analogies over abstract framings. For when the user wants
      the cleanest possible read.
    - `council` — multi-lens mode. Describe the target through several Council
      lenses in a SINGLE pass (e.g. Skeptic: what's the unexamined assumption?

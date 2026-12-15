@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Soul System secret guard — credentials block, private names warn (SOUL-I070).
-EXPERIMENTAL (owner's call, 2026-10-20).
+On by default in Soul projects (owner's call, 2026-12-11, docs/release-decision.md).
 
 git itself runs the check. At session start the plugin writes a STABLE, read-only
 directory of git hook wrappers and points `core.hooksPath` at it for every git the
@@ -44,7 +44,7 @@ was safe because a false hit cost nothing. This refusal's false hit blocks a
 command, which is why it matches only `git` at a command position and its reason
 names the way out (`_PUSH_AT_COMMAND`, `_shell_text`).
 
-FENCE — names WARN, they never block. SOUL-175 recorded the Body declining a
+FENCE — names WARN, they never block. SOUL-175 recorded Soul's owner declining a
 mechanical forbidden-strings guard in favour of review; that ruling stands for
 names. Only credentials (gitleaks) block, and only the OWNER clears a credential
 false positive, by approving a `.gitleaksignore` entry. Inline `gitleaks:allow`
@@ -61,6 +61,13 @@ found still blocks), an override file that differs from HEAD, the plugin path go
 value (gitleaks --redact; only rule/file/line/fingerprint are read), never the line
 around a name, and never a NAME-MAP name (SOUL-169/175: the map's names are what
 leaked) — any printed word containing one is replaced by its REF token.
+
+FENCE — `guard: off` in a project's saved answers (the owner's ruling, 2026-12-14:
+per project, on by default) turns the check off there, and one line says so: at the
+start of a session in that project (which is then not armed at all), and at every commit
+and push there from a session that is armed. The AI could write that answer itself; the
+line is what makes it visible, so do not drop it. Only an exact `off` counts: a file that cannot be read, a
+typo or an error in reading it leaves the guard on (`guard_off`).
 
 Scope: Soul-governed repositories only (the gate's _is_soul_project at the
 repository top); elsewhere the wrappers only chain. Fence: hooks/test_secret_guard.py.
@@ -157,13 +164,21 @@ def _left(cap):
 _CHILD = [None]   # the running child, so a Ctrl-C / SIGTERM handler can kill its group
 
 
-def _kill_child_and_exit(signum, frame):
-    proc = _CHILD[0]
-    if proc is not None:
-        try:
+def _kill_tree(proc):
+    """End a child this guard started, with its own children."""
+    try:
+        if hasattr(os, "killpg"):
             os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        else:  # native Windows has no process groups; by process ID, never by name
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _kill_child_and_exit(signum, frame):
+    if _CHILD[0] is not None:
+        _kill_tree(_CHILD[0])
     os._exit(128 + signum)
 
 
@@ -182,10 +197,7 @@ def _run(args, cap, capture_output=False, input=None, **kw):
         try:
             out, err = proc.communicate(input=input, timeout=timeout)
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
+            _kill_tree(proc)
             proc.communicate()
             _CHILD[0] = None
             if _DEADLINE[0] is not None and _DEADLINE[0] - time.monotonic() <= 0.05:
@@ -195,12 +207,15 @@ def _run(args, cap, capture_output=False, input=None, **kw):
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
-def _gate():
-    spec = importlib.util.spec_from_file_location(
-        "soul_completion", ROOT / "hooks" / "pre-completion-verify.py")
+def _load(name, *path):
+    spec = importlib.util.spec_from_file_location(name, ROOT.joinpath(*path))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _gate():
+    return _load("soul_completion", "hooks", "pre-completion-verify.py")
 
 
 # ------------------------------------------------------------------- git helpers
@@ -254,19 +269,19 @@ def _inside(path, top):
         return False
 
 
-def soul_scoped(start, gate, top=None):
-    """True when `start`, or a folder above it up to its repository's top (just
-    `start` outside a repository), is a Soul project — so a session started in a
-    subfolder of a Soul repo is armed too."""
+def soul_folder(start, gate, top=None):
+    """The nearest Soul project to `start`: that folder, or one above it up to its
+    repository's top (just `start` outside a repository), else None — so a session
+    started in a subfolder of a Soul repo is armed too."""
     top = top or repo_root(start)
     d = os.path.realpath(start)
     stop = os.path.realpath(top) if top and _inside(d, top) else d
     while True:
         if gate._is_soul_project(d):
-            return True
+            return d
         parent = os.path.dirname(d)
         if d == stop or parent == d:
-            return False
+            return None
         d = parent
 
 
@@ -280,13 +295,52 @@ def is_soul_vault(root):
 
 
 def repo_in_scope(root, gate):
-    """A repository is checked when its top is a Soul project or a Soul vault, or when
-    the session's own folder (SOUL_GUARD_CWD, from the env file) lies inside it and is
-    one."""
+    """The folder that puts a repository in scope, else None: its top when that is a Soul
+    project or a Soul vault, or the Soul project the session's own folder (SOUL_GUARD_CWD,
+    from the env file) is in, when that lies inside the repository."""
     if gate._is_soul_project(root) or is_soul_vault(root):
-        return True
+        return root
     c = os.environ.get("SOUL_GUARD_CWD")
-    return bool(c) and os.path.isdir(c) and _inside(c, root) and soul_scoped(c, gate, root)
+    return soul_folder(c, gate, root) if c and os.path.isdir(c) and _inside(c, root) else None
+
+
+def guard_off(folder, top):
+    """Where `guard: off` stands for the Soul project `folder` of the repository `top`
+    (None outside one), as shown to the owner, else None: the guard is on. A linked
+    worktree with no `guard:` line of its own goes by its main checkout's (an ignored
+    `.soul/` is not in the worktree). A Soul vault is no project: nothing there turns the
+    guard off for the records every project keeps in it."""
+    folder, top = os.path.realpath(folder), os.path.realpath(top or folder)
+    if is_soul_vault(top):
+        return None
+    try:
+        vault = _load("soul_vault", "tools", "vault.py")
+        rel, whose = os.path.relpath(folder, top), ""
+        value = vault.answer(folder, "guard")
+        if value is None and os.path.isfile(os.path.join(top, ".git")):
+            main = _main_worktree(top)
+            if main:
+                folder, whose = os.path.normpath(os.path.join(main, rel)), "the main checkout's "
+                value = vault.answer(folder, "guard")
+        if value != "off":
+            return None
+        return whose + os.path.normpath(os.path.join(rel, vault.settings_file(folder)))
+    except GuardTimeout:
+        raise
+    except Exception:
+        return None  # not known to be off, so it is on
+
+
+def session_folder_off(cwd, gate):
+    """(the Soul project a session in `cwd` belongs to or None, guard_off's answer for it).
+    The repository's top decides when it is a Soul project, as it does for a commit."""
+    top = repo_root(cwd)
+    folder = top if top and gate._is_soul_project(top) else soul_folder(cwd, gate, top)
+    return folder, folder and guard_off(folder, top)
+
+
+def off_in_project(where):
+    return f"Soul secret guard: off in this project (guard: off in {where})."
 
 
 def _added_lines(diff_text):
@@ -505,11 +559,15 @@ def _name_list_file(path):
 def _state_dir():
     """A per-user 0700 directory, or None when one cannot be trusted: a cache another
     user could write could mark a repo PRIVATE and silence the name check."""
-    d = os.path.join(tempfile.gettempdir(), f"soul-secret-guard-{os.getuid()}")
+    user = os.getuid() if hasattr(os, "getuid") else None
+    d = os.path.join(tempfile.gettempdir(),
+                     "soul-secret-guard" + ("" if user is None else f"-{user}"))
     try:
         os.makedirs(d, mode=0o700, exist_ok=True)
+        if user is None:  # native Windows: no Unix owner or modes; its temp folder is per user
+            return d if os.path.isdir(d) and not os.path.islink(d) else None
         st = os.lstat(d)
-        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid()
+        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != user
                 or st.st_mode & 0o077):
             return None
         return d
@@ -593,8 +651,8 @@ def is_public(root, url, rep=None):
 def names_apply(root, url, rep):
     """Whether this repo's text is checked for names: when it may be public (is_public).
     A Soul vault holds the owner's private names by nature, so there it is checked only
-    when gh says PUBLIC; not known to be public, a vault commit or push is quiet (the
-    Body, SOUL-243: "quiet private-name warnings in the vault"; a verified-public vault
+    when gh says PUBLIC; not known to be public, a vault commit or push is quiet (Soul's
+    owner, SOUL-243: "quiet private-name warnings in the vault"; a verified-public vault
     still warns, the main session's call). A vault is recognised by is_soul_vault, the
     same marker as tools/vault.py is_vault plus projects/."""
     return is_public(root, url, rep) and (not is_soul_vault(root) or rep.visibility == "PUBLIC")
@@ -1127,7 +1185,7 @@ def render(rep, kind, root):
                      f"git {kind} sends from {name}, {vis}:")
         lines += _bullets([f"{d} in {w}" + (f" → suggest {r}" if r else "")
                            for d, w, r in rep.names])
-        lines.append("The owner decides; names warn and never block (SOUL-175).")
+        lines.append("You decide: a private name only warns, it never blocks.")
     if rep.files:
         lines.append("Soul secret guard (warning): a private-name list is staged for commit — "
                      "it should stay out of git:")
@@ -1163,8 +1221,9 @@ def _unavailable_event(root, gate):
 def git_hook_main(hook, argv, stdin_text=""):
     """`secret-guard.py --git-hook <name> [git's hook args]`. Returns BLOCK_EXIT when
     a credential is found (the wrapper exits 1), else 0; reports go to stderr."""
-    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, _kill_child_and_exit)  # Ctrl-C must not leave gitleaks running
+    for sig in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, sig):  # no SIGHUP on native Windows
+            signal.signal(getattr(signal, sig), _kill_child_and_exit)  # Ctrl-C must not leave gitleaks running
     _DEADLINE[0] = time.monotonic() + _budget()
     rep, root = Report(), None
     kind = {"pre-push": "push", "pre-applypatch": "am"}.get(hook, "commit")
@@ -1173,8 +1232,23 @@ def git_hook_main(hook, argv, stdin_text=""):
         if root is None:
             return 0
         gate = _gate()
-        if hook not in GUARD_HOOKS or not repo_in_scope(root, gate):
+        folder = repo_in_scope(root, gate) if hook in GUARD_HOOKS else None
+        if folder is None:
+            # This session was armed here, so the project used Soul when it started.
+            c = os.environ.get("SOUL_GUARD_CWD")
+            if (hook in GUARD_HOOKS and hook != "pre-commit" and c and _inside(c, root)
+                    and _load("soul_vault", "tools", "vault.py").notes_only(root)):
+                print("Soul secret guard: off for this repo (mode: notes in its Soul settings), "
+                      "not checked", file=sys.stderr)
             return 0  # out of scope: the wrapper only chains
+        where = guard_off(folder, root)
+        if where:
+            # Not at pre-commit: commit-msg follows it, and is the one hook of the two that
+            # a merge runs too, so each commit says this exactly once.
+            if hook != "pre-commit":
+                print(f"Soul secret guard: off for this repo (guard: off in {where}), "
+                      "not checked", file=sys.stderr)
+            return 0
         try:
             # Names (and the NAME-MAP redactor) first, so nothing printed after a
             # time-out or error can carry a NAME-MAP name.
@@ -1257,9 +1331,8 @@ def stable_dir(data_dir=None):
     folders cannot flap. A session's env file names its own copy's folder."""
     data_dir = data_dir or os.environ.get("CLAUDE_PLUGIN_DATA")
     name = f"{STABLE_NAME}-{hashlib.sha256(str(ROOT).encode()).hexdigest()[:8]}"
-    if data_dir:
-        return os.path.join(data_dir, name)
-    return os.path.join(os.path.expanduser("~"), ".claude", name)
+    d = os.path.join(data_dir or os.path.join(os.path.expanduser("~"), ".claude"), name)
+    return d.replace("\\", "/") if os.name == "nt" else d  # the shell and git read it
 
 
 # The wrapper uses shell builtins, git (and git-lfs, for a repo with no hook of its own),
@@ -1270,7 +1343,7 @@ def stable_dir(data_dir=None):
 # files, and the chain never runs one (a copied wrapper would otherwise call itself).
 _WRAPPER = r"""#!/bin/sh
 @OWNED@
-# Git hook wrapper for '@HOOK@' (SOUL-I070, experimental). Runs the secret guard
+# Git hook wrapper for '@HOOK@' (SOUL-I070). Runs the secret guard
 # (pre-commit, pre-applypatch, commit-msg, pre-push only), then ALWAYS the
 # repository's own hook with the same arguments and input, exiting with its status.
 hook=@HOOK@
@@ -1291,11 +1364,11 @@ case " pre-commit pre-applypatch commit-msg pre-push " in
   unset SOUL_GUARD_ACTIVE
   root=
   [ -r "$dir/@POINTER@" ] && IFS= read -r root < "$dir/@POINTER@"
-  if [ -n "$root" ] && [ -f "$root/hooks/secret-guard.py" ] && command -v python3 >/dev/null 2>&1; then
+  if [ -n "$root" ] && [ -f "$root/hooks/secret-guard.py" ] && [ -f "$root/tools/py.sh" ]; then
     if [ "$hook" = pre-push ]; then
-      printf '%s' "$refs" | python3 "$root/hooks/secret-guard.py" --git-hook "$hook" "$@"
+      printf '%s' "$refs" | sh "$root/tools/py.sh" hooks/secret-guard.py --git-hook "$hook" "$@"
     else
-      python3 "$root/hooks/secret-guard.py" --git-hook "$hook" "$@"
+      sh "$root/tools/py.sh" hooks/secret-guard.py --git-hook "$hook" "$@"
     fi
     rc=$?
     [ "$rc" -eq @BLOCK@ ] && exit 1
@@ -1390,21 +1463,32 @@ def _owned(path):
         return False
 
 
+def _mode_is(path, mode):
+    """Windows keeps one bit, read-only, so only the write bits can match there."""
+    mask = 0o222 if os.name == "nt" else 0o7777
+    return stat.S_IMODE(os.stat(path).st_mode) & mask == mode & mask
+
+
 def _write_if_changed(path, text, mode):
+    """newline="": a shell script with Windows line ends does not run, and reading it back
+    with them translated would say it is fine."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            if fh.read() == text and stat.S_IMODE(os.stat(path).st_mode) == mode:
+        with open(path, encoding="utf-8", newline="") as fh:
+            if fh.read() == text and _mode_is(path, mode):
                 return
     except OSError:
         pass
+    if os.name == "nt" and os.path.exists(path):
+        os.chmod(path, 0o600)  # Windows will not replace a read-only file
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         os.chmod(tmp, mode)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
+            os.chmod(tmp, 0o600)
             os.unlink(tmp)
 
 
@@ -1425,6 +1509,8 @@ def install(data_dir=None, plugin_root=None):
             for name in os.listdir(d):
                 path = os.path.join(d, name)
                 if name not in want and os.path.isfile(path) and _owned(path):
+                    if os.name == "nt":
+                        os.chmod(path, 0o600)
                     os.unlink(path)
             for name, (text, mode) in want.items():
                 _write_if_changed(os.path.join(d, name), text, mode)
@@ -1447,9 +1533,9 @@ def installed_ok(directory, plugin_root=None):
             return False
         for name, (text, mode) in _expected(directory, plugin_root).items():
             path = os.path.join(directory, name)
-            if stat.S_IMODE(os.stat(path).st_mode) != mode:
+            if not _mode_is(path, mode):
                 return False
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8", newline="") as fh:
                 if fh.read() != text:
                     return False
         return True
@@ -1458,13 +1544,17 @@ def installed_ok(directory, plugin_root=None):
 
 
 def ensure_installed(data_dir=None):
-    """(dir, notice or None): reinstall when missing or modified, and say so."""
+    """(dir, notice or None): reinstall when missing or modified, and say so. A plugin
+    updated in place under an open session lands here too (its next session start would
+    refresh the folder in silence), so the notice never claims a person changed it."""
     d = stable_dir(data_dir)
     if installed_ok(d):
         return d, None
     existed = os.path.isdir(d)
     install(data_dir)
-    return d, (f"Soul secret guard: its git hook folder was {'modified' if existed else 'missing'}"
+    why = ("did not match this version (Soul was updated, or something changed it)" if existed
+           else "was missing")
+    return d, (f"Soul secret guard: its git hook folder {why}"
                f" — reinstalled ({d}). Do not edit it; run hook installers outside an AI session.")
 
 
@@ -1482,7 +1572,7 @@ def env_snippet(directory, session=None, cwd=None):
     its own entry in place adds nothing (marker SOUL_GUARD_GIT_IDX, re-validated,
     never trusted blindly). Arms only while the folder exists; if it vanished,
     Claude's PreToolUse hook reinstalls it before the command and says so."""
-    lines = [f"# Soul secret guard (SOUL-I070, experimental): git runs its hooks from {directory} "
+    lines = [f"# Soul secret guard (SOUL-I070): git runs its hooks from {directory} "
              "(operations/secret-guard.md)"]
     exports = []
     if session:
@@ -1549,10 +1639,19 @@ def session_start(data, env_file=None, data_dir=None):
     """Claude Code SessionStart: in a Soul project (or a subfolder of a Soul repo),
     install the stable dir, append the activation shell to $CLAUDE_ENV_FILE (once per
     file), then VERIFY: source it in a subshell and check git's hooks path. Returns
-    hook JSON or None. Silent when armed; "NOT armed — <reason>" otherwise."""
+    hook JSON or None. Silent when armed; "NOT armed — <reason>" otherwise. With
+    `guard: off` in that project nothing is armed, so git's hooks path stays the repo's own
+    (`pre-commit install` and `git lfs install` work), and one line says so."""
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else os.getcwd()
-    if not os.path.isdir(cwd) or not soul_scoped(cwd, _gate()):
+    if not os.path.isdir(cwd):
         return None
+    folder, off = session_folder_off(cwd, _gate())
+    if folder is None:
+        return None
+    if off:
+        line = off_in_project(off)
+        return {"systemMessage": line,
+                "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": line}}
     env_file = env_file if env_file is not None else os.environ.get("CLAUDE_ENV_FILE")
     try:
         version = _git_version()
@@ -1570,7 +1669,7 @@ def session_start(data, env_file=None, data_dir=None):
         except OSError:
             existing = ""
         if snippet not in existing:
-            with open(env_file, "a", encoding="utf-8") as fh:
+            with open(env_file, "a", encoding="utf-8", newline="") as fh:
                 fh.write(("\n" if existing and not existing.endswith("\n") else "") + snippet)
         got = _verify_armed(env_file, cwd)
         if got != d:
@@ -1701,15 +1800,61 @@ def push_every_ref(command):
     return None
 
 
-def pre_tool_use(data, data_dir=None, event="PreToolUse"):
-    """PreToolUse on Bash (Claude Code; the Codex adapter calls it too): in a Soul
-    project, re-verify the hook folder (reinstall if missing or modified, and say so)
-    and give the bypass / hook-installer notices. Decides one thing only: a push with
-    --all, --tags or --mirror is refused (`push_every_ref`)."""
-    if data.get("tool_name") not in (None, "Bash"):
+# The session's env file is shell code, so PowerShell never runs it and git there has no
+# Soul hooks: a commit with a private name went through unchecked (2026-12-14, Windows 11).
+# This hook itself needs Git's shell, so where it runs the Bash tool is there too.
+# git's first word after its own options, as in _BYPASS: `git log --grep commit` and
+# `git stash push` pass (review, 2026-12-14). A backtick at a line end continues the line.
+_PS_GIT = re.compile(r"\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+"
+                     r"(?:commit|push|am)\b", re.IGNORECASE)
+POWERSHELL_LINE = ("Soul secret guard: it cannot check git commits and pushes made in PowerShell. "
+                   "Run the same git command in the Bash tool.")
+
+
+def _powershell_refusal(data, gate):
+    """POWERSHELL_LINE for a git commit, push or am typed in PowerShell where the folder it
+    runs in, or the one the session started in, is a Soul project with the guard on: a
+    `git -C <project>` or a `cd` inside the command reaches the project from elsewhere
+    (review, 2026-12-14)."""
+    command = (data.get("tool_input") or {}).get("command") or ""
+    if not _PS_GIT.search(re.sub(r"`\r?\n", " ", command)):
         return None
+    start = os.environ.get("CLAUDE_PROJECT_DIR")
+    if start and os.path.isdir(start) and session_folder_off(start, gate)[1]:
+        return None  # a session that starts where the guard is off is checked nowhere
+    for where in (data.get("cwd"), os.environ.get("CLAUDE_PROJECT_DIR")):
+        if isinstance(where, str) and os.path.isdir(where):
+            folder, off = session_folder_off(where, gate)
+            if folder is not None and not off:
+                return POWERSHELL_LINE
+    return None
+
+
+def pre_tool_use(data, data_dir=None, event="PreToolUse"):
+    """PreToolUse on Bash and PowerShell (Claude Code; the Codex adapter calls it too): in a Soul
+    project, re-verify the hook folder (reinstall if missing or modified, and say so)
+    and give the bypass / hook-installer notices. Decides two things only: a push with
+    --all, --tags or --mirror is refused (`push_every_ref`), and a commit or push typed in
+    PowerShell is sent to the Bash tool. Silent where the project has
+    `guard: off`, and everywhere in a session that started in such a project
+    (CLAUDE_PROJECT_DIR): that session was never armed."""
+    if data.get("tool_name") not in (None, "Bash", "PowerShell"):
+        return None
+    if data.get("tool_name") == "PowerShell":
+        refused = _powershell_refusal(data, _gate())
+        return refused and {"systemMessage": refused, "hookSpecificOutput": {
+            "hookEventName": event, "additionalContext": refused,
+            "permissionDecision": "deny", "permissionDecisionReason": refused}}
     cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not os.path.isdir(cwd) or not soul_scoped(cwd, _gate()):
+    if not isinstance(cwd, str) or not os.path.isdir(cwd):
+        return None
+    gate = _gate()
+    folder, off = session_folder_off(cwd, gate)
+    if folder is None or off:
+        return None
+    start = os.environ.get("CLAUDE_PROJECT_DIR")
+    if (start and os.path.isdir(start) and os.path.realpath(start) != os.path.realpath(cwd)
+            and session_folder_off(start, gate)[1]):
         return None
     command = (data.get("tool_input") or {}).get("command")
     refused = push_every_ref(command)
@@ -1754,7 +1899,7 @@ def codex_armed_note(cwd, directory):
     for p in (os.path.join(home, "config.toml"), os.path.join(cwd, ".codex", "config.toml")):
         try:
             if directory in Path(p).read_text(encoding="utf-8", errors="replace"):
-                return (f"Soul secret guard (experimental): {p} routes git hooks to {directory}; "
+                return (f"Soul secret guard: {p} routes git hooks to {directory}; "
                         "git checks commits and pushes.")
         except OSError:
             continue

@@ -13,7 +13,7 @@ the file and never fails a session.
 
 For a directory it reads Soul's plan: the plan.md beside the project's witness.md —
 <dir>/.soul/plan.md when the record is in .soul/, <dir>/plan.md when it is at the root
-(v3.19.0, PL25, the Body's Q35: a project whose record is in .soul/ may keep its own,
+(v3.19.0, PL25, Soul's owner's Q35: a project whose record is in .soul/ may keep its own,
 non-Soul plan.md at the root, and the handoff edited it). A plan.md anywhere else is
 never Soul's. No witness.md in either place (no record yet): .soul/plan.md if that
 exists, else <dir>/plan.md, as before. Exit 0 always: no file prints "no plan.md"
@@ -24,11 +24,11 @@ it cannot read prints one line saying so.
 status, title, after, waiting_on) and the flags below; the text report shows Now and
 the head of Next only.
 
---summary (SOUL-I098 round 3, the Body's pick "B", 2026-12-08) prints one short block
+--summary (SOUL-I098 round 3, Soul's owner's pick "B", 2026-12-08) prints one short block
 for "where are we in the plan?": what was done since the window start, Now (the first
 marked "◀ here"), every Next item with what it waits on, counts for Later and Deferred
 and dropped, and the follow-ups with how many were added and closed (· growing when
-more came than went). The wait is the item's status note (`Todo, waits on the Body`),
+more came than went). The wait is the item's status note (`Todo, waits on the owner`),
 else its unmet `after:` ids. --since sets the window start (default: 7 days before
 today, local date); without --summary it is checked but changes nothing.
   The history is git's, read-only (rev-parse, log, cat-file), run in the directory of
@@ -349,10 +349,10 @@ def text_report(rep):
     st = rep["stale"]
     if st:
         if st["updated"]:
-            lines.append("Updated {} is older than the cursor ({}): the plan may be "
+            lines.append("Updated {} is older than the handoff file ({}): the plan may be "
                          "stale".format(st["updated"], st["cursor"]))
         else:
-            lines.append("No Updated: date; the cursor is {}: the plan may be "
+            lines.append("No Updated: date; the handoff file is {}: the plan may be "
                          "stale".format(st["cursor"]))
     return lines
 
@@ -514,7 +514,7 @@ def summary_lines(s):
     if not s["history"]:
         lines.append("(no git history: done and side-work trend not shown)")
     elif s["done"]:
-        # The newest few only, so the block stays one screen (the Body, 2026-12-08, Q37:
+        # The newest few only, so the block stays one screen (Soul's owner, 2026-12-08, Q37:
         # a week-old plan listed 14). --json keeps the full list.
         lines.append("Done since {} ({})".format(_mmdd(s["since"]), len(s["done"])))
         shown = s["done"][-SUMMARY_DONE_MAX:]
@@ -640,4 +640,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main(sys.argv[1:]))

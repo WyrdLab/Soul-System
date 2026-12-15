@@ -1,4 +1,4 @@
-"""Behaviour test for tools/migrate.py (the /soul-migrate pack and receive helper).
+"""Behaviour test for tools/migrate.py (the /soul-move pack and receive helper).
 
 FENCE: a move must arrive whole or stop. Every member is hashed against the
 manifest and a tampered zip is refused; placement never overwrites (a non-empty
@@ -188,7 +188,7 @@ class RoundTrip(unittest.TestCase):
         self.assertIn("node_modules - `npm ci`", receive)
         self.assertIn("- .env", receive)
         self.assertIn("python3 -c pass", receive)
-        self.assertIn("/soul-migrate receive", receive)
+        self.assertIn("/soul-move receive", receive)
         for item in (".git/hooks", "local .git/config settings", "refs/notes", "remote-tracking refs",
                      "empty folders", "file timestamps", "reflogs", "refs outside heads/tags/stash",
                      ".git/info/attributes", "sparse-checkout", ".git/git-crypt keys"):

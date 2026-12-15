@@ -33,10 +33,13 @@ that workflow; they do not change the contract's obligations.
 - Codex does not expand Claude `@` imports. Read the contract and Mind explicitly.
   Keep the existing root or `.soul/` record layout; resolve duplicate stores before
   writing. The managed startup instructions discover an existing Mind in either
-  layout, so distillation requires no new Claude import in a Codex-only project.
+  layout, so distillation requires no new Claude import in any project: for Claude
+  Code, Soul's rules file `.claude/rules/soul.md` imports the Mind, and Soul writes no
+  Mind line into `CLAUDE.md` or `AGENTS.md`.
   When retiring a Mind, retain the conditional startup instruction; remove only
-  an obsolete explicit reference to the retired file. Preserve Claude imports
-  when its own Mind still exists.
+  an obsolete explicit reference to the retired file. Leave an old Claude Mind
+  import line in `CLAUDE.md` alone while its Mind exists: Claude's `/soul-init`
+  moves it into the rules file.
 - Existing `disable-model-invocation: true` skills have matching
   `agents/openai.yaml` policies. An explicit workflow handoff, such as init
   offering stage selection, can read the procedure; it is not authorization to
@@ -61,8 +64,8 @@ that workflow; they do not change the contract's obligations.
    Obtain the owner's consent and hold it until the shared setup plan is approved.
    When the block is already current, skip the wiring question and write.
 3. Follow shared steps 0–6. Add `--codex` to every `init-status.py status`,
-   `explain`, and `revisit` call. This leaves Claude's contract and Mind imports
-   out of the Codex plan and keeps Claude's saved import preference on revisit.
+   `explain`, and `revisit` call. This leaves Claude's rules copy (which also
+   imports the Mind) out of the Codex plan and keeps Claude's saved `import` answer on revisit.
    Honor stop items and resolve duplicate records before writing. Show each
    preliminary round in order. When `plan` is present, send its complete
    `plan.prompt` field verbatim as one message, then end your turn. It includes
@@ -70,7 +73,7 @@ that workflow; they do not change the contract's obligations.
    Treat a record choice alone as an answer about storage. Wait for explicit
    **Use default setup** or **Use this setup** before applying the plan.
    Keep the existing record layout
-   and shared answers in `.soul/init.md`. Write Stage to the project policy file.
+   and shared answers in `.soul/settings.md`. Write Stage to the project policy file.
 4. Once the owner approves setup and any required vault choices are resolved, run
    `python3 <plugin-root>/tools/codex-project.py wire --project <project-root>`
    if they approved that change. With no setup plan or pending question, the
@@ -87,7 +90,7 @@ that workflow; they do not change the contract's obligations.
 6. Review hooks in Codex using `/hooks` in the CLI or **Settings > Hooks** in
    desktop. Changed bundled scripts may require a new review after an upgrade.
    Without a demonstrated gate, use manual verification. Init does not configure
-   hook trust or enable the experimental Git secret guard.
+   hook trust or enable the Git secret guard.
 
 ## soul-resume: Codex wiring check
 
@@ -103,8 +106,9 @@ Replace shared resume step 0 with this check, then follow its steps 1 onward:
    root even when a legacy path is stale. In the Soul System source repository,
    verify the explicit pointers in its hand-authored `AGENTS.md`.
 3. Locate the shared stores. Report ambiguity or missing records.
-4. Separate **scoped**, **startup observed**, and **Stop demonstrated**. A witness
-   file or marker proves scope only. This session's `Soul Codex SessionStart hook
+4. Separate **scoped**, **startup observed**, and **Stop demonstrated**. A
+   `.soul/witness.md` or a Soul marker proves scope only (a root `witness.md` alone proves
+   nothing: an ordinary file can have that name). This session's `Soul Codex SessionStart hook
    ran` context proves startup delivery. Only a live exercise after an edit and
    completion claim demonstrates Stop. An old event log is not proof; absent
    evidence means unknown/manual, not armed. Check enabled/trusted state in the
@@ -121,7 +125,8 @@ shared rule that an inherited pointer is a claim to verify.
   shared project policy, not a separate Codex-only stage.
 - **soul-distill:** read the actual store layout rather than assuming root files;
   follow the shared curation procedure. Startup reads an existing Mind without
-  an import. A dual-tool project's existing Claude Mind import still matters.
+  an import. In a dual-tool project, Claude Code loads the Mind through
+  `.claude/rules/soul.md`, or an old `CLAUDE.md` line until `/soul-init` moves it.
 - **soul-prompt:** resolve the contract from the loaded skill's plugin root. Use a fresh agent
   with no inherited conversation if the host supports it, passing only the brief
   and file paths. If no such facility exists, report that context isolation is
@@ -134,22 +139,22 @@ shared rule that an inherited pointer is a claim to verify.
   started from a Claude shell inherits it), so its records carry no session id —
   view them with `delegation-check.py list` without `--session`. The verdict event's
   `delegation` counts are Claude-only for now: `hooks/codex.py` does not add them.
-- **soul-migrate:** the memory step is Claude-only — it moves Claude Code's
+- **soul-move:** the memory step is Claude-only — it moves Claude Code's
   per-project memory folder. Whether Codex keeps per-project memory is not known
   (on the 2026-10 machine it has a memory database under `~/.codex`, not opened);
   skip the step and say so. `AGENTS.md` / `.codex/` count as project instructions
   in the wiring check and the dependency list.
 - **soul-init (vault):** on WSL the `.soul` link is a Windows junction so that
-  Windows-side tools can follow it, but Codex itself was not tested through one,
+  Windows-side tools can follow it, and on Windows without WSL it is a junction
+  too; Codex itself was not tested through one,
   and `hooks/codex.py` adds no vault line at session start — run
   `tools/vault.py check .` by hand there (unverified, ADR 0001).
 - **soul-discuss:** the source scan needs web search; where the host has none,
   say the scan is unrun and list what to look up, rather than citing from memory
   as if searched.
-- **soul-debrief:** where the host cannot publish a private page, write the HTML
-  file to `.ai/debriefs/` with its media beside it. The independent check needs a
-  fresh-context reviewer, as for soul-prompt; if none is available, say the check
-  is unrun and leave its brief (untested under Codex).
+- **soul-debrief:** the page is one HTML file in the project's record, so it needs no
+  publishing. If the owner asks for a separate checker and no fresh-context reviewer is
+  available, say the check is unrun (untested under Codex).
 - **soul-help:** describe Codex invocation and actual hook readiness; do not repeat
   the Claude guide's automatic-gate claim when hooks are untrusted or unexercised.
 - **soul-handoff:** preserve the shared cursor and provenance. When running in the
@@ -158,7 +163,7 @@ shared rule that an inherited pointer is a claim to verify.
 - **Upkeep:** the Codex adapter reports held Mind changes at startup. On a
   compacted session it reminds the model to re-read an existing `.soul/handoff.md`
   unless the project opted out with `upkeep: off`. That is one shared line in
-  `.soul/init.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
+  `.soul/settings.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
   `soul-distill`'s self-runs and `soul-handoff`, so `init-status.py --codex` asks
   Claude's upkeep question and only adds the compaction re-read to its choices.
   Claude's transcript-based

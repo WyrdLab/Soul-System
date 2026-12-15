@@ -176,7 +176,7 @@ class Upkeep(unittest.TestCase):
         return json.loads(r.stdout) if r.stdout.strip() else None
 
     def answer(self, line):
-        with open(os.path.join(self.project, ".soul", "init.md"), "w") as f:
+        with open(os.path.join(self.project, ".soul", "settings.md"), "w") as f:
             f.write("# /soul-init's remembered answers (tools/init-status.py).\n" + line + "\n")
 
     # ------------------------------------------------------------- the Stop check
@@ -325,6 +325,7 @@ class Upkeep(unittest.TestCase):
 
     def test_no_cursor_yet_is_silent(self):
         bare = self.make_project("new", cursor=False)
+        self.write(".soul/witness.md", "# Witness\n", bare)  # Soul's, so only the cursor is missing
         self.add(user(), size(START), user(), size(START + 210000), compact())
         self.assertIsNone(self.run_hook(cwd=bare))
 
@@ -416,7 +417,7 @@ class Upkeep(unittest.TestCase):
         it; the inner repo keeps an old cursor of its own."""
         inner = self.make_project(os.path.join("proj", "tool"))
         self.write(os.path.join(".soul", "handoff.md"), "# Old inner cursor\n", inner)
-        self.write(os.path.join(".soul", "init.md"), "lead:          ..           2026-12-08\n",
+        self.write(os.path.join(".soul", "settings.md"), "lead:          ..           2026-12-08\n",
                    inner)
         return inner
 
@@ -432,7 +433,7 @@ class Upkeep(unittest.TestCase):
         self.add(user(), size(START), size(START + 210000, write=old), user(),
                  size(START + 220000))
         out = self.run_hook(cwd=inner)
-        self.assertIn("The handoff cursor ({}) needs upkeep".format(self.cursor),
+        self.assertIn("The handoff file ({}) needs updating".format(self.cursor),
                       out["reason"])
         with open(old, encoding="utf-8") as f:   # ignored, never deleted
             self.assertEqual(f.read(), "# Old inner cursor\n")
@@ -479,6 +480,7 @@ class Upkeep(unittest.TestCase):
         self.answer("upkeep:       off          2026-11-12")
         self.assertIsNone(self.run_hook("--compact"))
         bare = self.make_project("new", cursor=False)
+        self.write(".soul/witness.md", "# Witness\n", bare)  # Soul's, so only the cursor is missing
         self.assertIsNone(self.run_hook("--compact", cwd=bare))
 
     # ------------------------------------------------------------- SOUL-243
@@ -528,8 +530,8 @@ class Upkeep(unittest.TestCase):
         self.add(user(), size(START, write=self.cursor), *launch("a1", "Audit hooks"),
                  user(), size(START + 5000))
         out = self.run_hook()
-        self.assertIn("background work is running that the cursor does not mention: "
-                      "set the cursor's RUNNING field (Audit hooks)", out["reason"])
+        self.assertIn("background work is running that the handoff file does not mention: "
+                      "set its RUNNING field (Audit hooks)", out["reason"])
         self.assertNotIn("stale", out["reason"])
         self.add(user(), size(START + 6000))
         self.assertIsNone(self.run_hook())  # once per cursor write
@@ -543,7 +545,7 @@ class Upkeep(unittest.TestCase):
     def test_background_bash_blocks(self):
         self.add(user(), size(START, write=self.cursor), *launch("b1", "Full suite", bash=True),
                  size(START + 5000))
-        self.assertIn("set the cursor's RUNNING field (Full suite)", self.run_hook()["reason"])
+        self.assertIn("set its RUNNING field (Full suite)", self.run_hook()["reason"])
 
     def test_background_work_that_ended_is_silent(self):
         ends = {"notified": [notice("a1")],
@@ -587,7 +589,7 @@ class Upkeep(unittest.TestCase):
         self.add(size(START + 212000, write=self.cursor))
         self.assertIsNone(self.run_hook(active=True))  # never blocks there
         self.add(user(), *launch("a9", "Long audit", START + 214000), size(START + 215000))
-        self.assertIn("set the cursor's RUNNING field (Long audit)", self.run_hook()["reason"])
+        self.assertIn("set its RUNNING field (Long audit)", self.run_hook()["reason"])
 
     def test_one_notification_can_end_several_tasks(self):
         # Claude Code's resume summary lists every task that did not finish in one
@@ -610,7 +612,7 @@ class Upkeep(unittest.TestCase):
         self.long_cursor(151)
         self.add(user(), size(START, write=self.cursor), user(), size(START + 5000))
         out = self.run_hook()
-        self.assertIn("the cursor is 151 lines: delete finished items and flush history to "
+        self.assertIn("the handoff file is 151 lines: delete finished items and flush history to "
                       "the witness log", out["reason"])
         self.add(user(), size(START + 6000))
         self.assertIsNone(self.run_hook())
@@ -636,8 +638,9 @@ class Upkeep(unittest.TestCase):
         self.assertIsNone(self.run_hook())
 
     def test_mind_not_due(self):
+        # A mind.md with no stamp is never asked about, first Mind or not.
         cases = {"14 entries": ("mind.md", "2026-11-01", 14),
-                 "no mind.md": (None, None, 30),
+                 "no mind.md, 14 entries": (None, None, 14),
                  "no stamp": ("mind.md", None, 30)}
         for name, (mind, stamp, n) in cases.items():
             with self.subTest(case=name):
@@ -649,6 +652,33 @@ class Upkeep(unittest.TestCase):
                 self.new_session()
                 self.add(user(), size(START), user(), size(START + 5000))
                 self.assertIsNone(self.run_hook(cwd=p))
+
+    def test_first_mind_asks_at_15_entries_once_a_day_per_project(self):
+        # No mind.md after /soul-init, and nothing asked for one (clean setup, 2026-12-15;
+        # the owner's yes to Q44). Every entry counts: there is no stamp to count from.
+        self.write("witness.md", witness(*(["2026-11-01"] * 5 + ["2026-11-20"] * 10)))
+        self.add(user(), size(START), user(), size(START + 5000))
+        out = self.run_hook()
+        self.assertIn("- this project has no Mind yet: run /soul-distill to draft the first "
+                      "one (15 witness entries so far; it waits for the user's yes).",
+                      out["reason"])
+        self.assertNotIn("the Mind is due", out["reason"])
+        self.add(user(), size(START + 6000))
+        self.assertIsNone(self.run_hook())
+        self.new_session()  # a new session the same day: not asked again
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIsNone(self.run_hook())
+
+    def test_first_mind_with_stores_in_soul_folder_and_silent_when_off(self):
+        p = self.make_project("dotsoul-first", soul=False)
+        self.write(os.path.join(".soul", "witness.md"), witness(*["2026-11-02"] * 15), p)
+        self.write(os.path.join(".soul", "settings.md"), "upkeep:       off          2026-11-12\n", p)
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIsNone(self.run_hook(cwd=p))
+        os.remove(os.path.join(p, ".soul", "settings.md"))
+        self.new_session()
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIn("this project has no Mind yet", self.run_hook(cwd=p)["reason"])
 
     def test_mind_due_with_stores_in_soul_folder(self):
         p = self.make_project("dotsoul", soul=False)
@@ -666,11 +696,14 @@ class Upkeep(unittest.TestCase):
 
     def test_upkeep_recorded_on_after_three_reminders(self):
         today = time.strftime("%Y-%m-%d")
-        for existing in (None, "stage:        prototype    2026-11-01"):  # no newline at end
-            with self.subTest(existing=existing):
-                p = self.make_project("e-{}".format(bool(existing)))
+        stage = "stage:        prototype    2026-11-01"  # no newline at end
+        # This write is unattended, so it goes into the file that is there: an older
+        # project's init.md never gets a second settings file beside it.
+        for name, existing in (("settings.md", None), ("settings.md", stage), ("init.md", stage)):
+            with self.subTest(name=name, existing=existing):
+                p = self.make_project("e-{}-{}".format(name, bool(existing)))
                 if existing:
-                    self.write(os.path.join(".soul", "init.md"), existing, p)
+                    self.write(os.path.join(".soul", name), existing, p)
                 self.new_session()
                 self.add(user(), size(START, write=os.path.join(p, ".soul", "handoff.md")))
                 for i in (1, 2, 3, 4):
@@ -679,7 +712,7 @@ class Upkeep(unittest.TestCase):
                     if i < 3:
                         self.assertIn("to turn this off: /soul-init revisit upkeep", reason)
                     elif i == 3:
-                        self.assertIn("it is now recorded as on in .soul/init.md", reason)
+                        self.assertIn("it is now recorded as on in .soul/" + name, reason)
                         self.assertIn("/soul-init revisit upkeep changes it", reason)
                     else:
                         self.assertNotIn("revisit upkeep", reason)
@@ -688,6 +721,27 @@ class Upkeep(unittest.TestCase):
                 if existing:
                     self.assertEqual(got["stage"], ("prototype", "2026-11-01"))
                     self.assertEqual(lines[0], existing)
+                self.assertEqual([n for n in ("settings.md", "init.md")
+                                  if os.path.exists(os.path.join(p, ".soul", n))], [name])
+
+    def test_recorded_answer_stays_out_of_git_where_the_old_name_was_ignored(self):
+        # A clone whose .gitignore names .soul/init.md, the file's name before 4.0.0: the
+        # settings file this hook makes there unasked must not show up as a new file.
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+        def git(*args):
+            return subprocess.run(["git", "-C", self.project, *args], check=True,
+                                  capture_output=True, text=True, env=env).stdout
+        git("init", "-q")
+        self.write(".gitignore", ".soul/init.md\n")
+        before = git("status", "--porcelain", "-uall")
+        self.add(user(), size(START, write=self.cursor))
+        for i in (1, 2, 3):
+            self.add(user(), size(START + 201000 * i))
+            self.run_hook()
+        self.assertTrue(os.path.isfile(os.path.join(self.project, ".soul", "settings.md")))
+        self.assertEqual(git("status", "--porcelain", "-uall"), before)
 
     def test_all_due_reasons_make_one_block_highest_first(self):
         self.long_cursor(160)
@@ -697,7 +751,7 @@ class Upkeep(unittest.TestCase):
                  size(START + 210000))
         reason = self.run_hook()["reason"]
         order = [reason.index(s) for s in ("background work is running", "it is stale",
-                                           "the cursor is 160 lines", "the Mind is due")]
+                                           "the handoff file is 160 lines", "the Mind is due")]
         self.assertEqual(order, sorted(order))
         self.assertEqual(reason.count('starts with "☀  "'), 1)
         self.assertEqual(reason.count("stays the answer"), 1)
@@ -749,7 +803,7 @@ class Upkeep(unittest.TestCase):
         with open(os.path.join(_HERE, "hooks.json"), encoding="utf-8") as f:
             entries = json.load(f)["hooks"]["SessionStart"]
         wired = [e.get("matcher") for e in entries
-                 for h in e["hooks"] if h["command"].endswith('upkeep.py" --start')]
+                 for h in e["hooks"] if h["command"].endswith("upkeep.py --start")]
         self.assertEqual(wired, ["startup|resume"])
 
 

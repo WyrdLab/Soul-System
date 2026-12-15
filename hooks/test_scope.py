@@ -54,16 +54,43 @@ def main():
             failures.append("MISS: the Soul Seed title no longer scopes the gate")
 
         # 4. Seed-import form must scope.
-        imp = _project_with_claude_md(tmp, "@/mnt/d/Projects/Soul-System/operations/CLAUDE.md\n")
+        imp = _project_with_claude_md(tmp, "@/home/user/soul-system/operations/CLAUDE.md\n")
         if not _mod._is_soul_project(imp):
             failures.append("MISS: an operations/CLAUDE.md seed import no longer scopes the gate")
 
-        # 5. witness.md presence must scope regardless of CLAUDE.md content.
-        wd = os.path.join(tmp, "wproj")
-        os.makedirs(wd)
-        open(os.path.join(wd, "witness.md"), "w").close()
-        if not _mod._is_soul_project(wd):
-            failures.append("MISS: witness.md presence no longer scopes the gate")
+        # 5. The name witness.md is nobody's sign by itself: a stranger's court notes, or a
+        # CLAUDE.md that mentions the file, switched the secret guard on without a word
+        # (the owner's ruling Q49, 2026-12-15). If this fails, that leak is back.
+        stranger = os.path.join(tmp, "stranger")
+        os.makedirs(stranger)
+        with open(os.path.join(stranger, "witness.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Witness statement\nShe saw the car.\n")
+        if _mod._is_soul_project(stranger):
+            failures.append("LEAK: a root witness.md alone scoped the gate")
+        for name in ("CLAUDE.md", "CLAUDE.local.md"):
+            d = os.path.join(tmp, f"mention-{name}")
+            os.makedirs(d)
+            with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
+                fh.write("Case notes live in witness.md; keep it tidy.\n")
+            if _mod._is_soul_project(d):
+                failures.append(f"LEAK: a {name} naming only witness.md scoped the gate")
+        # ...but beside a file Soul keeps in .soul/ the root record still counts: with
+        # `import: leave` there is no rules copy and no line, and nothing else says Soul.
+        for name in ("settings.md", "init.md", "handoff.md"):
+            d = os.path.join(tmp, f"rootrecord-{name}")
+            os.makedirs(os.path.join(d, ".soul"))
+            open(os.path.join(d, "witness.md"), "w").close()
+            with open(os.path.join(d, ".soul", name), "w", encoding="utf-8") as fh:
+                fh.write("import: leave\n")
+            if not _mod._is_soul_project(d):
+                failures.append(f"MISS: a root record beside .soul/{name} does not scope the gate")
+        # The event log is no such file: the old leak left one in strangers' projects.
+        d = os.path.join(tmp, "stranger-events")
+        os.makedirs(os.path.join(d, ".soul"))
+        for rel in ("witness.md", os.path.join(".soul", "events.jsonl")):
+            open(os.path.join(d, rel), "w").close()
+        if _mod._is_soul_project(d):
+            failures.append("LEAK: a root witness.md beside only .soul/events.jsonl scoped the gate")
 
         # 6. No CLAUDE.md, no witness.md — must not scope.
         bare = os.path.join(tmp, "bare")
@@ -121,8 +148,7 @@ def main():
 
         # 12. THE AGENTS.md WIDENING. Codex reads AGENTS.md / AGENTS.override.md, and
         # those files are ordinary project instructions in non-Soul projects too.
-        # "witness.md" is a fine marker inside CLAUDE.md, but in an AGENTS.md it is
-        # plain English: a fresh-context review (2026-10-19) demonstrated a non-Soul
+        # "witness.md" there is plain English (since Q49, case 5, in CLAUDE.md too): a fresh-context review (2026-10-19) demonstrated a non-Soul
         # project whose AGENTS.md said "Keep a witness.md of test runs." arming the
         # gate and creating .soul/events.jsonl. If this fails, that leak is back.
         for name in ("AGENTS.md", "AGENTS.override.md"):
@@ -146,7 +172,7 @@ def main():
                 failures.append(f"LEAK: bare-word 'soul' in {name} scoped the gate")
 
         # 14. ...but the block tools/codex-project.py actually writes must scope,
-        # in either file, or the stricter AGENTS.md marker set has disabled the gate
+        # in either file, or a narrower marker set has disabled the gate
         # for every Codex-wired project. Uses the real writer, not a copy of its text.
         _wspec = importlib.util.spec_from_file_location(
             "codex_project", os.path.join(_HERE, "..", "tools", "codex-project.py"))
@@ -199,11 +225,53 @@ def main():
         if _mod._is_soul_project(local_trap):
             failures.append("LEAK: bare-word 'soul' in CLAUDE.local.md scoped the gate")
 
+        # 17. Soul's rules copy alone must scope: /soul-init no longer puts a rules line in
+        # CLAUDE.md (docs/adr/0002-rules-copy.md), so in a project whose .soul vault link is
+        # broken nothing else names Soul. The header is the real writer's, not a copy of it.
+        _rspec = importlib.util.spec_from_file_location(
+            "rules_copy", os.path.join(_HERE, "..", "tools", "rules-copy.py"))
+        _rules = importlib.util.module_from_spec(_rspec)
+        _rspec.loader.exec_module(_rules)
+
+        def with_rules(name, text):
+            d = os.path.join(tmp, name)
+            os.makedirs(os.path.join(d, ".claude", "rules"))
+            with open(os.path.join(d, ".claude", "rules", "soul.md"), "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return d
+
+        header = _rules.HEADER.format("4.0.0", "0" * 64)
+        copied = with_rules("rulescopy", header + "# Project contract\n")
+        with open(os.path.join(copied, "CLAUDE.md"), "w", encoding="utf-8") as fh:
+            fh.write("# My app\n")
+        os.symlink(os.path.join(tmp, "no-vault-here"), os.path.join(copied, ".soul"))
+        if not _mod._is_soul_project(copied):
+            failures.append("MISS: Soul's rules copy does not scope the gate (broken vault link)")
+
+        # 18. ...but a soul.md Soul did not write must not: another tool's rules, or one
+        # that only quotes the header further down.
+        for name, text in (("rulesforeign", "# Soul\nKeep the soul of the product.\n"),
+                           ("rulesquoted", "# Notes\n" + header)):
+            if _mod._is_soul_project(with_rules(name, text)):
+                failures.append(f"LEAK: a soul.md without Soul's header scoped the gate ({name})")
+
+        # 19. ...nor the same file at $HOME, where .claude/rules/ is the user's global folder.
+        fake_home, old_home = with_rules("ruleshome", header), os.environ.get("HOME")
+        os.environ["HOME"] = fake_home
+        try:
+            if _mod._is_soul_project(fake_home):
+                failures.append("LEAK: ~/.claude/rules/soul.md scoped the gate at $HOME")
+        finally:
+            if old_home is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = old_home
+
     if failures:
         for f in failures:
             print(f"FAIL  {f}")
         sys.exit(1)
-    print("PASS  16/16 — the scope fence holds, both store layouts scope, $HOME excluded, "
+    print("PASS  19/19 — the scope fence holds, both store layouts scope, $HOME excluded, "
           "AGENTS.md scopes only on wired-Soul markers")
 
 

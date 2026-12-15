@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand a /soul-workflow step to a worker harness, in its own process and worktree.
 
-The host session (whatever harness and model the Body started in) keeps judgment and
+The host session (whatever harness and model the owner started in) keeps judgment and
 the record; workers are other harness+model pairs that get only a brief (SOUL-I080).
 This tool is the thin layer between them: it reads the roles table, starts the
 worker through that harness's headless CLI with the host's context kept out, and
@@ -81,7 +81,7 @@ EFFORTS = {"claude": CLAUDE_EFFORTS, "claude-ollama": CLAUDE_EFFORTS,
 DEFAULT_TIMEOUT = 1800
 GLOBAL_ROLES = os.path.join("~", ".claude", "soul-roles.md")
 PROJECT_ROLES = os.path.join(".claude", "soul-roles.md")
-# Custom workflows: one Markdown file of steps each, named by its file (the Body's
+# Custom workflows: one Markdown file of steps each, named by its file (Soul's owner's
 # choice, 2026-10-28). The host follows the file; the built-ins live in the skill.
 GLOBAL_WORKFLOWS = os.path.join("~", ".claude", "soul-workflows")
 PROJECT_WORKFLOWS = os.path.join(".claude", "soul-workflows")
@@ -282,8 +282,8 @@ def builtin_rows(which=shutil.which):
 
 def load_roles(project, workflow_file=None):
     """{role: [rows ordered by rung]} — the workflow file's `## Roles` section (when
-    one is given) over project over global over built-in, per role. Option C, the
-    Body's choice of 2026-10-28: one workflow may use other models without changing
+    one is given) over project over global over built-in, per role. Option C, Soul's
+    owner's choice of 2026-10-28: one workflow may use other models without changing
     the shared table for every other workflow."""
     layers = [builtin_rows(),
               parse_roles_file(os.path.expanduser(GLOBAL_ROLES), "global"),
@@ -470,7 +470,7 @@ def worker_command(row, workdir, mode, last_file=None, project=None):
             # Full Bash, inside the OS sandbox below. "The check is the only Bash" was
             # the first design; the v3.6.3 replay (2026-10-27) showed it too tight — the
             # worker could not run one test file to see it fail, nor `git status`, and
-            # stopped with five denials. The Body chose the sandbox over an unsandboxed
+            # stopped with five denials. Soul's owner chose the sandbox over an unsandboxed
             # shell or an allow list (SOUL-I080). The sandbox confines Bash only: a
             # probe on 2026-10-27 (haiku, these flags) with bare `Write,Edit` wrote
             # ../x, an absolute path outside and Edited a file one level up — all

@@ -187,8 +187,11 @@ def _guard_session_note(cwd):
     """Install the hook folder (so the opt-in has something to point at) and say
     whether Codex is armed. Never raises: the contract context must still go out."""
     try:
-        if not guard.soul_scoped(cwd, gate):
+        folder, off = guard.session_folder_off(cwd, gate)
+        if folder is None:
             return ""
+        if off:
+            return guard.off_in_project(off)
         return guard.codex_armed_note(cwd, guard.install(_guard_data_dir()))
     except Exception as exc:
         return f"Soul secret guard NOT armed under Codex ({type(exc).__name__})."

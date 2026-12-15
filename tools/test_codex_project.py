@@ -114,12 +114,16 @@ class ProjectWiring(unittest.TestCase):
     def test_source_repo_cannot_be_initialized(self):
         # Holds in the public tree too, where the record (witness.md, findings/,
         # ...) is absent: the check reads only tracked, public files.
-        agents = wiring.ROOT / "AGENTS.md"
-        before = agents.read_bytes()
-        self.addCleanup(lambda: agents.read_bytes() == before or agents.write_bytes(before))
+        # On a copy of those files: a wiring bug must not write into this repo.
+        copy = self.project / "source"
+        for name in ("AGENTS.md", "SYSTEM-VERSION.md", "operations/CLAUDE.md",
+                     ".claude-plugin/plugin.json"):
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(wiring.ROOT / name, copy / name)
+        before = (copy / "AGENTS.md").read_bytes()
         with self.assertRaises(ValueError):
-            wiring.wire(wiring.ROOT)
-        self.assertEqual(agents.read_bytes(), before)
+            wiring.wire(copy)
+        self.assertEqual((copy / "AGENTS.md").read_bytes(), before)
 
     def source_layout(self, name, plugin="soul-system"):
         """operations/CLAUDE.md, SYSTEM-VERSION.md and (unless plugin is None) a

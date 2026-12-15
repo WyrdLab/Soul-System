@@ -4,7 +4,7 @@
 A git clone carries only what was pushed. Moving computers loses the rest: local
 branches and the newest stash, uncommitted edits, untracked inputs, gitignored
 records (witness.md, .soul/, .ai/) and the project's Claude memory folder, which
-lives outside the repo. /soul-migrate (docs/specs/2026-10-19-soul-migrate.md) drives
+lives outside the repo. /soul-move (docs/specs/2026-10-19-soul-migrate.md) drives
 this helper; the helper does the mechanical parts and keeps the two ideas the pilot
 proved load-bearing: every member is hashed and checked on arrival, and placement
 never overwrites anything.
@@ -201,6 +201,31 @@ def rebuild_cmd(project, group):
     return "cd {} && {}".format(parent, cmd) if parent else cmd
 
 
+# Copied verbatim from tools/vault.py (this script must run as a lone copy);
+# tools/test_junction.py fails if the copies differ.
+def is_link(path):
+    """True for a symlink or a Windows directory junction. On native Windows
+    os.path.islink is False for a junction and os.walk goes into one: a walk that
+    deleted files deleted the vault's files through it (measured 2026-12-14)."""
+    if os.path.islink(path):
+        return True
+    try:
+        tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+    except (OSError, ValueError):
+        return False
+    return tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+
+
+def link_target(path):
+    r"""os.readlink without the \\?\ prefix Windows puts on a junction's target."""
+    target = os.readlink(path)
+    if target.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + target[8:]
+    if target.startswith("\\\\?\\"):
+        return target[4:]
+    return target
+
+
 def walk_files(path, skipped=None):
     """Every file and symlink under path, relative; symlinked folders not followed. A .git
     folder or .git file (a linked worktree's or submodule's pointer) and an unreadable
@@ -209,7 +234,7 @@ def walk_files(path, skipped=None):
         if skipped is not None:
             skipped[os.path.normpath(os.path.relpath(e.filename, path))] = "folder not readable"
     for d, dirs, files in os.walk(path, onerror=unreadable):
-        links = [x for x in dirs if os.path.islink(os.path.join(d, x))]
+        links = [x for x in dirs if is_link(os.path.join(d, x))]
         dirs[:] = [x for x in dirs if x != ".git" and x not in links]
         for f in files + links:
             rel = os.path.relpath(os.path.join(d, f), path)
@@ -236,8 +261,8 @@ def unpackable(path, rel):
 
 def leaves(root, path):
     """Why a symlink at path pointing outside root cannot travel, or None."""
-    return "symlink leaves the project" if os.path.islink(path) and \
-        escapes(root, path, os.readlink(path)) else None
+    return "symlink leaves the project" if is_link(path) and \
+        escapes(root, path, link_target(path)) else None
 
 
 def memory_keys(path):
@@ -453,7 +478,7 @@ def inventory(project):
         if under(rel, OUT_DEFAULT) or inside(rel, dirs):
             continue  # the packer's own output folder, or counted with the folder above it
         path = os.path.join(project, rel)
-        is_dir = os.path.isdir(path) and not os.path.islink(path)
+        is_dir = os.path.isdir(path) and not is_link(path)
         skipped = {}
         files = [f for f in (os.path.join(rel, x) for x in walk_files(path, skipped))
                  if not under(f, OUT_DEFAULT)] if is_dir else [rel]
@@ -631,7 +656,7 @@ def select_files(project, selection, out, rebuildable):
         if not os.path.lexists(path):
             raise Stop("selected path not found: " + item)
         found = [os.path.join(rel, f) for f in walk_files(path, skipped)] \
-            if os.path.isdir(path) and not os.path.islink(path) else [rel]
+            if os.path.isdir(path) and not is_link(path) else [rel]
         chosen.update((os.path.normpath(os.path.join(rel, x)), why) for x, why in skipped.items())
         for f in found:
             chosen[f] = "tracked" if f in tracked else why_out(project, f, selection, out, rebuildable)
@@ -666,7 +691,7 @@ RECEIVE = """# Receiving {name}
 Packed {created} from `{old_path}` (HEAD `{head}`). On the new computer, with the
 Soul System plugin installed, open a fresh session and run:
 
-    /soul-migrate receive <path to {zipname}>
+    /soul-move receive <path to {zipname}>
 
 By hand, the same steps (stop at the first failure):
 
@@ -864,8 +889,8 @@ def pack(a):
                 zipfile.ZipFile(zpath + ".part", "w", zipfile.ZIP_DEFLATED) as zf:
             def add(arc, path=None, data=None, **extra):
                 entry = dict(path=arc, **extra)
-                if path and os.path.islink(path):
-                    data, entry["symlink"] = os.fsencode(os.readlink(path)), True
+                if path and is_link(path):
+                    data, entry["symlink"] = os.fsencode(link_target(path)), True
                 elif path:  # hash the bytes as they are written, not a second read
                     with open(path, "rb") as f, zf.open(arc, "w", force_zip64=True) as out:
                         entry["exec"] = is_exec(f)
@@ -1010,7 +1035,7 @@ def on_disk_conflicts(dest, plan, fold):
             if fold and os.path.isdir(parent) and any(x != name and x.casefold() == name.casefold()
                                              for x in os.listdir(parent)):
                 problems.append("case conflict at " + c)
-            if i < len(rel) and (os.path.islink(c) or os.path.lexists(c) and not os.path.isdir(c)):
+            if i < len(rel) and (is_link(c) or os.path.lexists(c) and not os.path.isdir(c)):
                 problems.append("parent is a symlink or a file: " + c)
         if os.path.lexists(target):
             problems.append("exists, not overwriting: " + target)
@@ -1039,7 +1064,7 @@ def write_members(zpath, plan):
 def place(a):
     man = verified(a.zip)
     dest, meta = os.path.abspath(a.dest), man["project"]
-    if os.path.lexists(dest) and (os.path.islink(dest) or not os.path.isdir(dest)
+    if os.path.lexists(dest) and (is_link(dest) or not os.path.isdir(dest)
                                   or os.listdir(dest)):
         raise Stop("destination exists and is not empty: " + dest)
     names, fold = {m["path"] for m in man["members"]}, case_insensitive(dest)
@@ -1096,7 +1121,7 @@ def place(a):
         exclude = os.path.join(dest, git(dest, "rev-parse", "--git-path", "info/exclude").strip())
         os.makedirs(os.path.dirname(exclude), exist_ok=True)
         with zipfile.ZipFile(a.zip) as zf, open(exclude, "ab") as f:
-            f.write(b"\n# carried by /soul-migrate\n" + zf.read(EXCLUDE))
+            f.write(b"\n# carried by /soul-move\n" + zf.read(EXCLUDE))
     tracked = set(git(dest, "ls-files", "-z").split("\0"))
     flagged = [(t, m) for t, m in plan if m.get("flag") in FLAGS]
     refuse(on_disk_conflicts(dest, [p for p in plan if p[1].get("flag") not in FLAGS], fold)
@@ -1184,4 +1209,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main())

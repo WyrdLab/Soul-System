@@ -21,14 +21,14 @@ Soul's edge: a careful CLAUDE.md did it 5/5, both Soul versions 2/5 (SOUL-214).
 **What changed in wording, not just length:**
 
 - Rule 9 now says *how* to be brief (answer first, short plain sentences, one topic,
-  stop) instead of only *that* — the Body's ask (2026-10-21): shorter replies, with
+  stop) instead of only *that* — Soul's owner's ask (2026-10-21): shorter replies, with
   `/soul-explain` for more.
 - Rule 10's bottom line is a list when there is more than one item, each marked by who
   acts next: 🙋 your call · 🤖 I'll fix · ✅ no action — the same three action labels
   v2 required in prose ("your decision / I should fix it / no action, watch only"),
-  made visible. Symbols chosen by the Body, 2026-10-21.
+  made visible. Symbols chosen by Soul's owner, 2026-10-21.
 - The `plain` register is defined as "write for a smart reader who is new to the
-  project" — the Body asked for clearer, less jargony replies without wording that
+  project" — Soul's owner asked for clearer, less jargony replies without wording that
   talks down to the reader (2026-10-21).
 
 **Rule 4's stopping clause (v3.1, 2026-10-22).** Rule 4 said how to verify but never
@@ -50,6 +50,16 @@ yet is still a defect; and "what it touches" became "anything whose output it ca
 change", since MODEL-TEST's defects surfaced downstream of the fixed lines. **What would
 make it wrong:** within a few PRs under it, a real defect ships that a full-size
 correction review would have caught and the scoped one did not.
+
+**Rule 4's Stop hook sentence (4.0.0, 2026-12-15).** It said "A Stop hook enforces this
+at session end". The hook does not check the work: it looks for a file edit and certain
+"done" wording in the reply, asks once for a self-check, at most once per 45 minutes in a
+project, and then lets the session end. Run against its pattern, "I fixed the parser"
+passes unseen and "I have not checked whether all tests passed" sets it off. An outside
+review (Codex, 2026-12-14) named the overstatement, and so did a baseline written here
+before that review was read. The owner chose the new sentence (Q50). The duty to verify is
+unchanged; only what the hook is said to do changed. **What would make it wrong:** sessions
+verify less under "reminds" than they did under "enforces" (not measured).
 
 **Rule 1's incident clause and rule 7's ask-first clause (v3.2, 2026-10-22).** Both
 come from the slim-soul test (soul-benchmark `experiments/2026-10-21-slim-soul/`,
@@ -94,7 +104,7 @@ exists because of SOUL-118, the recorded case where the owner's review of a Mind
 change reversed a cut. The handoff cursor refreshes itself the same way, when about
 200,000 tokens of conversation or a summary have passed since it was written
 (`hooks/upkeep.py`; the owner chose that over a commit count). The owner can turn
-both off with one answer, `upkeep: off` in `.soul/init.md`. The owner saw the
+both off with one answer, `upkeep: off` in `.soul/settings.md`. The owner saw the
 sentence and answered "accept". **What would make it wrong:** a change graded minor
 that in fact bends an item's meaning — a rewording the script cannot see. No such
 case is known; none is claimed.
@@ -115,7 +125,7 @@ case is known; none is claimed.
    reply still ran 2,537 chars across 908 turns, with 72% of sub-80-character
    questions drawing back over 1,500 (SOUL-I054). Applies under either register.
 10. **Land the verdict.** Short is not clear — a well-sized, precisely sourced
-    reply can still leave the Body unable to tell what the answer was (SOUL-174).
+    reply can still leave the owner unable to tell what the answer was (SOUL-174).
     Any reply that investigated, measured, or diagnosed something ends with ONE
     line carrying the verdict and its consequence: `— Bottom line: <answer>;
     <what it means for you>` (any dash, ASCII `-` included). A verdict is not a
@@ -171,17 +181,18 @@ parent's CLAUDE.md and Mind. Owner's adoption: "adopt the small change" (2026-12
 SOUL-I109); the review that followed narrowed "the instruction file or the record" to
 the instruction file.
 
-**Working files** — plans, drafts, review output, eval results, scratch — go in
-`.ai/` (created on first use, safe to delete), never in `docs/`, the root or source
+**Working files** — working plans, drafts, review output, eval results, scratch — go
+in `.ai/` (created on first use, safe to delete), never in `docs/`, the root or source
 folders. Promoting one to project content is the owner's call; project content
-never links into `.ai/`.
+never links into `.ai/`. The accepted plan, `plan.md`, is a store beside `witness.md`,
+not a working file (operations/plan-format.md).
 
 **Register** is `plain` — use a Soul or project term only when it earns its
 place, gloss it on first use, introduce vocabulary gradually. Vocabulary only;
 LENGTH is rule 9 either way. It lives here because a copy written into a project at
 init never receives an upgrade. A `fluent` override (full Soul vocabulary) shipped
-from SOUL-I050 to v3.5; no adopting project swept (`/mnt/d/Projects`, and
-`/mnt/d/UnrealProjects` in review) had set it, the owner never used it,
+from SOUL-I050 to v3.5; no adopting project swept (the owner's
+project folders, in review) had set it, the owner never used it,
 and it cost a question at every init, so v3.6.0 dropped it (SOUL-220, SOUL-A030).
 
 **A file the owner should open** comes as a link that opens on their machine (v3.22.0).

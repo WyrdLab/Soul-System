@@ -39,8 +39,11 @@ backstop "with state triggers" in front of it; the field report and SOUL-I095 na
      MIND_DUE_ENTRIES or more witness entries (an `ID:` line, then a `WHEN:` line that
      starts with the date) are dated after it. The check lived only inside a full
      /soul-handoff, which a session that edits its cursor in place never runs; the Mind
-     fell 28 entries behind (field report). No mind.md or no stamp: never. At most once
-     per calendar day per project.
+     fell 28 entries behind (field report). A mind.md with no stamp: never. No mind.md
+     at all, and MIND_DUE_ENTRIES or more witness entries in total: the first Mind is
+     asked for instead (soul-distill holds it for the user's yes) — a clean setup measured
+     on 2026-12-15 had no mind.md after /soul-init, and nothing ever asked for one (the
+     owner's yes to Q44). At most once per calendar day per project, either form.
 
 Stale, in detail:
   - the working context grew by GROWTH_TOKENS or more. The size is read from the
@@ -68,7 +71,7 @@ CLAUDE.md, tools) is not counted as conversation.
 
 When the owner has not answered whether upkeep runs on its own, a block carries "to turn
 this off: /soul-init revisit upkeep". The third such block in one session appends
-`upkeep: on <date>` to .soul/init.md (tools/init-status.py's line format) and says so;
+`upkeep: on <date>` to .soul/settings.md (tools/init-status.py's line format) and says so;
 the hint then stops. The owner "answered it in words more than once ('continue
 autonomously'), but nothing records that" (field report; SOUL-243).
 
@@ -79,9 +82,9 @@ Silent, always, when:
   - no cursor exists yet. A project that has never written one has not taken up the
     handoff; the first /soul-handoff (or /soul-init) starts it, and nagging before that
     would block every long session in a project that never asked for a cursor;
-  - `.soul/init.md` holds `upkeep: off` (the owner's opt-out, asked once by /soul-init;
+  - `.soul/settings.md` holds `upkeep: off` (the owner's opt-out, asked once by /soul-init;
     no line means on — the default the owner chose, A032 open question 3). The value
-    is read as init-status.py reads it (its LINE_RE, first line of the key wins,
+    is read as init-status.py reads it (the first line of the key wins; here also
     stripped and lower-cased); only `off` turns it off — anything else, `no` included,
     is "not understood": init-status asks again and this hook stays on. It silences
     every reason and the --start line;
@@ -107,7 +110,7 @@ seen by the gate: Claude Code records it as a meta "Stop hook feedback" message,
 gate's verdict reader skips such records (_is_hook_feedback) — before that fix, an
 upkeep block landing after the gate's checklist lost the gate's verdict event.
 
-A repo inside a lead repo (v3.21.0, SOUL-I107: a `lead:` line in .soul/init.md) keeps
+A repo inside a lead repo (v3.21.0, SOUL-I107: a `lead:` line in .soul/settings.md) keeps
 the lead's cursor: every check above, and the --compact line, use the lead's
 .soul/handoff.md; an old cursor in the inner repo is ignored, never deleted. The Mind
 checked is still the inner repo's own, and its once-a-day reminder is kept apart from
@@ -123,6 +126,8 @@ a Codex session does instead). The --start line needs no transcript, so hooks/co
 adds held_note() to its own SessionStart context. Fence: hooks/test_upkeep.py.
 """
 
+import contextlib
+import functools
 import hashlib
 import importlib.util
 import json
@@ -149,14 +154,11 @@ MIND_DUE_ENTRIES = 15
 # three refresh lines with the reminder and no opt-out, record `upkeep: on`").
 HINTS_BEFORE_RECORDING = 3
 CURSOR = os.path.join(".soul", "handoff.md")
-ANSWERS = os.path.join(".soul", "init.md")  # tools/init-status.py's answers file
 HELD_DIR = os.path.join(".ai", "distill")  # soul-distill's mind-held-<date>.md
 _WRITE_TOOLS = {"Write", "Edit", "MultiEdit"}
 _LAUNCH_TOOLS = {"Agent", "Task"}
 _STOP_TOOLS = {"TaskStop", "KillShell", "KillBash"}
 _ENDED = {"completed", "failed", "killed", "stopped"}  # seen in real transcripts
-# tools/init-status.py's LINE_RE, unchanged: the two must read a line the same way.
-_LINE_RE = re.compile(r"^([A-Za-z][\w-]*):[ \t]+(.*?)(?:[ \t]+(\d{4}-\d{2}-\d{2}))?[ \t]*$")
 # tools/init-status.py's HEADER, for an answers file this hook creates.
 _ANSWERS_HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
                    "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
@@ -168,7 +170,7 @@ _STATUS_RE = re.compile(r"<status>\s*(\w+)\s*</status>")
 _STAMP_RE = re.compile(r"^\*\*Last distilled:\*\*\s*(\d{4}-\d{2}-\d{2})", re.M)
 _WHEN_RE = re.compile(r"^ID:[^\n]*\n[ \t]*WHEN:[ \t]*(\d{4}-\d{2}-\d{2})", re.M)
 _HELD_RE = re.compile(r"^mind-held-.*\.md$")
-_MARK = "[Soul upkeep · SOUL-A032]"
+_MARK = "[Soul upkeep]"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -180,27 +182,35 @@ def _gate():
     return mod
 
 
+@functools.lru_cache(maxsize=None)
+def _vault():
+    """tools/vault.py: where a project's answers are, and its lead repo."""
+    spec = importlib.util.spec_from_file_location(
+        "soul_vault", os.path.join(os.path.dirname(_HERE), "tools", "vault.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def upkeep_answer(cwd, key="upkeep"):
     """The recorded `upkeep:` value (or another key's), stripped and lower-cased, or None
     when unanswered.
 
-    Same rule as init-status.py's read_answers: the first line of a key wins.
+    Which file that is, and how a line reads, is tools/vault.py's to say (`answer`).
     """
     try:
-        with open(os.path.join(cwd, ANSWERS), encoding="utf-8", errors="replace") as fh:
-            for ln in fh.read().splitlines():
-                m = _LINE_RE.match(ln)
-                if m and m.group(1) == key and m.group(2):
-                    return m.group(2).strip().lower()
+        value = _vault().answer(cwd, key)
     except OSError:
-        pass
-    return None
+        return None
+    return value and value.lower()
 
 
 def _record_on(cwd, today):
-    """Append `upkeep: on <today>` to .soul/init.md in init-status.py's line format
-    (its _line: key padded to 14, value to 12). True when it now reads as on."""
-    path = os.path.join(cwd, ANSWERS)
+    """Append `upkeep: on <today>` to the project's saved answers in init-status.py's line
+    format (its _line: key padded to 14, value to 12). True when it now reads as on.
+    Nobody is asked here, so an older project's .soul/init.md is written to as it is: only
+    /soul-init renames it."""
+    path = os.path.join(cwd, _vault().settings_file(cwd))
     line = "{} {} {}".format("upkeep:".ljust(14), "on".ljust(12), today)
     try:
         try:
@@ -208,6 +218,8 @@ def _record_on(cwd, today):
                 old = fh.read()
         except FileNotFoundError:
             old = None
+            with contextlib.suppress(OSError, ValueError, _vault().VaultError):
+                _vault().ignore_settings(cwd)
         with open(path, "a", encoding="utf-8", newline="") as fh:
             if old is None:
                 fh.write(_ANSWERS_HEADER + line + "\n")
@@ -418,6 +430,20 @@ def mind_due(cwd):
     return (count, stamp.group(1)) if count >= MIND_DUE_ENTRIES else None
 
 
+def first_mind_due(cwd):
+    """The witness entry count when there is no mind.md yet and the log holds
+    MIND_DUE_ENTRIES or more entries in all; else None."""
+    witness = _store(cwd, "witness.md")
+    if _store(cwd, "mind.md") or not witness:
+        return None
+    try:
+        with open(witness, encoding="utf-8", errors="replace") as fh:
+            count = len(_WHEN_RE.findall(fh.read()))
+    except OSError:
+        return None
+    return count if count >= MIND_DUE_ENTRIES else None
+
+
 def _trusted_dir(d):
     """d, made 0700 if missing, when it is a real folder owned by this user with no
     group or other bits; else None. Same check as hooks/secret-guard.py's _state_dir."""
@@ -515,17 +541,17 @@ def _write_state(path, value):
         return False
 
 
-def _reason(items, answer, recorded, shown=".soul/handoff.md"):
+def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
     """One line per due reason (already highest first), then the tail."""
-    lines = ["{} The handoff cursor ({}) needs upkeep:".format(_MARK, shown)]
+    lines = ["{} The handoff file ({}) needs updating:".format(_MARK, shown)]
     for kind, val in items:
         if kind == "background":
             names = ", ".join(d or tid for tid, d in val[:3])
             more = " and {} more".format(len(val) - 3) if len(val) > 3 else ""
             # v3.20.0 (SENSOR-BED): the cursor has a RUNNING field; "add a line" grew a
             # prose block that the next request added beside instead of replacing.
-            lines.append("- background work is running that the cursor does not mention: "
-                         "set the cursor's RUNNING field ({}{}).".format(names, more))
+            lines.append("- background work is running that the handoff file does not mention: "
+                         "set its RUNNING field ({}{}).".format(names, more))
         elif kind in ("compact", "growth"):
             what = ("a summary (compaction) happened since it was last written"
                     if kind == "compact" else
@@ -533,19 +559,23 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md"):
                     .format(val // 1000))
             lines.append("- it is stale: {}. Refresh it with /soul-handoff.".format(what))
         elif kind == "length":
-            lines.append("- the cursor is {} lines: delete finished items and flush "
+            lines.append("- the handoff file is {} lines: delete finished items and flush "
                          "history to the witness log.".format(val))
         elif kind == "mind":
             lines.append("- the Mind is due: run /soul-distill ({} witness entries dated "
                          "after its last distill, {}).".format(*val))
+        elif kind == "first mind":
+            lines.append("- this project has no Mind yet: run /soul-distill to draft the first "
+                         "one ({} witness entries so far; it waits for the user's yes)."
+                         .format(val))
     text = ("Do this now (it runs on its own here; no need to ask), then tell the owner "
             "in one line that starts with \"☀  \". Your reply before this stays the "
             "answer: do not restate, shorten or replace it.")
     if recorded:
         text += (" The owner has not chosen whether upkeep runs on its own, after {} "
-                 "reminders: it is now recorded as on in .soul/init.md. Add to that line "
+                 "reminders: it is now recorded as on in {}. Add to that line "
                  "\"upkeep is now recorded as on; /soul-init revisit upkeep changes it\"."
-                 .format(HINTS_BEFORE_RECORDING))
+                 .format(HINTS_BEFORE_RECORDING, settings))
     elif answer is None:
         text += (" The owner has not chosen yet whether upkeep runs on its own: add to "
                  "that line \"to turn this off: /soul-init revisit upkeep\".")
@@ -554,14 +584,10 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md"):
 
 def cursor_of(cwd):
     """(path, name shown): the cursor this session keeps. v3.21.0 (SOUL-I107): a repo
-    whose .soul/init.md names a lead repo (`lead:`) keeps the lead's cursor, read through
+    whose .soul/settings.md names a lead repo (`lead:`) keeps the lead's cursor, read through
     tools/vault.py's lead_of; an old cursor in this repo is ignored, never deleted."""
     if upkeep_answer(cwd, "lead") not in (None, "off"):
-        spec = importlib.util.spec_from_file_location(
-            "soul_vault", os.path.join(os.path.dirname(_HERE), "tools", "vault.py"))
-        vault = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(vault)
-        lead = vault.lead_of(cwd)
+        lead = _vault().lead_of(cwd)
         if lead:
             path = os.path.join(lead, CURSOR)
             return path, path
@@ -637,11 +663,14 @@ def stop(data):
     mind_key = ("mind" if cursor == os.path.join(cwd, CURSOR)
                 else "mind " + os.path.realpath(cwd))
     if days.get(mind_key) != today:
-        mind = mind_due(cwd)
+        mind, first = mind_due(cwd), first_mind_due(cwd)  # one needs mind.md, one its absence
         if mind:
             daily.append(("mind", mind))
+        elif first:
+            daily.append(("first mind", first))
     if daily:
-        days.update((mind_key if k == "mind" else k, today) for k, _ in daily)
+        days.update((mind_key if k in ("mind", "first mind") else k, today)
+                    for k, _ in daily)
         if _write_state(days_path, days):
             due.extend(daily)  # unremembered, they would come back every turn (F063)
 
@@ -654,7 +683,8 @@ def stop(data):
         return None
     recorded = (answer is None and st["hints"] >= HINTS_BEFORE_RECORDING
                 and _record_on(cwd, today))
-    return {"decision": "block", "reason": _reason(due, answer, recorded, shown)}
+    return {"decision": "block", "reason": _reason(
+        due, answer, recorded, shown, _vault().settings_file(cwd).replace(os.sep, "/"))}
 
 
 def compact(data):

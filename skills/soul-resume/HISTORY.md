@@ -22,3 +22,13 @@ not run through plan-status, and a link is not fetched.
 **Amended:** 2026-12-08 (v3.21.0, SOUL-I107) — a `lead:` line: read the lead repo's cursor
 and plan (say which; its relative paths read from the lead's folder), and this repo's own
 witness tail.
+**Amended:** 2026-12-14 (for 4.0.0, ADR 0002) — the rules are a copy at `.claude/rules/soul.md`: the
+wiring check says why it might not be loaded (`rules-copy.py status`), and the gate list
+names it.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
+`.soul/settings.md`; `.soul/init.md`, its older name, is still read.
+**Amended:** 2026-12-14 (for 4.0.0) — no wiring check in a project that only keeps notes (`mode: notes`).
+**Amended:** 2026-12-15 (for 4.0.0, the owner's rulings Q49 and Q51) — "Gate armed?" is now "Project
+recognised?", and a clean check says "rules loaded, project recognised", not "wiring ok": the check
+reads files, so it cannot say a hook has run (found by an outside review). A root `witness.md`
+alone no longer counts.

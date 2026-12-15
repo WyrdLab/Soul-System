@@ -28,3 +28,17 @@ picture only when cheap (the Body, 2026-12-08, Q27-Q32).
 **Amended:** 2026-12-08 (v3.20.0, SENSOR-BED's note) — witness step 4: WHEN's date is
 read from the clock (`date` in the writing command, or a commit or log time), never
 estimated.
+**Amended:** 2026-12-14 (docs/release-decision.md, blocker 2) — writes only in a project
+that already uses Soul; the check is the first step. Elsewhere a capture the model
+starts is dropped in silence, and one the Body types is answered with one line and added
+by `/soul-init` afterwards. Before, the first capture created `.soul/` anywhere. In a subfolder of a Soul project it
+offers to add the entry to that project's record; a root record still works beside a broken link.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — a lone `.soul/settings.md`,
+the new name of `.soul/init.md`, counts as a project that uses Soul; so does the old name.
+**Amended:** 2026-12-14 (review of the blocker 2 work) — in *Where it writes* the first case that matches
+applies; a root `ideas.md` with Soul ids counts beside a broken link; a subfolder of a Soul project whose
+record is missing or behind a broken link is told that.
+**Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 2; the owner's ruling) — a
+capture the owner types in a project without Soul is no longer refused: one dialog offers *Just keep
+notes* (`init-status.py keep-notes` writes `mode: notes` first, so no hook turns on) or *Set up Soul*. A
+capture the model starts there still saves nothing. The id code is asked in that same dialog.
