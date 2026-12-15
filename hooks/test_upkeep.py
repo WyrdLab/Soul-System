@@ -636,8 +636,9 @@ class Upkeep(unittest.TestCase):
         self.assertIsNone(self.run_hook())
 
     def test_mind_not_due(self):
+        # A mind.md with no stamp is never asked about, first Mind or not.
         cases = {"14 entries": ("mind.md", "2026-11-01", 14),
-                 "no mind.md": (None, None, 30),
+                 "no mind.md, 14 entries": (None, None, 14),
                  "no stamp": ("mind.md", None, 30)}
         for name, (mind, stamp, n) in cases.items():
             with self.subTest(case=name):
@@ -649,6 +650,33 @@ class Upkeep(unittest.TestCase):
                 self.new_session()
                 self.add(user(), size(START), user(), size(START + 5000))
                 self.assertIsNone(self.run_hook(cwd=p))
+
+    def test_first_mind_asks_at_15_entries_once_a_day_per_project(self):
+        # No mind.md after /soul-init, and nothing asked for one (clean setup, 2026-12-15;
+        # the owner's yes to Q44). Every entry counts: there is no stamp to count from.
+        self.write("witness.md", witness(*(["2026-11-01"] * 5 + ["2026-11-20"] * 10)))
+        self.add(user(), size(START), user(), size(START + 5000))
+        out = self.run_hook()
+        self.assertIn("- this project has no Mind yet: run /soul-distill to draft the first "
+                      "one (15 witness entries so far; it waits for the user's yes).",
+                      out["reason"])
+        self.assertNotIn("the Mind is due", out["reason"])
+        self.add(user(), size(START + 6000))
+        self.assertIsNone(self.run_hook())
+        self.new_session()  # a new session the same day: not asked again
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIsNone(self.run_hook())
+
+    def test_first_mind_with_stores_in_soul_folder_and_silent_when_off(self):
+        p = self.make_project("dotsoul-first", soul=False)
+        self.write(os.path.join(".soul", "witness.md"), witness(*["2026-11-02"] * 15), p)
+        self.write(os.path.join(".soul", "settings.md"), "upkeep:       off          2026-11-12\n", p)
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIsNone(self.run_hook(cwd=p))
+        os.remove(os.path.join(p, ".soul", "settings.md"))
+        self.new_session()
+        self.add(user(), size(START), user(), size(START + 5000))
+        self.assertIn("this project has no Mind yet", self.run_hook(cwd=p)["reason"])
 
     def test_mind_due_with_stores_in_soul_folder(self):
         p = self.make_project("dotsoul", soul=False)

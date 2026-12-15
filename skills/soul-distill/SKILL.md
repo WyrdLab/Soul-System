@@ -46,7 +46,9 @@ stay held.
 **The growth signal:** material record activity since the `Last distilled` stamp
 in `mind.md` — as a guideline, ~15+ new witness entries, or any finding closure
 or accepted amendment. Event-anchored, not calendar-anchored. No `mind.md` yet?
-Then the signal is the first accumulation that would fill one.
+Then the signal is the first accumulation that would fill one; the upkeep Stop hook
+asks for the first Mind once the witness log holds about 15 entries in all. The first
+Mind is still held for the user's yes (step 8).
 
 ## What to do
 

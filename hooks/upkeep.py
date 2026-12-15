@@ -39,8 +39,11 @@ backstop "with state triggers" in front of it; the field report and SOUL-I095 na
      MIND_DUE_ENTRIES or more witness entries (an `ID:` line, then a `WHEN:` line that
      starts with the date) are dated after it. The check lived only inside a full
      /soul-handoff, which a session that edits its cursor in place never runs; the Mind
-     fell 28 entries behind (field report). No mind.md or no stamp: never. At most once
-     per calendar day per project.
+     fell 28 entries behind (field report). A mind.md with no stamp: never. No mind.md
+     at all, and MIND_DUE_ENTRIES or more witness entries in total: the first Mind is
+     asked for instead (soul-distill holds it for the user's yes) — a clean setup measured
+     on 2026-12-15 had no mind.md after /soul-init, and nothing ever asked for one (the
+     owner's yes to Q44). At most once per calendar day per project, either form.
 
 Stale, in detail:
   - the working context grew by GROWTH_TOKENS or more. The size is read from the
@@ -427,6 +430,20 @@ def mind_due(cwd):
     return (count, stamp.group(1)) if count >= MIND_DUE_ENTRIES else None
 
 
+def first_mind_due(cwd):
+    """The witness entry count when there is no mind.md yet and the log holds
+    MIND_DUE_ENTRIES or more entries in all; else None."""
+    witness = _store(cwd, "witness.md")
+    if _store(cwd, "mind.md") or not witness:
+        return None
+    try:
+        with open(witness, encoding="utf-8", errors="replace") as fh:
+            count = len(_WHEN_RE.findall(fh.read()))
+    except OSError:
+        return None
+    return count if count >= MIND_DUE_ENTRIES else None
+
+
 def _trusted_dir(d):
     """d, made 0700 if missing, when it is a real folder owned by this user with no
     group or other bits; else None. Same check as hooks/secret-guard.py's _state_dir."""
@@ -547,6 +564,10 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
         elif kind == "mind":
             lines.append("- the Mind is due: run /soul-distill ({} witness entries dated "
                          "after its last distill, {}).".format(*val))
+        elif kind == "first mind":
+            lines.append("- this project has no Mind yet: run /soul-distill to draft the first "
+                         "one ({} witness entries so far; it waits for the user's yes)."
+                         .format(val))
     text = ("Do this now (it runs on its own here; no need to ask), then tell the owner "
             "in one line that starts with \"☀  \". Your reply before this stays the "
             "answer: do not restate, shorten or replace it.")
@@ -642,11 +663,14 @@ def stop(data):
     mind_key = ("mind" if cursor == os.path.join(cwd, CURSOR)
                 else "mind " + os.path.realpath(cwd))
     if days.get(mind_key) != today:
-        mind = mind_due(cwd)
+        mind, first = mind_due(cwd), first_mind_due(cwd)  # one needs mind.md, one its absence
         if mind:
             daily.append(("mind", mind))
+        elif first:
+            daily.append(("first mind", first))
     if daily:
-        days.update((mind_key if k == "mind" else k, today) for k, _ in daily)
+        days.update((mind_key if k in ("mind", "first mind") else k, today)
+                    for k, _ in daily)
         if _write_state(days_path, days):
             due.extend(daily)  # unremembered, they would come back every turn (F063)
 

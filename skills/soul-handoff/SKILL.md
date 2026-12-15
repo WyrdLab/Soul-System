@@ -231,7 +231,9 @@ own record, as always.
    `/soul-distill` now — by itself, at most once a day, and not with
    `upkeep: off` (then name it as due in step 5 instead). It applies its minor
    changes and holds its major ones; its one line joins step 5's report, and held
-   changes go in OPEN GATES.
+   changes go in OPEN GATES. No `mind.md` yet and about 15+ witness entries in all: run
+   `/soul-distill` the same way to draft the first one, which is always held for the
+   user's yes.
 2. **Update `.soul/handoff.md` in place — one cursor, never appended to** (create
    `.soul/` if missing). Edit only the fields that changed (the Edit tool); rewrite the
    whole file with Write only when most of it changes or there is no cursor yet. Either

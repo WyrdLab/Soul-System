@@ -255,6 +255,10 @@ or to report a problem. The tool calls already show the work.
    - after "Use default setup": what was taken by default (the stage left unset, no
      private names, upkeep on, line endings fixed, hooks and the history scan not set
      up — only the ones that applied), and that `/soul-init revisit <key>` changes any;
+   - no `mind.md` after setup (root or `.soul/`): *"Your project's Mind (its notes for
+     later sessions) starts after about 15 record entries; /soul-distill makes it
+     sooner."* The upkeep hook asks for the first one at 15 witness entries; before
+     this line, nothing told the owner a Mind would come (clean setup, 2026-12-15);
    - a vault with no remote: `vault.py sync .` printed `NOT PUSHED` — the vault is one
      copy on this disk until it has a private remote;
    - gitleaks missing: the credential check is not running until it is installed;
