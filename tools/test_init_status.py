@@ -466,19 +466,41 @@ def main():
     check("the Soul System's own repo: none, no copy", by["import"]["action"] == "none"
           and by["import"]["value"] == "source-repo", by["import"])
 
-    # 10 — a Mind nothing imports: repair; imported relative to the file: omitted
-    p10 = repo(tmp, "mind", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n",
-                             ".soul/mind.md": "# Mind\n"})
+    # 10 — the Mind loads through Soul's rules copy, never a line Soul adds to the user's
+    #      files (ADR 0002, 2026-12-15): no copy → `write`; an old Mind line → `migrate`
+    p10 = repo(tmp, "mind", {".soul/witness.md": "# W\n", ".soul/mind.md": "# Mind\n"})
     st, by = status(env, p10)
-    check("unimported mind: repair naming @.soul/mind.md", by.get("mind", {}).get("action")
-          == "repair" and "@.soul/mind.md" in by["mind"]["detail"], by.get("mind"))
-    write(os.path.join(p10, "CLAUDE.md"), IMPORT + "@.soul/mind.md\n")
+    check("a Mind and no rules copy: repair by `rules-copy.py write`, no line to add",
+          by.get("mind", {}).get("action") == "repair" and by["mind"]["value"] == ".soul/mind.md"
+          and "`rules-copy.py write`; skill: import" in by["mind"]["detail"]
+          and "@" not in by["mind"]["detail"], by.get("mind"))
+    rules_copy(p10)
     st, by = status(env, p10)
-    check("imported mind: item omitted", "mind" not in by, by.get("mind"))
-    p10b = repo(tmp, "mind2", {".claude/CLAUDE.md": IMPORT, "mind.md": "# Mind\n"})
+    check("... the copy written: item omitted, and the copy imports the Mind", "mind" not in by
+          and read(os.path.join(p10, RULES_COPY)).endswith("\n@../../.soul/mind.md\n"),
+          by.get("mind"))
+    write(os.path.join(p10, "CLAUDE.md"), "# P\n@.soul/mind.md\n")
+    st, by = status(env, p10)
+    check("an old Mind line: repair naming its file, by `rules-copy.py migrate`",
+          by.get("mind", {}).get("action") == "repair" and by["mind"]["value"] == "CLAUDE.md"
+          and "`rules-copy.py migrate`; skill: import" in by["mind"]["detail"]
+          and "add `@" not in by["mind"]["detail"], by.get("mind"))
+    r = rules_copy(p10, "migrate")
+    st, by = status(env, p10)
+    check("... migrate moves it: item omitted, the line out, the copy imports the Mind",
+          r.returncode == 0 and "mind" not in by and read(os.path.join(p10, "CLAUDE.md"))
+          == "# P\n" and read(os.path.join(p10, RULES_COPY)).endswith("@../../.soul/mind.md\n"),
+          (r.stdout, r.stderr, by.get("mind")))
+    p10b = repo(tmp, "mind2", {".claude/CLAUDE.md": IMPORT + "@../mind.md\n", "mind.md": "# M\n"})
     st, by = status(env, p10b)
-    check("import in .claude/: the Mind line is relative to it",
-          "@../mind.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
+    check("an old Mind line in .claude/, relative to it: found beside the old rules line",
+          by.get("mind", {}).get("value") == ".claude/CLAUDE.md"
+          and "rules-copy.py migrate" in by["mind"]["detail"], by.get("mind"))
+    p10c = repo(tmp, "mind3", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n",
+                               ".soul/mind.md": "# Mind\n"})
+    st, by = status(env, p10c)
+    check("a Mind beside the old rules line alone: the `import` repair's copy brings it, so "
+          "no item of its own", "mind" not in by and by["import"]["action"] == "repair", by)
 
     # 11 — line endings: rule committed, CRLF working copy only → repair
     p11 = repo(tmp, "eol", {".gitattributes": RULES, "a.txt": "one\ntwo\n"})
@@ -929,7 +951,8 @@ def main():
 
     # 32 — wiring kept in the gitignored CLAUDE.local.md is found: the import, the stage,
     #      and the Mind repair names that file (mining pass 3, SOUL-234)
-    p32 = repo(tmp, "localmd", {"CLAUDE.local.md": IMPORT + "\n**Stage: pre-release** (owner)\n",
+    p32 = repo(tmp, "localmd", {"CLAUDE.local.md": IMPORT + "@.soul/mind.md\n\n"
+                                "**Stage: pre-release** (owner)\n",
                                 ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n",
                                 ".gitignore": "CLAUDE.local.md\n"})
     st, by = status(env, p32)
@@ -938,41 +961,29 @@ def main():
           by["import"])
     check("CLAUDE.local.md holds the stage: found",
           by["stage"]["action"] == "none" and by["stage"]["value"] == "pre-release", by["stage"])
-    check("the Mind repair writes into CLAUDE.local.md",
+    check("the old Mind line there: the repair names that file",
           by.get("mind", {}).get("action") == "repair"
-          and "at the top of CLAUDE.local.md" in by["mind"]["detail"],
-          by.get("mind"))
+          and by["mind"]["value"] == "CLAUDE.local.md", by.get("mind"))
     write(os.path.join(p32, "CLAUDE.md"), "# Public notes\n")
     r = rules_copy(p32, "migrate")
     st, by = status(env, p32)
-    check("... and still does once the old rules line is gone (its Stage line marks the file)",
-          r.returncode == 0 and by["import"]["action"] == "none"
-          and "at the top of CLAUDE.local.md" in by.get("mind", {}).get("detail", ""),
+    check("... migrate takes both old lines out of it, the Stage line kept, CLAUDE.md "
+          "untouched, and the copy imports the Mind",
+          r.returncode == 0 and by["import"]["action"] == "none" and "mind" not in by
+          and read(os.path.join(p32, "CLAUDE.local.md")) == "\n**Stage: pre-release** (owner)\n"
+          and read(os.path.join(p32, "CLAUDE.md")) == "# Public notes\n"
+          and read(os.path.join(p32, RULES_COPY)).endswith("@../../.soul/mind.md\n"),
           (r.stderr, by.get("mind")))
     p32b = repo(tmp, "localmind", {"CLAUDE.local.md": "@gone/mind.md\n", "CLAUDE.md": "# P\n",
                                    ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})
     _, by = status(env, p32b)
-    check("a Mind import that loads nothing marks the file too",
-          "at the top of CLAUDE.local.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
-    mind = {".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n", "CLAUDE.md": "# P\n"}
-    for name, files, commit, want in (
-            ("an untracked CLAUDE.local.md", {"CLAUDE.local.md": "my notes\n"}, False,
-             "CLAUDE.local.md"),
-            ("an emptied one", {"CLAUDE.local.md": ""}, False, "CLAUDE.local.md"),
-            ("a tracked CLAUDE.local.md", {"CLAUDE.local.md": "our notes\n"}, True, "CLAUDE.md"),
-            ("an AGENTS.md holding the old rules line", {"AGENTS.md": IMPORT}, True, "CLAUDE.md"),
-            ("an AGENTS.md holding a Mind import", {"AGENTS.md": "@gone/mind.md\n"}, True,
-             "CLAUDE.md")):
-        p = repo(tmp, "home-" + re.sub(r"\W+", "-", name), dict(mind, **files), commit=commit)
-        _, by = status(env, p)
-        check("the Mind line with {}: goes into {}".format(name, want),
-              "at the top of {} ".format(want) in by.get("mind", {}).get("detail", ""),
-              by.get("mind"))
-    p32c = repo(tmp, "agentsstage", {"AGENTS.md": "**Stage: released**\n",
-                                     ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})
-    _, by = status(env, p32c)
-    check("a Stage line in AGENTS.md does not: Claude Code does not read that file",
-          "at the top of CLAUDE.md" in by.get("mind", {}).get("detail", ""), by.get("mind"))
+    r = rules_copy(p32b)
+    _, after = status(env, p32b)
+    check("a Mind import that is not Soul's (another path): no move, the copy written, "
+          "the line left alone", by.get("mind", {}).get("value") == ".soul/mind.md"
+          and "rules-copy.py write" in by["mind"]["detail"] and r.returncode == 0
+          and "mind" not in after and read(os.path.join(p32b, "CLAUDE.local.md"))
+          == "@gone/mind.md\n", (by.get("mind"), after.get("mind")))
 
     # 33 — `triaged <sha>`: every hit read, none real
     p33 = repo(tmp, "triaged", {"README.md": "x\n"})
@@ -2104,7 +2115,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
            fixture("fix-hooks", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
                    "hand-hooks:    yes          2026-10-23\n")),
           ("the project-notes import", env,
-           fixture("fix-mind", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n",
+           fixture("fix-mind", {"CLAUDE.md": "@.soul/mind.md\n", ".soul/witness.md": "# W\n",
                                 ".soul/mind.md": "# M\n"})),
           ("the record's git state", env,
            fixture("fix-record", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},

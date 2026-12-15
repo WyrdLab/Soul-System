@@ -602,7 +602,13 @@ def _allow_dir(project, vault, data):
     return True
 
 
+# Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
 # `@mind.md`, `@./mind.md`, `@../mind.md`, `- @mind.md`, with or without a trailing note.
+# Since 4.0.0 Soul's rules copy imports the Mind and Soul writes no such line; an older
+# project keeps its line until /soul-init moves it, so a move still repoints it. The copy
+# (`@../../mind.md`) is not rewritten here: once mind.md has moved, the unedited copy is
+# stale and the next session start rewrites it to `@../../.soul/mind.md`
+# (tools/rules-copy.py; tools/test_rules_copy.py "the Mind moved into .soul/").
 MIND_IMPORT = re.compile(r"(?m)^([ \t]*(?:-[ \t]+)?)@((?:\.{1,2}/)*)mind\.md(?=\s|$)")
 
 

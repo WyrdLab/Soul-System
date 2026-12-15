@@ -67,9 +67,12 @@ source of truth; this loads them and continues.
      while running ungated, which is the exact failure this check exists to end.
    - **Mind loaded?** Only if a `mind.md` exists (`.soul/` or root): state one of
      its items from context alone, WITHOUT opening it. Cannot → it is not loaded:
-     nothing imports it, or the import path is wrong. An `@` path resolves against
-     the file that holds it, so `@.soul/mind.md` written into `.claude/CLAUDE.md`
-     points at `.claude/.soul/mind.md` — MODEL-TEST's Mind sat unloaded
+     nothing imports it, or the import path is wrong. Soul's rules file,
+     `.claude/rules/soul.md`, imports it (its last line, `@../../.soul/mind.md` or
+     `@../../mind.md`); an older project may still load it by a line in `CLAUDE.md`
+     until `/soul-init` moves it. An `@` path resolves against the file that holds it,
+     so `@.soul/mind.md` written into `.claude/CLAUDE.md` points at
+     `.claude/.soul/mind.md` — MODEL-TEST's Mind sat unloaded
      that way, invisible to the checks above (mining pass 2, SOUL-202). With a vault
      link the path also leads outside the project: the approval dialog may have been
      declined once and will not ask again, or this is a `claude -p` run, where such imports fail

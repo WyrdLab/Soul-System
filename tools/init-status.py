@@ -134,7 +134,6 @@ SINGLE = ("vault-link", "existing-store", "layout", "sidecar")
 SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a sidecar
 
 LINE_RE = vaultlib.ANSWER_RE
-IMPORT_RE = re.compile(r"^\s*(?:-\s+)?@(\S+)\s*$")
 STAGE_RE = re.compile(r"^\*\*Stage:\s*([A-Za-z][\w-]*)")
 # The test rule each stage block had before 4.0.0. A block /soul-stage wrote (it ends with
 # STAGE_END) that still holds its stage's old line has the old text; one whose owner took the
@@ -678,45 +677,11 @@ def revisit(project, keys, *, codex=False):
 
 # ---------------------------------------------------------------- context
 
-def _imports(project):
-    """[(importer rel path, @target, resolved realpath)] for every `@` line."""
-    out = []
-    for rel in IMPORTERS:
-        p = os.path.join(project, rel)
-        text = _read(p) if os.path.isfile(p) else None
-        for ln in (text or "").splitlines():
-            m = IMPORT_RE.match(ln)
-            if not m:
-                continue
-            t = m.group(1)
-            full = os.path.expanduser(t) if t.startswith("~") else (
-                t if os.path.isabs(t) else os.path.join(os.path.dirname(p), t))
-            out.append((rel, t, os.path.realpath(full)))
-    return out
-
-
-def _home(project, old, imports):
-    """The instruction file Soul's other lines (the Mind import) go into: the one holding
-    the old rules line, else one already holding a Mind import or a Stage line, else a
-    CLAUDE.local.md git does not track, else CLAUDE.md. A project going public keeps its
-    wiring in the gitignored CLAUDE.local.md, and a line put into a tracked CLAUDE.md
-    there would publish it (mining pass 3, SOUL-234). Never AGENTS.md: Claude Code does
-    not read that file, so a Mind import in it loads nothing."""
-    minds = [f for f, target, _ in imports if os.path.basename(target) == "mind.md"]
-    stages = [f for f in IMPORTERS if any(
-        STAGE_RE.match(ln) for ln in (_read(os.path.join(project, f)) or "").splitlines())]
-    local = os.path.join(project, "CLAUDE.local.md")
-    private = (["CLAUDE.local.md"] if os.path.isfile(local)
-               and rulescopy.tracked(project, local) is not True else [])
-    return next(f for f in old + minds + stages + private + ["CLAUDE.md"] if f != "AGENTS.md")
-
-
 def gather(project):
     c = {"project": project}
     c["answers"] = read_answers(project)[1]
     c["git"] = _git(project, "rev-parse", "--is-inside-work-tree") == "true"
     c["top"] = _git(project, "rev-parse", "--show-toplevel") if c["git"] else None
-    c["imports"] = _imports(project)
     c["rules"] = rulescopy.inspect(project)
     old = c["rules"]["files"]  # the files still holding the old rules line
     c["stores"] = [p for p in STORES + tuple(os.path.join(".soul", s) for s in STORES)
@@ -725,7 +690,6 @@ def gather(project):
     c["notes"] = c["answers"].get("mode", ("",))[0] == "notes"
     # A project that only keeps notes gets a first setup that already has a record.
     c["fresh"] = c["notes"] or (not old and not copied and not c["stores"])
-    c["home"] = _home(project, old, c["imports"])
     # A sidecar link (vault.py link --sidecar): only .soul/ is in the vault; the record
     # stays at the project root, so its state is read there as if nothing were linked.
     c["sidecar"] = (vaultlib.is_link(os.path.join(project, ".soul"))
@@ -803,6 +767,7 @@ def check_import(c):
     if rec and rec[0] == "leave" and st in ("old-import", "left"):
         # The owner's no holds over an old line too: it is theirs to take out.
         return _recorded("import", rec, detail=detail)
+    # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
     if files and st in ("old-import", "missing", "stale", "current", "newer"):
         return _item("import", "repair", ", ".join(files), None, "inferred",
                      "{} Write the copy, then take the old line out (`rules-copy.py migrate`; "
@@ -1092,8 +1057,8 @@ def check_hand_hooks(c):
 
 
 # Files /soul-init itself writes. A later commit touching only these is not new work
-# to scan: recording the scan, then committing init's own edits (the Mind import, a
-# stage block, an ignore line), must not make the next run ask again.
+# to scan: recording the scan, then committing init's own edits (an old line taken out,
+# a stage block, an ignore line), must not make the next run ask again.
 INIT_FILES = (".soul/settings.md", ".soul/init.md", "CLAUDE.md", ".claude/CLAUDE.md",
               "AGENTS.md", ".gitignore")
 
@@ -1152,7 +1117,7 @@ def _old_stage_text(lines, stage):
 def check_stage(c, *, codex=False):
     # Every instruction file: /soul-stage writes root CLAUDE.md (AGENTS.md in a Codex-only
     # project; CLAUDE.local.md when the wiring is there), which need not be the file
-    # the Mind import is in.
+    # an old Mind import is in.
     # Codex reads the same files in the same order, so a Stage kept in CLAUDE.local.md
     # is found and never asked again into a tracked CLAUDE.md (review of the Codex
     # branch); a non-empty AGENTS.override.md takes AGENTS.md's place, because Codex
@@ -1284,19 +1249,25 @@ def check_line_endings(c):
 
 
 def check_mind(c):
-    p = c["project"]
-    minds = [m for m in (os.path.join(".soul", "mind.md"), "mind.md")
-             if os.path.isfile(os.path.join(p, m))]
-    if not minds:
+    """The Mind loads through Soul's rules copy, which imports it (rules-copy.py; ADR 0002,
+    2026-12-15). Soul adds no line for it to the user's instruction files."""
+    p, rules = c["project"], c["rules"]
+    have = rulescopy.mind(p)
+    if not have:
         return None
-    loaded = {real for _, _, real in c["imports"]}
-    if any(os.path.realpath(os.path.join(p, m)) in loaded for m in minds):
-        return None
-    f = c["home"]
-    rel = os.path.relpath(os.path.join(p, minds[0]), os.path.dirname(os.path.join(p, f)))
-    return _item("mind", "repair", minds[0], None, "inferred", "{} exists but nothing imports "
-                 "it — add `@{}` at the top of {} (skill: mind)."
-                 .format(minds[0], rel.replace(os.sep, "/"), f))
+    # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
+    if rules["mind_files"]:
+        files = rules["mind_files"]
+        return _item("mind", "repair", ", ".join(files), None, "inferred",
+                     "{} load{} {} by an old line; Soul's rules copy, {}, loads it instead. "
+                     "Write the copy, then take the old line out (`rules-copy.py migrate`; "
+                     "skill: import).".format(" and ".join(files), "s" if len(files) == 1
+                                              else "", have, rulescopy.COPY))
+    if rules["state"] in ("missing", "stale"):
+        return _item("mind", "repair", have, None, "inferred", "{} is not loaded yet: Soul's "
+                     "rules copy, {}, loads it (`rules-copy.py write`; skill: import)."
+                     .format(have, rulescopy.COPY))
+    return None
 
 
 def _walk_stores(project):
@@ -1646,7 +1617,8 @@ REPAIRS = (
     ("hand-hooks", "hand-commit hooks",
      "Hooks you chose before are put back, or pointed at where Soul is now."),
     ("mind", "the project-notes import",
-     "A line is added so Claude reads the project notes (mind.md)."),
+     "Claude reads the project notes (mind.md) through Soul's rules file. A line an older "
+     "Soul put in CLAUDE.md to load them is taken out."),
     ("record", "the record's git state",
      "The log is committed, or kept out of git, as your answer says."),
     ("line-endings", "line endings",
@@ -2302,7 +2274,7 @@ def main():
     x.add_argument("where", choices=("git", "local", "vault"))
     for command in (s, e, v):
         command.add_argument("--codex", action="store_true",
-                             help="leave Claude's rules copy and Mind import to Claude Code")
+                             help="leave Claude's rules copy (it imports the Mind) to Claude Code")
     try:
         args = ap.parse_args()
     except SystemExit as exc:

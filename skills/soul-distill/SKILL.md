@@ -311,7 +311,7 @@ Mind is still held for the user's yes (step 8).
        raise the cap to <X> lines". Holding all of them because together they passed
        the cap kept twelve minor changes waiting a day and a half at one adopter while
        the Mind fell 28 entries behind (field report, 2026-11-18; SOUL-243). A first Mind is major too: it
-       adds an always-on file and an import line in the user's `CLAUDE.md` (below).
+       adds an always-on file, which Soul's rules file then imports (below).
    - **Never apply a draft older than the Mind.** Before applying any draft, the minor one
      or a held one after a yes, check that the Mind is still what the draft was written
      from. If it changed since, redo the draft from the Mind as it is now and run the
@@ -395,20 +395,17 @@ Mind is still held for the user's yes (step 8).
    - This governs the *review* only; the deployed `mind.md` format (step 7) is
      unchanged. The minor changes need no review; their one-line notice is enough.
 
-   **A Mind nothing imports is not live.** Ask `init-status.py`, do not search for
-   the line yourself: run `python3 <root>/tools/init-status.py status . --json` and
-   read its `mind` item. It reads the `@` lines of `CLAUDE.md`, `.claude/CLAUDE.md`,
-   `AGENTS.md` and `CLAUDE.local.md` (not imports nested inside them), resolves each
-   relative to the file it sits in, and reports a `mind.md` nothing loads as a
-   `repair` whose detail names the line and the file. It reads only a `mind.md` that
-   exists, so for a first Mind run it again right after the file is written. When it
-   reports that repair — for a first Mind, expect it; a first Mind is always held —
-   the user's yes covers two writes: `mind.md` and that import line, placed by `/soul-init`'s `mind` rule (at
-   the top of the file the detail names, relative to it; that is `CLAUDE.local.md` when
-   Soul's lines are there). Say so in the draft's one-line summary ("first Mind: the
-   yes also adds `@.soul/mind.md` to CLAUDE.md"). Step 8 used to stop at the draft and
-   the yes; CAPTURE-RIG's note was that a first Mind is not live until imported
-   (upstream mining, 2026-11-12).
+   **A Mind nothing imports is not live.** Soul's rules file, `.claude/rules/soul.md`,
+   imports it; nothing is written into `CLAUDE.md` or any other file of the user's
+   (ADR 0002, 2026-12-15). Session start rewrites that file when a Mind appears, but
+   the session that wrote a first Mind started before it. So right after the user's yes
+   writes a first `mind.md`, run `python3 <root>/tools/rules-copy.py write .` and relay
+   its line; exit 1 says why the Mind did not get its import (an edited rules file, or
+   `import: leave`): tell the user. Then ask `python3 <root>/tools/init-status.py status .
+   --json` for its `mind` item; a `repair` there names what is left (an old Mind line an
+   older Soul put in `CLAUDE.md` moves only through `/soul-init`). Step 8 used to stop at
+   the draft and the yes; CAPTURE-RIG's note was that a first Mind is not live until
+   imported (upstream mining, 2026-11-12).
 
 ## Retirement (Steward / never-always-on)
 
@@ -421,9 +418,10 @@ Mind is still held for the user's yes (step 8).
   two cadences are decoupled.)
 - A project that stabilizes its rules and stops needing redistills has *won*;
   its Mind goes static-and-good. A project where the Mind keeps drifting toward
-  obligation-collapse retires the Mind cleanly (delete `mind.md`; remove
-  the Mind's import line from CLAUDE.md — `@mind.md` or `@.soul/mind.md`,
-  whichever the project uses; witness entry naming the retirement reason).
+  obligation-collapse retires the Mind cleanly (delete `mind.md`; the next session
+  start drops its import from `.claude/rules/soul.md`, and an old import line an older
+  Soul put in `CLAUDE.md` — `@mind.md` or `@.soul/mind.md` — then loads nothing and can
+  go; witness entry naming the retirement reason).
 
 ## What not to do
 

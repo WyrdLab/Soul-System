@@ -71,8 +71,16 @@ in `CLAUDE.md`) and under `claude -p` (both measured 2026-12-14, ADR 0002). An a
 run with no project folder, such as an eval case, still needs
 `--append-system-prompt-file <root>/operations/CLAUDE.md` (SOUL-F038).
 
+**The Mind comes through the same copy** (ADR 0002, 2026-12-15): when the project has a
+`mind.md` (`.soul/` first, else the root), the copy ends with a line that imports it,
+`@../../.soul/mind.md` or `@../../mind.md`. Soul writes no line for its rules or the
+Mind into `CLAUDE.md` or `AGENTS.md`. An older Soul put a Mind line (`@.soul/mind.md`, `@mind.md`) in `CLAUDE.md`;
+while that line is there the copy leaves the Mind out, so it never loads twice, and
+`rules-copy.py migrate` moves it, as it moves the old rules line. Session start never
+edits the user's instruction files.
+
 **The outside-files dialog** now concerns only a Mind reached through a vault link: the
-rules are inside the project and ask for nothing. `@.soul/mind.md` then resolves outside
+rules are inside the project and ask for nothing. The Mind's import then resolves outside
 the project, and Claude Code shows a one-time approval dialog. Per its documentation:
 *"If you decline, the imports stay disabled and the dialog doesn't appear again."* One
 mis-click keeps the Mind out for good, with no warning (`/soul-resume` step 0 catches
@@ -223,8 +231,8 @@ or to report a problem. The tool calls already show the work.
    4. **The vault move**, if that was the answer, so the stage entry and the names
       file move with the record; then `vault.py sync .` (below).
    5. **One commit**, when the record is in git: what this run wrote — the record
-      files, `.gitignore`, the Mind import, the stage block, and a `CLAUDE.md` the old
-      rules line was taken out of (never the rules copy: git ignores it) — named in the
+      files, `.gitignore`, the stage block, and a `CLAUDE.md` the old
+      rules or Mind line was taken out of (never the rules copy: git ignores it) — named in the
       report (the owner chose git; a record neither committed nor ignored is one
       `git add -A` from an accidental commit).
    6. **The history scan last**, so it covers every commit this run made.
@@ -278,7 +286,8 @@ or to report a problem. The tool calls already show the work.
 
    **The outside-files dialog goes in the bottom line on the run after which a Mind is
    loaded through a vault link for the first time** (this run moved the record into the
-   vault and a `mind.md` is imported, or added the Mind import with `.soul` a link) — as
+   vault and a `mind.md` is there, or wrote the rules copy with a `mind.md` and `.soul` a
+link) — as
    its own 🙋 item ("approve the outside-files dialog the next session shows; declining
    keeps the project notes from loading, for good"), not only in the body. A session once
    never told the owner about it at all (SOUL-218); a required bottom-line item is harder
@@ -306,24 +315,27 @@ it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the deta
 - *`rules-copy.py write`*: run `python3 <root>/tools/rules-copy.py write .`. Exit 1 says
   why nothing was written: relay that line.
 - *`rules-copy.py migrate`* (an instruction file still holds the old line that loaded the
-  rules, or used to: the detail says when its path no longer exists): run `python3
+  rules, or used to: the detail says when its path no longer exists; or the old line
+  that loads the Mind): run `python3
   <root>/tools/rules-copy.py migrate . --dry-run`. When it names a file tracked by git,
   put that to the owner first, in one line ("CLAUDE.md no longer needs the line that
-  loads Soul's rules; take it out?"); a no leaves everything as it is, and the old line
-  goes on loading the rules while its path exists (once it is gone, session start writes
-  the copy). Then run it without `--dry-run`: it writes the copy, checks it, and only
-  then takes out exactly that line. Relay what it prints. Exit 1: no line was
-  taken out; say why. Exit 2: the copy is written but an old line is still there, so the
-  rules load from both until it is removed: name the file and line it prints, and say
-  the owner can delete that line.
+  loads Soul's rules; take it out?", or "...the line that loads the project notes"); a
+  no leaves everything as it is, and the old line goes on loading the rules (or the
+  Mind) while its path exists (once a rules line's path is gone, session start writes
+  the copy). Then run it without `--dry-run`: it writes the copy, with the Mind's import
+  when there is a `mind.md`, checks it, and only then takes out exactly those lines.
+  Relay what it prints. Exit 1: no line was taken out; say why. Exit 2: the copy is
+  written but an old line is still there, so the rules load from both until it is
+  removed (an old Mind line goes on loading the Mind, and the copy leaves it out): name
+  the file and line it prints, and say the owner can delete that line.
 
 A project whose owner wants Soul's records but not its rules keeps `import: leave` in
 `.soul/settings.md` (`init-status.py record . import leave`, only when the owner asks for
 it); nothing then writes the copy, and an existing copy is theirs to delete.
-**Wiring in `CLAUDE.local.md`** (the old rules line, a Mind import or a Stage line is
+**Wiring in `CLAUDE.local.md`** (an old rules or Mind line, or a Stage line, is
 there; or the file exists, git does not track it and `CLAUDE.md` holds none of these —
-`migrate` leaves it in place even when empty, for this reason): write the Mind import
-and the Stage block there too, never into a tracked `CLAUDE.md` — in a repo going public
+`migrate` leaves it in place even when empty, for this reason): write the Stage block
+there too, never into a tracked `CLAUDE.md` — in a repo going public
 that would publish them (mining pass 3, SOUL-234).
 First run `git check-ignore -q CLAUDE.local.md`: not ignored, it may be tracked and
 public — say so and ask before writing there.
@@ -420,7 +432,7 @@ written into the local record, so they move with it:
    moving; the dry run shows it. No label, key or remote is asked.
 
 The move, when it runs: it moves a
-root-layout record into `.soul/` first and repoints a `@mind.md` import; copies
+root-layout record into `.soul/` first and repoints an old `@mind.md` import line; copies
 `.soul/` into `<vault>/projects/<key>/soul/` and compares every hash; replaces
 `.soul/` with a link and compares again. On WSL with the project on a Windows drive
 the link is a Windows junction (Windows tools cannot follow a WSL symlink), so the
@@ -630,11 +642,15 @@ eol issues after it checks and then fixes it. so i am trying to preempt it."
 (SOUL-219: about 114 vault files and 2 project files rewritten by hand.)
 
 **`mind`** (repair) — a `mind.md` that nothing imports does nothing (one adopting
-project carried a 164-line Mind no file imported). Add the import at the top of the file
-the detail names (create it if missing), **relative to the file the line goes into**: from a root
-`CLAUDE.md` or `CLAUDE.local.md`, `@.soul/mind.md` or `@mind.md`; from `.claude/CLAUDE.md`,
-`@../.soul/mind.md` or `@../mind.md`. A fixed `@.soul/mind.md` once pointed at
-`.claude/.soul/mind.md` and MODEL-TEST's Mind went unloaded (SOUL-202).
+project carried a 164-line Mind no file imported). Soul's rules copy imports it; never
+write an import line for it yourself, into `CLAUDE.md` or anywhere. Run what the detail
+names, as under `import`: `rules-copy.py write .` when the copy is missing or out of
+date, or `rules-copy.py migrate .` when an older Soul's Mind line is still in an
+instruction file (the same dry run first, and a tracked file put to the owner first).
+When the `import` repair runs `migrate` too, one run does both. The copy imports the
+Mind relative to itself (`@../../.soul/mind.md`); a fixed `@.soul/mind.md` written into
+`.claude/CLAUDE.md` once pointed at `.claude/.soul/mind.md` and MODEL-TEST's Mind went
+unloaded (SOUL-202).
 
 ## What not to do
 
@@ -649,7 +665,7 @@ the detail names (create it if missing), **relative to the file the line goes in
   edited copy stops updating). This bullet used to forbid any copy, because a copy went
   stale; the one session start refreshes does not (ADR 0002). The philosophy is never
   copied.
-- Beyond the rules copy, the Mind import and the record, write project content only where
+- Beyond the rules copy and the record, write project content only where
   an answer says to: step `layout`'s moves, `line-endings`' commit, `existing-store`'s pointer.
 - Do not classify layout files yourself: move only what the scan flagged and the
   owner chose, and never delete one.

@@ -67,9 +67,35 @@ session later; nothing else breaks.
   `CLAUDE.md` nor `.claude/rules/` loads (6 of 6, 2026-12-14).
 - Uninstalling Soul leaves the copy behind, and it keeps loading until it is deleted. The
   README says so.
-- The Mind is still loaded by a line in `CLAUDE.md`, so it is still missing in sessions
-  started in a subfolder (0 of 2, same day). Not fixed here.
+- The Mind was still loaded by a line in `CLAUDE.md`, so it was missing in sessions
+  started in a subfolder (0 of 2, same day). Since the 2026-12-15 amendment below the copy
+  imports it, so this is expected fixed; to be measured.
 - The Soul System repo keeps loading `operations/CLAUDE.md` directly and gets no copy.
+
+## 2026-12-15: the Mind comes through the copy
+
+**Decision.** Soul writes no line into the user's instruction files for the Mind either.
+When the project has a `mind.md` (`.soul/mind.md` first, else the root `mind.md`), the
+copy ends with a line that imports it: `@../../.soul/mind.md` or `@../../mind.md`, since
+an import resolves from the file that holds it (measured 2026-12-15, Claude Code
+2.1.347: such a line in `.claude/rules/soul.md` loads the Mind). The header's hash covers
+that line too, so edits are still found; a Mind created later, or moved from the root
+into `.soul/`, makes an unedited copy stale, and session start rewrites it.
+
+**Why.** Soul's lines in the user's files were the source of the breakage this ADR
+fixes. With the Mind in the copy there is one file the user owns (`CLAUDE.md`) and one
+Soul owns (`.claude/rules/soul.md`). The owner's decisions Q47 and Q48, 2026-12-15.
+
+**Old projects.** A project an older Soul set up keeps its `@.soul/mind.md` or `@mind.md`
+line until `/soul-init` runs: `rules-copy.py migrate` writes the copy with the import,
+reads it back, and only then takes the old line out, as it does for the old rules line
+(decision 6). While such a line still loads the Mind, the copy leaves the import out, so
+the Mind never loads twice. Session start never edits a tracked instruction file: the
+edit would show up as a change the user did not make. The Soul System repo keeps its own
+`@.soul/mind.md` line and gets no copy.
+
+**5.0 removes the code that reads and moves old rules lines and old Mind lines.** Each
+block is marked `Old-line support: remove in 5.0 (ADR 0002, 2026-12-15)`.
 
 ## Rejected
 

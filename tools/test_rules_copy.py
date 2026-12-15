@@ -394,6 +394,199 @@ def both_sources(old, new, rec):
           and "next session" not in r.stderr, r.stderr)
 
 
+def with_mind(rel):
+    """The rules and the line that imports the Mind, as the copy's documented format has it
+    (ADR 0002, 2026-12-15): paths resolve from .claude/rules/."""
+    return NEW + ("\n<!-- The project's Mind: its notes for later sessions. -->\n\n@../../{}\n"
+                  .format(rel)).encode()
+
+
+def importers(p):
+    """Each instruction file an old line may sit in, with a hash of its bytes."""
+    out = {}
+    for rel in ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", "CLAUDE.local.md"):
+        f = os.path.join(p, rel)
+        out[rel] = hashlib.sha256(read(f)).hexdigest() if os.path.isfile(f) else None
+    return out
+
+
+def mind_import(old, new):
+    """The Mind loads through the copy, never a line Soul adds to the user's files; an old
+    Mind line keeps the import out until `migrate` moves it (ADR 0002, 2026-12-15)."""
+    rec = {".soul/witness.md": "# W\n"}
+    soul, top = with_mind(".soul/mind.md"), with_mind("mind.md")
+
+    p = project("mind-soul", dict(rec, **{".soul/mind.md": "# M\n"}))
+    out, _ = start(new, p)
+    check("a .soul/mind.md: the copy imports it, relative to the copy, silently",
+          read(os.path.join(p, COPY)) == copy("3.10.0", soul) and out == {}
+          and state(new, p) == "current", (out, read(os.path.join(p, COPY))[-80:]))
+    p = project("mind-root", {"witness.md": "# W\n", "mind.md": "# M\n"})
+    r = tool(new, "write", p)
+    check("a root mind.md: the copy imports @../../mind.md", r.returncode == 0
+          and read(os.path.join(p, COPY)) == copy("3.10.0", top), r.stdout)
+    os.makedirs(os.path.join(p, ".soul"))
+    for n in ("witness.md", "mind.md"):  # what vault.py's root → .soul move does to them
+        os.rename(os.path.join(p, n), os.path.join(p, ".soul", n))
+    check("... the Mind moved into .soul/: the unedited copy is stale",
+          state(new, p) == "stale", state(new, p))
+    out, _ = start(new, p)
+    check("... and session start rewrites it to import .soul/mind.md",
+          read(os.path.join(p, COPY)) == copy("3.10.0", soul) and out == {}, out)
+    p = project("mind-later", rec)
+    start(new, p)
+    write(os.path.join(p, ".soul", "mind.md"), "# M\n")
+    check("a Mind written after the copy: stale", state(new, p) == "stale", state(new, p))
+    start(new, p)
+    check("... and the next session start adds its import",
+          read(os.path.join(p, COPY)) == copy("3.10.0", soul))
+    os.unlink(os.path.join(p, ".soul", "mind.md"))
+    start(new, p)
+    check("a Mind deleted: its import goes too", read(os.path.join(p, COPY)) == copy("3.10.0", NEW))
+
+    # An old line still loads the Mind: the copy leaves it out, and session start never
+    # touches the user's file.
+    for n, (files, line) in enumerate((
+            ({".soul/mind.md": "# M\n"}, ("CLAUDE.md", "@.soul/mind.md")),
+            ({".soul/mind.md": "# M\n"}, ("CLAUDE.md", "@./.soul/mind.md")),
+            ({".soul/mind.md": "# M\n"}, ("CLAUDE.md", "- @.soul/mind.md")),
+            ({".soul/mind.md": "# M\n"}, ("CLAUDE.local.md", "@.soul/mind.md  (the notes)")),
+            ({".soul/mind.md": "# M\n"}, (".claude/CLAUDE.md", "@../.soul/mind.md")),
+            ({"mind.md": "# M\n"}, ("CLAUDE.md", "@mind.md")),
+            ({"mind.md": "# M\n"}, ("AGENTS.md", "@./mind.md")),
+            ({"mind.md": "# M\n"}, (".claude/CLAUDE.md", "@../mind.md")))):
+        rel, text = line
+        p = project("mind-old{}".format(n), dict(rec, **files, **{rel: "# P\n" + text + "\n"}))
+        before = importers(p)
+        out, _ = start(new, p)
+        check("an old Mind line `{}` in {}: the copy has no Mind import, the file untouched"
+              .format(text, rel), read(os.path.join(p, COPY)) == copy("3.10.0", NEW)
+              and importers(p) == before and out == {}, (out, importers(p) == before))
+
+    p = project("mind-move", dict(rec, **{".soul/mind.md": "# M\n",
+                                          "CLAUDE.md": "# P\n@.soul/mind.md\nmore\n"}))
+    start(new, p)
+    r = tool(new, "migrate", p, "--dry-run")
+    check("migrate --dry-run: names the Mind line, writes nothing",
+          r.returncode == 0 and r.stdout.splitlines() == [
+              "would write .claude/rules/soul.md",
+              "would change CLAUDE.md: Mind line taken out (line 2); not tracked by git"]
+          and read(os.path.join(p, COPY)) == copy("3.10.0", NEW), r.stdout)
+    r = tool(new, "migrate", p)
+    check("migrate: the Mind line out, the copy imports the Mind and reads back as current",
+          r.returncode == 0 and read(os.path.join(p, "CLAUDE.md")) == b"# P\nmore\n"
+          and read(os.path.join(p, COPY)) == copy("3.10.0", soul) and state(new, p) == "current",
+          (r.stdout, r.stderr))
+    unchanged("... and the next session start leaves it all alone", new, p)
+
+    p = project("mind-both", {".soul/mind.md": "# M\n",
+                              "CLAUDE.md": OLD_LINE + "\n@.soul/mind.md\nkeep\n"})
+    r = tool(new, "migrate", p)
+    check("migrate, the old rules line and the Mind line together: both out, one copy with "
+          "the Mind", r.returncode == 0 and read(os.path.join(p, "CLAUDE.md")) == b"keep\n"
+          and read(os.path.join(p, COPY)) == copy("3.10.0", soul)
+          and "CLAUDE.md: rules and Mind lines taken out (line 1, 2)" in r.stdout, r.stdout)
+
+    for name, text in (("a fenced block", "# P\n```\n@.soul/mind.md\n```\n"),
+                       ("a comment", "<!-- @.soul/mind.md -->\n"),
+                       ("a code span", "Write `@.soul/mind.md` there\n"),
+                       ("another project's Mind", "@../mind.md\n"),
+                       ("a Mind somewhere else", "@docs/mind.md\n")):
+        p = project("mind-not-" + re.sub(r"\W+", "-", name), dict(rec, **{
+            ".soul/mind.md": "# M\n", "docs/mind.md": "# D\n", "CLAUDE.md": text}))
+        write(os.path.join(TMP, "projects", "mind.md"), "# the parent's\n")
+        out, _ = start(new, p)
+        r = tool(new, "migrate", p)
+        check("an import in {} is no old Mind line: the copy imports the Mind, the line stays"
+              .format(name), read(os.path.join(p, COPY)) == copy("3.10.0", soul)
+              and os.path.isfile(os.path.join(p, "CLAUDE.md"))
+              and read(os.path.join(p, "CLAUDE.md")) == text.encode() and r.returncode == 0
+              and out == {}, (out, r.stdout, r.stderr))
+    p = project("mind-dead", dict(rec, **{".soul/mind.md": "# M\n", "CLAUDE.md": "@mind.md\n"}))
+    start(new, p)
+    had = read(os.path.join(p, COPY))
+    r = tool(new, "migrate", p)
+    check("a Mind line to a mind.md that is not there loads nothing: the copy imports the "
+          "Mind beside it, and migrate takes it out", had == copy("3.10.0", soul)
+          and r.returncode == 0 and not os.path.exists(os.path.join(p, "CLAUDE.md")),
+          (r.stdout, r.stderr))
+    p = project("mind-none", dict(rec, **{"CLAUDE.md": "# P\n@.soul/mind.md\n"}))
+    r = tool(new, "migrate", p)
+    check("no Mind at all: migrate leaves its line (nothing to import instead)",
+          r.returncode == 0 and "no file here has the old line" in r.stdout
+          and read(os.path.join(p, "CLAUDE.md")) == b"# P\n@.soul/mind.md\n", r.stdout)
+
+    # migrate takes a Mind line out only after the copy that imports the Mind reads back.
+    for name, files in (
+            ("a failed write", {".claude/rules": "a file\n"}),
+            ("an edited copy", {COPY: copy("3.9.1", OLD) + b"mine\n"}),
+            ("a foreign soul.md", {COPY: "mine\n"}),
+            ("other words on the line", {"CLAUDE.md": "Notes: @.soul/mind.md\n"}),
+            ("a note after the import", {"CLAUDE.md": "@.soul/mind.md  (the notes)\n"}),
+            ("import: leave", {".soul/settings.md": "import: leave 2026-12-01\n"}),
+            ("a newer copy without the Mind's import", {COPY: copy("3.11.0", NEW)})):
+        p = project("mind-no-" + re.sub(r"\W+", "-", name), dict(rec, **dict(
+            {".soul/mind.md": "# M\n", "CLAUDE.md": "@.soul/mind.md\n"}, **files)))
+        before = tree(p)
+        r = tool(new, "migrate", p)
+        check("migrate, {}: the Mind line stays, nothing changed, exit 1, said".format(name),
+              r.returncode == 1 and tree(p) == before and r.stderr.startswith("rules-copy: "),
+              (r.returncode, r.stdout, r.stderr))
+    p = project("mind-newer-ok", dict(rec, **{".soul/mind.md": "# M\n", "CLAUDE.md":
+                                              "@.soul/mind.md\n", COPY: copy("3.11.0", soul)}))
+    r = tool(new, "migrate", p)
+    check("migrate, a newer copy that imports the Mind: the line out, the copy kept",
+          r.returncode == 0 and not os.path.exists(os.path.join(p, "CLAUDE.md"))
+          and read(os.path.join(p, COPY)) == copy("3.11.0", soul), (r.stdout, r.stderr))
+    moving = os.path.join(TMP, "moving-soul")
+    shim = os.path.join(TMP, "shim")
+    p = project("mind-readback", dict(rec, **{".soul/mind.md": "# M\n",
+                                              "CLAUDE.md": "@.soul/mind.md\n"}))
+    r = tool(moving, "migrate", p, env=dict(ENV, PATH=shim + os.pathsep + ENV["PATH"]))
+    check("migrate, the copy does not read back as written: the Mind line stays",
+          r.returncode == 1 and "did not read back" in r.stderr
+          and read(os.path.join(p, "CLAUDE.md")) == b"@.soul/mind.md\n",
+          (r.returncode, r.stdout, r.stderr))
+    if os.geteuid():  # root writes anywhere
+        p = project("mind-half", dict(rec, **{".soul/mind.md": "# M\n", ".claude/rules/a.md":
+                                              "x\n", "CLAUDE.md": "# P\n@.soul/mind.md\n"}))
+        os.chmod(p, 0o555)
+        r = tool(new, "migrate", p)
+        os.chmod(p, 0o755)
+        check("migrate, the Mind line cannot be taken out: exit 2, named, and the copy goes "
+              "without the import so the Mind loads once", r.returncode == 2
+              and "could not be taken out of CLAUDE.md" in r.stderr and "line 2" in r.stderr
+              and read(os.path.join(p, COPY)) == copy("3.10.0", NEW)
+              and read(os.path.join(p, "CLAUDE.md")) == b"# P\n@.soul/mind.md\n",
+              (r.returncode, r.stdout, r.stderr))
+
+    p = project("mind-edited", dict(rec, **{".soul/mind.md": "# M\n",
+                                            COPY: copy("3.9.1", OLD) + b"mine\n"}))
+    unchanged("a Mind beside an edited copy: the copy never overwritten", new, p, "changed by hand")
+    p = project("mind-source", dict(rec, **{
+        "operations/CLAUDE.md": NEW, "SYSTEM-VERSION.md": "x\n", ".soul/mind.md": "# M\n",
+        "CLAUDE.md": "@operations/CLAUDE.md\n@.soul/mind.md\n",
+        ".claude-plugin/plugin.json": '{"name": "soul-system"}'}))
+    unchanged("the Soul System's own repo with its Mind line: no copy, nothing touched", new, p)
+    before = tree(p)
+    r = tool(new, "migrate", p)
+    check("... and migrate refuses there", r.returncode == 1 and tree(p) == before, r.stderr)
+
+    # Session start never edits an instruction file, whatever old lines it holds.
+    gone = "@~/.claude/plugins/cache/market/soul-system/3.1.0/operations/CLAUDE.md"
+    for n, files in enumerate((
+            {"CLAUDE.md": OLD_LINE + "\n@.soul/mind.md\n"},
+            {"CLAUDE.md": gone + "\n@.soul/mind.md\n", "AGENTS.md": "@.soul/mind.md\n"},
+            {"CLAUDE.local.md": "@mind.md\n", ".claude/CLAUDE.md": "@../.soul/mind.md\n"},
+            {"CLAUDE.md": "```\n@.soul/mind.md\n```\n", COPY: copy("3.9.1", OLD)})):
+        p = project("mind-hands-off{}".format(n), dict(rec, **{".soul/mind.md": "# M\n"}, **files))
+        before = importers(p)
+        start(new, p)
+        start(new, p)
+        check("session start leaves every instruction file byte for byte ({})".format(n),
+              importers(p) == before, importers(p))
+
+
 def _umask():
     m = os.umask(0)
     os.umask(m)
@@ -828,6 +1021,7 @@ def main():
     states_and_session_start(old, new)
     git_layouts(old, new)
     write_and_migrate(old, new)
+    mind_import(old, new)
     hand_hooks(old, new)
     this_copy()
     print("{} failed".format(len(FAILS)) if FAILS else "all passed")

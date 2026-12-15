@@ -118,7 +118,7 @@ Some things need no question: they follow from answers already given, or from wh
 - **The settings file's name**: Your saved answers move from .soul/init.md to .soul/settings.md. Nothing in the file changes.
 - **Soul's rules file**: Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **Hand-commit hooks**: Hooks you chose before are put back, or pointed at where Soul is now.
-- **The project-notes import**: A line is added so Claude reads the project notes (mind.md).
+- **The project-notes import**: Claude reads the project notes (mind.md) through Soul's rules file. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **The record's git state**: The log is committed, or kept out of git, as your answer says.
 - **Line endings**: Files whose copy here has Windows line endings are rewritten; no commit.
 - **The link to the vault**: A broken link to this project's log in your vault is made again.

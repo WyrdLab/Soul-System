@@ -26,8 +26,8 @@ depends on it.
 **Where it writes.** The project's `CLAUDE.md` in the directory the session started
 in — never the Soul System source repo (unless the session is running in that repo,
 whose own `CLAUDE.md` is then the target, the same exception `/soul-capture` makes).
-When Soul's lines (an existing Stage block, the Mind import, or the old line that loaded
-the rules) are in `CLAUDE.local.md` — the local file, normally gitignored — the block goes
+When Soul's lines (an existing Stage block, or an old line that loaded the rules or the
+Mind) are in `CLAUDE.local.md` — the local file, normally gitignored — the block goes
 there instead, never into a tracked public
 `CLAUDE.md` (mining pass 3, SOUL-234). First run `git check-ignore -q CLAUDE.local.md`:
 not ignored, it may be tracked and public — say so and ask before writing there.

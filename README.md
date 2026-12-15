@@ -57,7 +57,10 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
   it is verified by running it" and "never invent history". `/soul-init` puts a copy at
   `.claude/rules/soul.md`, which Claude Code loads by itself. Soul keeps the copy current
   when the plugin updates and git ignores it. Put your own rules in `CLAUDE.md`: Soul
-  never overwrites a copy you changed, so an edited one stops updating.
+  never overwrites a copy you changed, so an edited one stops updating. For Claude Code
+  Soul writes nothing into your `CLAUDE.md` or `AGENTS.md` (only `/soul-stage` adds a
+  Stage block, when you ask): its rules, and the project's `mind.md` once there is one,
+  come through `.claude/rules/soul.md`.
 - **A record in your project**: `.soul/witness.md` (what happened, and why),
   `.soul/ideas.md` (what might), and later `mind.md` (the few facts a new session
   cannot work out for itself) and, if you want one, `.soul/plan.md` (the agreed
@@ -132,6 +135,14 @@ path, run init once to migrate that block. In the CLI, review the bundled hooks
 with `/hooks` to enable automatic contract delivery and the completion reminder.
 Updating: see below. See the [Codex host guide](operations/codex.md) for coverage and supported workflows.
 
+**Using the project from several AI tools?** Keep the shared instructions in `AGENTS.md`
+and make `CLAUDE.md` one line, `@AGENTS.md`: Claude Code reads `CLAUDE.md`, not
+`AGENTS.md`, and this is the pattern its
+[memory docs](https://code.claude.com/docs/en/memory) give. Avoid making `CLAUDE.md` a
+symlink to `AGENTS.md`: on Windows a cloned symlink can turn into a one-line text file,
+and Claude's edit tools refuse to write through one. This is advice only; Soul never
+moves these files.
+
 ## Updates
 
 Each release raises the plugin's version number; that is the change both tools look for.
@@ -147,7 +158,7 @@ Each release raises the plugin's version number; that is the change both tools l
 
 **Set up before 4.0.0?** Run `/soul-init` once in each project. It writes the rules copy
 and takes out the line in `CLAUDE.md` that used to load the rules, which could stop
-working after an update.
+working after an update, and the line that loaded `mind.md`: the copy loads it now.
 
 ## Uninstalling
 

@@ -33,10 +33,13 @@ that workflow; they do not change the contract's obligations.
 - Codex does not expand Claude `@` imports. Read the contract and Mind explicitly.
   Keep the existing root or `.soul/` record layout; resolve duplicate stores before
   writing. The managed startup instructions discover an existing Mind in either
-  layout, so distillation requires no new Claude import in a Codex-only project.
+  layout, so distillation requires no new Claude import in any project: for Claude
+  Code, Soul's rules file `.claude/rules/soul.md` imports the Mind, and Soul writes no
+  Mind line into `CLAUDE.md` or `AGENTS.md`.
   When retiring a Mind, retain the conditional startup instruction; remove only
-  an obsolete explicit reference to the retired file. Preserve Claude imports
-  when its own Mind still exists.
+  an obsolete explicit reference to the retired file. Leave an old Claude Mind
+  import line in `CLAUDE.md` alone while its Mind exists: Claude's `/soul-init`
+  moves it into the rules file.
 - Existing `disable-model-invocation: true` skills have matching
   `agents/openai.yaml` policies. An explicit workflow handoff, such as init
   offering stage selection, can read the procedure; it is not authorization to
@@ -61,8 +64,8 @@ that workflow; they do not change the contract's obligations.
    Obtain the owner's consent and hold it until the shared setup plan is approved.
    When the block is already current, skip the wiring question and write.
 3. Follow shared steps 0–6. Add `--codex` to every `init-status.py status`,
-   `explain`, and `revisit` call. This leaves Claude's rules copy and Mind import
-   out of the Codex plan and keeps Claude's saved `import` answer on revisit.
+   `explain`, and `revisit` call. This leaves Claude's rules copy (which also
+   imports the Mind) out of the Codex plan and keeps Claude's saved `import` answer on revisit.
    Honor stop items and resolve duplicate records before writing. Show each
    preliminary round in order. When `plan` is present, send its complete
    `plan.prompt` field verbatim as one message, then end your turn. It includes
@@ -121,7 +124,8 @@ shared rule that an inherited pointer is a claim to verify.
   shared project policy, not a separate Codex-only stage.
 - **soul-distill:** read the actual store layout rather than assuming root files;
   follow the shared curation procedure. Startup reads an existing Mind without
-  an import. A dual-tool project's existing Claude Mind import still matters.
+  an import. In a dual-tool project, Claude Code loads the Mind through
+  `.claude/rules/soul.md`, or an old `CLAUDE.md` line until `/soul-init` moves it.
 - **soul-prompt:** resolve the contract from the loaded skill's plugin root. Use a fresh agent
   with no inherited conversation if the host supports it, passing only the brief
   and file paths. If no such facility exists, report that context isolation is
