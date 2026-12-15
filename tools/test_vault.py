@@ -1544,7 +1544,7 @@ def main():
           ctx.splitlines() == [
               "Soul record lives in the vault: .soul → {}.".format(
                   os.path.join(vault, "projects", "plugin-ss", "soul")),
-              "This repo's plan and handoff cursor are kept by the lead repo {} (its "
+              "This repo's plan and handoff file are kept by the lead repo {} (its "
               "`.soul/handoff.md`).".format(outer)]
           and "systemMessage" not in out, json.dumps(out))
     os.remove(os.path.join(outer, ".soul", "handoff.md"))
@@ -1559,7 +1559,7 @@ def main():
     check("I: not linked, nothing else to say: the lead line alone, `~` the home folder, "
           "no banner; the lead folder gone: not found",
           out == {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
-                  "This repo's plan and handoff cursor are kept by the lead repo {} (lead "
+                  "This repo's plan and handoff file are kept by the lead repo {} (lead "
                   "repo not found).".format(os.path.join(tmp, "home-ss", "umbrella"))}},
           json.dumps(out))
     write(os.path.join(alone, ".soul", "settings.md"), "lead:          off          2026-12-08\n")

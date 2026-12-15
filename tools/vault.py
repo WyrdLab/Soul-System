@@ -1684,7 +1684,7 @@ def lead_line(project):
         state = "its `.soul/handoff.md`"
     else:
         state = "its `.soul/handoff.md`, missing"
-    return ("This repo's plan and handoff cursor are kept by the lead repo {} ({})."
+    return ("This repo's plan and handoff file are kept by the lead repo {} ({})."
             .format(lead, state))
 
 

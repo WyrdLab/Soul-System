@@ -349,10 +349,10 @@ def text_report(rep):
     st = rep["stale"]
     if st:
         if st["updated"]:
-            lines.append("Updated {} is older than the cursor ({}): the plan may be "
+            lines.append("Updated {} is older than the handoff file ({}): the plan may be "
                          "stale".format(st["updated"], st["cursor"]))
         else:
-            lines.append("No Updated: date; the cursor is {}: the plan may be "
+            lines.append("No Updated: date; the handoff file is {}: the plan may be "
                          "stale".format(st["cursor"]))
     return lines
 

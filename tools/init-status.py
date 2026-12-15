@@ -1411,7 +1411,7 @@ def check_plan(c):
     # /soul-handoff asks the Body where it went.
     missing = "://" not in value and not os.path.exists(
         os.path.join(c["project"], os.path.expanduser(value)))
-    detail = ("The plan is kept outside Soul ({}); the cursor points there and Soul "
+    detail = ("The plan is kept outside Soul ({}); the handoff file points there and Soul "
               "never edits it.".format(value))
     if missing:
         detail += (" {} is not there: /soul-handoff asks where the plan went (record "
@@ -1432,11 +1432,11 @@ def check_lead(c):
     value = rec[0].strip()
     if value.lower() == "off":
         it = _item("lead", "none", "off", rec[1], "recorded",
-                   "This repo keeps its own plan and handoff cursor.")
+                   "This repo keeps its own plan and handoff file.")
         it["missing"] = False
         return it
     missing = not os.path.isdir(os.path.join(c["project"], os.path.expanduser(value)))
-    detail = ("This repo's plan and handoff cursor are kept by the lead repo {}; its own "
+    detail = ("This repo's plan and handoff file are kept by the lead repo {}; its own "
               "record keeps the entries about this repo.".format(value))
     if missing:
         detail += " {} is not there: record where the lead repo is, or off.".format(value)

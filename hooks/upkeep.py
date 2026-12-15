@@ -167,7 +167,7 @@ _STATUS_RE = re.compile(r"<status>\s*(\w+)\s*</status>")
 _STAMP_RE = re.compile(r"^\*\*Last distilled:\*\*\s*(\d{4}-\d{2}-\d{2})", re.M)
 _WHEN_RE = re.compile(r"^ID:[^\n]*\n[ \t]*WHEN:[ \t]*(\d{4}-\d{2}-\d{2})", re.M)
 _HELD_RE = re.compile(r"^mind-held-.*\.md$")
-_MARK = "[Soul upkeep · SOUL-A032]"
+_MARK = "[Soul upkeep]"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -526,15 +526,15 @@ def _write_state(path, value):
 
 def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
     """One line per due reason (already highest first), then the tail."""
-    lines = ["{} The handoff cursor ({}) needs upkeep:".format(_MARK, shown)]
+    lines = ["{} The handoff file ({}) needs updating:".format(_MARK, shown)]
     for kind, val in items:
         if kind == "background":
             names = ", ".join(d or tid for tid, d in val[:3])
             more = " and {} more".format(len(val) - 3) if len(val) > 3 else ""
             # v3.20.0 (SENSOR-BED): the cursor has a RUNNING field; "add a line" grew a
             # prose block that the next request added beside instead of replacing.
-            lines.append("- background work is running that the cursor does not mention: "
-                         "set the cursor's RUNNING field ({}{}).".format(names, more))
+            lines.append("- background work is running that the handoff file does not mention: "
+                         "set its RUNNING field ({}{}).".format(names, more))
         elif kind in ("compact", "growth"):
             what = ("a summary (compaction) happened since it was last written"
                     if kind == "compact" else
@@ -542,7 +542,7 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
                     .format(val // 1000))
             lines.append("- it is stale: {}. Refresh it with /soul-handoff.".format(what))
         elif kind == "length":
-            lines.append("- the cursor is {} lines: delete finished items and flush "
+            lines.append("- the handoff file is {} lines: delete finished items and flush "
                          "history to the witness log.".format(val))
         elif kind == "mind":
             lines.append("- the Mind is due: run /soul-distill ({} witness entries dated "

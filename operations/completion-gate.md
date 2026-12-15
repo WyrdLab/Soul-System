@@ -50,12 +50,15 @@ Each must change what happens or be skipped honestly.
 The reply leads with the ask or result; the gate lands **last, as one compact line** naming
 its anchor or the specific gap, expanding to a failing check only when a gap is real:
 
-`— Verify: clean (<anchor>)` or `— Verify: GAP → <specific>`
+`— Verified: <what ran>` or `— Not verified: <what is missing>`
 
-**A GAP on the primary artifact blocks.** If the gap sits on the thing the task exists to
+(The hook still reads the older form, `— Verify: clean (<anchor>)` / `— Verify: GAP →
+<specific>`, as the same verdicts.)
+
+**A gap on the primary artifact blocks.** If the gap sits on the thing the task exists to
 produce (code never compiled or run, a document never rendered, a measurement never
 executed), disclosure is NOT a permissible ending: obtain an executor, or stop and hand the
-gap to the Body as a blocking question. GAP remains a legitimate close only for
+gap to the Body as a blocking question. "Not verified" remains a legitimate close only for
 secondary/residual surfaces. (A019 — six honest "Verify: GAP" lines once shipped alongside
 code that did not compile; honesty about non-verification must change the outcome, not just
 the report.)

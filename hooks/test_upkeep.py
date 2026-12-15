@@ -432,7 +432,7 @@ class Upkeep(unittest.TestCase):
         self.add(user(), size(START), size(START + 210000, write=old), user(),
                  size(START + 220000))
         out = self.run_hook(cwd=inner)
-        self.assertIn("The handoff cursor ({}) needs upkeep".format(self.cursor),
+        self.assertIn("The handoff file ({}) needs updating".format(self.cursor),
                       out["reason"])
         with open(old, encoding="utf-8") as f:   # ignored, never deleted
             self.assertEqual(f.read(), "# Old inner cursor\n")
@@ -528,8 +528,8 @@ class Upkeep(unittest.TestCase):
         self.add(user(), size(START, write=self.cursor), *launch("a1", "Audit hooks"),
                  user(), size(START + 5000))
         out = self.run_hook()
-        self.assertIn("background work is running that the cursor does not mention: "
-                      "set the cursor's RUNNING field (Audit hooks)", out["reason"])
+        self.assertIn("background work is running that the handoff file does not mention: "
+                      "set its RUNNING field (Audit hooks)", out["reason"])
         self.assertNotIn("stale", out["reason"])
         self.add(user(), size(START + 6000))
         self.assertIsNone(self.run_hook())  # once per cursor write
@@ -543,7 +543,7 @@ class Upkeep(unittest.TestCase):
     def test_background_bash_blocks(self):
         self.add(user(), size(START, write=self.cursor), *launch("b1", "Full suite", bash=True),
                  size(START + 5000))
-        self.assertIn("set the cursor's RUNNING field (Full suite)", self.run_hook()["reason"])
+        self.assertIn("set its RUNNING field (Full suite)", self.run_hook()["reason"])
 
     def test_background_work_that_ended_is_silent(self):
         ends = {"notified": [notice("a1")],
@@ -587,7 +587,7 @@ class Upkeep(unittest.TestCase):
         self.add(size(START + 212000, write=self.cursor))
         self.assertIsNone(self.run_hook(active=True))  # never blocks there
         self.add(user(), *launch("a9", "Long audit", START + 214000), size(START + 215000))
-        self.assertIn("set the cursor's RUNNING field (Long audit)", self.run_hook()["reason"])
+        self.assertIn("set its RUNNING field (Long audit)", self.run_hook()["reason"])
 
     def test_one_notification_can_end_several_tasks(self):
         # Claude Code's resume summary lists every task that did not finish in one
@@ -610,7 +610,7 @@ class Upkeep(unittest.TestCase):
         self.long_cursor(151)
         self.add(user(), size(START, write=self.cursor), user(), size(START + 5000))
         out = self.run_hook()
-        self.assertIn("the cursor is 151 lines: delete finished items and flush history to "
+        self.assertIn("the handoff file is 151 lines: delete finished items and flush history to "
                       "the witness log", out["reason"])
         self.add(user(), size(START + 6000))
         self.assertIsNone(self.run_hook())
@@ -721,7 +721,7 @@ class Upkeep(unittest.TestCase):
                  size(START + 210000))
         reason = self.run_hook()["reason"]
         order = [reason.index(s) for s in ("background work is running", "it is stale",
-                                           "the cursor is 160 lines", "the Mind is due")]
+                                           "the handoff file is 160 lines", "the Mind is due")]
         self.assertEqual(order, sorted(order))
         self.assertEqual(reason.count('starts with "☀  "'), 1)
         self.assertEqual(reason.count("stays the answer"), 1)

@@ -1,6 +1,6 @@
 ---
 name: soul-restate
-description: Write the Body's own rough message back as what they meant — clear, in their voice, nothing added. For run-on thoughts, dictation, or a message with many parts. Use when the Body asks it of their own words, like "restate what I am saying", "how do you interpret this", "restate what I am asking for confirmation", or types /soul-restate. Not for rewording the AI's text. Never offer or run it unasked.
+description: Write the user's own rough message back as what they meant — clear, in their voice, nothing added. For run-on thoughts, dictation, or a message with many parts. Use when the user asks it of their own words, like "restate what I am saying", "how do you interpret this", "restate what I am asking for confirmation", or types /soul-restate. Not for rewording the AI's text. Never offer or run it unasked.
 ---
 
 # /soul-restate — what you meant, written clearly

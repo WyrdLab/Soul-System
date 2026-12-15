@@ -40,8 +40,9 @@ import sys
 DEFAULT_ROOT = os.path.expanduser("~/.claude/projects")
 
 # The gate's own banner. Matches the checklist text emitted by
-# hooks/pre-completion-verify.py::_checklist(); the middle dot is U+00B7.
-FIRE_MARKER = "[Soul gate · SOUL-F012]"
+# hooks/pre-completion-verify.py::_checklist() (its _GATE_MARKS); the middle dot is
+# U+00B7. Both marks: the old one is in every transcript written before the rename.
+FIRE_MARKERS = ("[Soul · before you finish]", "[Soul gate · SOUL-F012]")
 HOOK_FEEDBACK_PREFIX = "Stop hook feedback:"
 
 
@@ -94,7 +95,7 @@ def is_fire(rec):
     if message_of(rec).get("role") != "user":
         return False
     txt = raw_text(rec)
-    return HOOK_FEEDBACK_PREFIX in txt and FIRE_MARKER in txt
+    return HOOK_FEEDBACK_PREFIX in txt and any(m in txt for m in FIRE_MARKERS)
 
 
 def is_real_user_turn(rec):
@@ -199,7 +200,7 @@ def summarize(fires, label):
     print(f"  post-gate chars:    median {statistics.median(post):>8.0f}   mean {statistics.mean(post):>8.0f}")
     if ratios:
         print(f"  post/pre ratio:     median {statistics.median(ratios):>8.2f}   mean {statistics.mean(ratios):>8.2f}")
-    print(f"  total post chars:   {sum(post):,}  (~{sum(post)//4:,} tokens of Body-facing output)")
+    print(f"  total post chars:   {sum(post):,}  (~{sum(post)//4:,} tokens of user-facing output)")
     ended = [f for f in fires if f["ended_session"]]
     print(f"  ended the session:  {len(ended)} of {len(fires)}")
 

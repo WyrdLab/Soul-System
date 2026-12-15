@@ -1185,7 +1185,7 @@ def render(rep, kind, root):
                      f"git {kind} sends from {name}, {vis}:")
         lines += _bullets([f"{d} in {w}" + (f" → suggest {r}" if r else "")
                            for d, w, r in rep.names])
-        lines.append("The owner decides; names warn and never block (SOUL-175).")
+        lines.append("You decide: a private name only warns, it never blocks.")
     if rep.files:
         lines.append("Soul secret guard (warning): a private-name list is staged for commit — "
                      "it should stay out of git:")

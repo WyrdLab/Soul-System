@@ -1,6 +1,6 @@
 ---
 name: soul-next
-description: "Refresh the task tracker against the durable records, then present a tiered list of likely next options (now / next / later) and report what Mind upkeep ran or what waits for the Body. The forward-momentum guardrail — surfaces grounded next steps so the agent doesn't invent direction and the Body doesn't have to ask. Also use when the Body asks where the plan stands (\"where are we in the plan?\"): with a plan.md, the reply opens with tools/plan-status.py --summary."
+description: "Refresh the task tracker against the project's record, then present a tiered list of likely next options (now / next / later) and report what Mind upkeep ran or what waits for the user. It surfaces grounded next steps so the AI does not invent direction and the user does not have to ask. Also use when the user asks where the plan stands (\"where are we in the plan?\"): with a plan.md, the reply opens with tools/plan-status.py --summary."
 ---
 
 # /soul-next — refresh the tracker, show what's next

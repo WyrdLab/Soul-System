@@ -128,7 +128,7 @@ class CodexEvents(unittest.TestCase):
         code, out, err = self.stop()
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
-        self.assertIn("Verify the verifier", err)
+        self.assertIn("Did every check you rely on actually run?", err)
         event = json.loads((self.project / ".soul/events.jsonl").read_text())
         self.assertEqual(event["genaisessionid"], "session-a")
         self.assertEqual(event["type"], "soul.gate.completion.flagged")

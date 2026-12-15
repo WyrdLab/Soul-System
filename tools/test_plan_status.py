@@ -248,7 +248,7 @@ class PlanStatus(unittest.TestCase):
         rep = self.report(PLAN, "proj/.soul/plan.md")
         self.assertEqual(rep["stale"], {"updated": "2026-11-20", "cursor": "2026-11-25"})
         code, out, _ = self.run_tool(os.path.join(self.dir, "proj"))
-        self.assertIn("Updated 2026-11-20 is older than the cursor (2026-11-25): the plan "
+        self.assertIn("Updated 2026-11-20 is older than the handoff file (2026-11-25): the plan "
                       "may be stale", out)
         # Same day: not stale. A plan at the root reads the cursor in .soul/.
         self.write("# Handoff cursor — 2026-11-20\n", "flat/.soul/handoff.md")

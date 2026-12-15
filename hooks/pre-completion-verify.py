@@ -154,7 +154,11 @@ _VERDICT_RE = re.compile(
     r"^[ \t]*[—–-]{1,2}[ \t]*(?:verify:\s*(?P<clean>clean)|verify:\s*(?P<gap>gap)|(?P<not>not\s+verified)\s*:|(?P<ok>verified)\s*:)",
     re.IGNORECASE | re.MULTILINE,
 )
-_GATE_MARK = "[Soul gate · SOUL-F012]"
+_GATE_MARK = "[Soul · before you finish]"
+# The old mark, from before user-facing text dropped internal ids (blocker 7 of
+# docs/release-decision.md). Still read, so a checklist an older install wrote into the
+# transcript keeps its verdict. Fence: hooks/test_verdict.py.
+_GATE_MARKS = (_GATE_MARK, "[Soul gate · SOUL-F012]")
 _FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 _QUOTE_RE = re.compile(r"^[ \t]*>.*$", re.MULTILINE)
 
@@ -227,7 +231,7 @@ def _read_verdict(transcript_path: str, last_message=None):
     for i in range(len(records) - 1, -1, -1):
         text = " ".join(b.get("text", "") for b in _content(records[i])
                         if isinstance(b, dict) and b.get("type") == "text")
-        if (_GATE_MARK in text and records[i].get("isMeta")
+        if (any(m in text for m in _GATE_MARKS) and records[i].get("isMeta")
                 and (records[i].get("message") or {}).get("role") == "user"):
             mark = i
             break
@@ -584,28 +588,28 @@ def _checklist() -> str:
     # recitation is itself the F022 theater; the doctrine wants specifics, not
     # checkmarks, and "run in the open" is satisfied by a compact, anchored line.
     return (
-        "[Soul gate · SOUL-F012] Shipped + claimed complete this turn — fires at most "
-        f"once per {COOLDOWN_SECONDS // 60} min in this project.\n"
-        "Run ALL of these honestly before ending:\n"
-        "0. Verify the verifier: does the executor for each execution-based check EXIST "
-        "and RUN? (asserted-but-never-run gates — SOUL-156/A019)\n"
-        "1. Global invariant, not just local tests?\n"
-        "2. Absolute claims have a VALID external anchor — trusted why / wrong if?\n"
-        "   (anchor that merely EXISTS but is flawed = Coherent Falsehood — F028)\n"
-        "3. Outward reach done (field/standard/user)? (else Universe Collapse)\n"
-        "4. Visual artifact captured & inspected — RASTERIZE via the project's own lib + Read it (or screenshot via run/verify); 'not eyeballed' is NON-PASS. Split: (a) design-capture (headless) vs (b) target-tool render (may need Body) — name the residual (SOUL-F030/F031). "
-        "Rendered ≠ true: if the image backs a content claim, check it against its source "
-        "(the depicted system, a data channel, or a feature-toggled A/B) or name the gap (SOUL-F074).\n"
-        "5. Unfinished business marked (TODO/FIXME/DEBT/HACK)?\n"
-        "REPLY (Body-facing): lead with the ask / next step; place the gate LAST as ONE "
-        "compact line — `— Verify: clean (<anchor>)` or `— Verify: GAP → <specific>` "
-        "(plain-register wording is equally valid: `— Verified: <what ran>` / "
-        "`— Not verified: <what's missing>`). "
-        "A GAP on the PRIMARY artifact (the thing the task exists to produce — code never "
-        "compiled/run, a doc never rendered, a measurement never executed) BLOCKS: obtain "
-        "an executor or stop and hand the Body the gap as a blocking question (A019). "
-        "Expand to the failing check(s) only when a gap is real; do not recite passing "
-        "checks. Full form: operations/completion-gate.md."
+        "[Soul · before you finish] This turn says work is done. (Shown at most once "
+        f"per {COOLDOWN_SECONDS // 60} min in this project.)\n"
+        "Check each of these honestly before ending:\n"
+        "0. Did every check you rely on actually run? A test or script that exists but "
+        "never ran proves nothing.\n"
+        "1. Does it hold for the whole system, not only for the tests you touched?\n"
+        "2. Does every absolute claim rest on a source outside your own work? Say why you "
+        "trust it and what would prove it wrong. A source that exists but is flawed does "
+        "not count.\n"
+        "3. Where it matters, did you check against the world outside the project: the "
+        "field, a standard, the user?\n"
+        "4. If there is something to look at (a page, a chart, a render), did you produce "
+        "it and look at it? Not looked at is not passed. Say what only the user's own tool "
+        "can show. A picture is not proof of what it shows: check it against its source, "
+        "or name the gap.\n"
+        "5. Is unfinished work marked (TODO, FIXME)?\n"
+        "In your reply to the user: lead with the answer or the next step, and end with "
+        "ONE line: `— Verified: <what ran>` or `— Not verified: <what is missing>`. If the "
+        "main thing the task exists to produce was never run (code never run, a document "
+        "never rendered, a measurement never taken), that blocks: run it, or stop and ask "
+        "the user. Go into detail only on a real gap; do not list the checks that passed. "
+        "Details: operations/completion-gate.md."
     )
 
 

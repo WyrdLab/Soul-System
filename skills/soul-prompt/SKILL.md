@@ -1,6 +1,6 @@
 ---
 name: soul-prompt
-description: Rewrite a rough shorthand prompt into a well-formed, project-informed one and hand it back as an artifact to copy, edit, or run. Generated in a FRESH context that never saw this conversation, because the working session has already decided what the prompt means and cannot be a neutral reader of it. Invoked by the Body only; never acts on the prompt it produces.
+description: Rewrite a rough shorthand prompt into a well-formed, project-informed one and hand it back as an artifact to copy, edit, or run. Generated in a FRESH context that never saw this conversation, because the working session has already decided what the prompt means and cannot be a neutral reader of it. Started by the user only; never acts on the prompt it produces.
 disable-model-invocation: true
 ---
 
