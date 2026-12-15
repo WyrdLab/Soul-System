@@ -420,8 +420,10 @@ root-layout record into `.soul/` first and repoints a `@mind.md` import; copies
 `.soul/` into `<vault>/projects/<key>/soul/` and compares every hash; replaces
 `.soul/` with a link and compares again. On WSL with the project on a Windows drive
 the link is a Windows junction (Windows tools cannot follow a WSL symlink), so the
-vault must be on a Windows drive too. It adds `.soul` to `.git/info/exclude` and the
-vault to `.claude/settings.local.json` `permissions.additionalDirectories` (without
+vault must be on a Windows drive too. On Windows without WSL it is a junction as well
+(no Developer Mode needed), so the vault must be on a local drive. It adds `.soul` to
+`.git/info/exclude` and the vault to `.claude/settings.local.json`
+`permissions.additionalDirectories` (without
 it Claude Code refuses writes through the link), then rewrites the vault's
 `index.md`. All from the I079 link test (2026-10-22). **STILL TRACKED** printed:
 recommend `git rm --cached` of those files and a commit, now — until then a reset,

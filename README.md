@@ -20,6 +20,11 @@ work but is untested. Windows without WSL also needs
 [python.org](https://www.python.org/downloads/) with *Add python.exe to PATH* ticked: the
 `python3` that Windows comes with is only a link to the Microsoft Store.
 
+On Windows without WSL, a record kept in a vault is reached through a junction (a
+folder link Windows makes without Developer Mode). Never run `robocopy /MIR` onto a
+project that has one: it deletes the vault's files through the link. Before a big
+cleanup, run `/soul-handoff` or sync the vault first.
+
 In Claude Code:
 
 ```

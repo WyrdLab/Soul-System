@@ -417,9 +417,9 @@ def read_answers(project):
 
 def _write_answers(project, lines):
     soul = os.path.join(project, ".soul")
-    if os.path.islink(soul) and not os.path.exists(soul):
+    if vaultlib.is_link(soul) and not os.path.exists(soul):
         raise InitError(".soul is a broken link ({}) — fix it first (`vault.py check`); "
-                        "nothing written".format(os.readlink(soul)))
+                        "nothing written".format(vaultlib.link_target(soul)))
     os.makedirs(soul, exist_ok=True)  # a link to a folder passes: written through it
     path = answers_path(project)
     if not os.path.lexists(path):
@@ -571,10 +571,10 @@ def keep_notes(project):
     if any(rulescopy.is_source_repo(x) for x in places):
         raise InitError("this is the Soul System's own repo; it keeps its own record. "
                         "Nothing written.")
-    if os.path.islink(soul):
+    if vaultlib.is_link(soul):
         raise InitError("{} ({}). Nothing written; /soul-init says what to do.".format(
             ".soul is a link" if os.path.exists(soul) else ".soul is a broken link",
-            os.readlink(soul)))
+            vaultlib.link_target(soul)))
     if read_answers(project)[1].get("mode", ("",))[0] == "notes":
         print("this project already keeps notes ({}); nothing written".format(settings))
         return 0
@@ -584,7 +584,7 @@ def keep_notes(project):
                             "here.".format(place))
     for place in places:
         signs = soul_signs(place)
-        if signs or os.path.islink(os.path.join(place, ".soul")):
+        if signs or vaultlib.is_link(os.path.join(place, ".soul")):
             raise InitError("{} already uses Soul ({}). Nothing written.".format(
                 "this project" if place == places[0] else place, ", ".join(signs) or ".soul"))
     held = vaultlib.check(project)
@@ -728,7 +728,7 @@ def gather(project):
     c["home"] = _home(project, old, c["imports"])
     # A sidecar link (vault.py link --sidecar): only .soul/ is in the vault; the record
     # stays at the project root, so its state is read there as if nothing were linked.
-    c["sidecar"] = (os.path.islink(os.path.join(project, ".soul"))
+    c["sidecar"] = (vaultlib.is_link(os.path.join(project, ".soul"))
                     and vaultlib.check(project)["sidecar"])
     v = vaultlib.registered_vault()
     c["where"] = 1 if not v else (0 if vaultlib.is_vault(v) else 3)
@@ -785,7 +785,7 @@ def check_settings(c):
         it["notice"] = True
         return it
     path = os.path.join(p, vaultlib.OLD_SETTINGS)
-    where = ("it is in your vault" if os.path.islink(os.path.join(p, ".soul"))
+    where = ("it is in your vault" if vaultlib.is_link(os.path.join(p, ".soul"))
              else rulescopy.TRACKED[rulescopy.tracked(p, path)])
     return _item("settings", "repair", "init.md", None, "inferred",
                  "Your saved answers are in .soul/init.md, a name Soul no longer uses for new "
@@ -834,9 +834,9 @@ def _vault_holds(c, target):
 
 def check_vault_link(c):
     soul = os.path.join(c["project"], ".soul")
-    if not os.path.islink(soul) and c["where"] == 1:
+    if not vaultlib.is_link(soul) and c["where"] == 1:
         return None
-    if c["where"] == 3 and not os.path.islink(soul):
+    if c["where"] == 3 and not vaultlib.is_link(soul):
         return _item("vault-link", "stop", detail="This machine names a vault at {} but it is "
                      "not there — clone the vault to that path first; do not scaffold a "
                      "record (skill: vault-link).".format(c["vault_named"]))
@@ -874,7 +874,7 @@ def check_sidecar(c):
     here with no record for the project. Anything else is a different move, or none."""
     p = c["project"]
     soul = os.path.join(p, ".soul")
-    if os.path.islink(soul) or not os.path.isdir(soul) or c["where"] != 0 or not c["git"]:
+    if vaultlib.is_link(soul) or not os.path.isdir(soul) or c["where"] != 0 or not c["git"]:
         return None
     if vaultlib.check(p)["vault_has"] or vaultlib._holds_record(soul):
         return None
@@ -904,7 +904,7 @@ def _record_state(c):
     stores = c["stores"]
     if c["sidecar"]:  # git refuses paths through the link, so only the root stores count
         stores = [s for s in stores if not s.startswith(".soul" + os.sep)]
-    elif os.path.islink(os.path.join(p, ".soul")):
+    elif vaultlib.is_link(os.path.join(p, ".soul")):
         return "linked"
     if not stores:
         return "empty"
@@ -1229,7 +1229,7 @@ def _eol_need(f):
 def _vault_top(c):
     """The git top of the vault `.soul` links into, when it is a repo other than this one."""
     soul = os.path.join(c["project"], ".soul")
-    if not os.path.islink(soul) or not os.path.isdir(soul):
+    if not vaultlib.is_link(soul) or not os.path.isdir(soul):
         return None
     top = _git(os.path.realpath(soul), "rev-parse", "--show-toplevel")
     if not top or (c["top"] and os.path.realpath(top) == os.path.realpath(c["top"])):

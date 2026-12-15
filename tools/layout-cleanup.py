@@ -38,6 +38,7 @@ import datetime
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from urllib.parse import unquote
@@ -156,6 +157,21 @@ def classify(relpath, home=None):
     return None
 
 
+# Copied verbatim from tools/vault.py (this script must run as a lone copy);
+# tools/test_junction.py fails if the copies differ.
+def is_link(path):
+    """True for a symlink or a Windows directory junction. On native Windows
+    os.path.islink is False for a junction and os.walk goes into one: a walk that
+    deleted files deleted the vault's files through it (measured 2026-12-14)."""
+    if os.path.islink(path):
+        return True
+    try:
+        tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+    except (OSError, ValueError):
+        return False
+    return tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+
+
 def safe(project, relpath):
     """True when `relpath` stays inside the project with no symlink on the way. A
     symlink named like a plan would otherwise be moved, or written THROUGH by a link
@@ -165,7 +181,7 @@ def safe(project, relpath):
     cur = project
     for part in relpath.split("/"):
         cur = os.path.join(cur, part)
-        if os.path.islink(cur):
+        if is_link(cur):
             return False
     real = os.path.realpath(os.path.join(project, relpath))
     return real == project or real.startswith(project + os.sep)
@@ -173,11 +189,11 @@ def safe(project, relpath):
 
 def walk_files(project, top):
     base = os.path.join(project, top)
-    if os.path.islink(base):
+    if is_link(base):
         return
     for dirpath, dirs, files in os.walk(base):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")
-                         and not os.path.islink(os.path.join(dirpath, d))
+                         and not is_link(os.path.join(dirpath, d))
                          and rel(project, os.path.join(dirpath, d)) != "docs/adr")
         for f in sorted(files):
             if not os.path.islink(os.path.join(dirpath, f)):
@@ -218,10 +234,10 @@ def scan(project):
             if hit:
                 found.append((p, "file") + hit)
     soul = os.path.join(project, ".soul")
-    if os.path.isdir(soul) and not os.path.islink(soul):
+    if os.path.isdir(soul) and not is_link(soul):
         for name in sorted(os.listdir(soul)):
             full = os.path.join(soul, name)
-            if is_store(".soul/" + name, home) or os.path.islink(full):
+            if is_store(".soul/" + name, home) or is_link(full):
                 continue
             if os.path.isdir(full):
                 found.append((".soul/" + name, "dir", "old-soul-files",
@@ -352,7 +368,7 @@ def link_fixes(project, moves):
     out, warnings = [], []
     for dirpath, dirs, files in os.walk(project):
         dirs[:] = sorted(d for d in dirs if d not in LINK_SKIP_DIRS
-                         and not os.path.islink(os.path.join(dirpath, d)))
+                         and not is_link(os.path.join(dirpath, d)))
         for f in sorted(files):
             if not f.lower().endswith(".md"):
                 continue

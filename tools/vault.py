@@ -67,7 +67,11 @@ What the link test (2026-10-22, I079 LINK TEST) made non-negotiable, each kept b
 - On WSL with the project on a Windows drive the link is a junction (`mklink /J`):
   Windows tools cannot follow a WSL-made symlink. WSL sees a junction as a symlink
   whose target reads back as the /mnt path, and unlink removes only the link.
-  So the vault must be on a Windows drive too.
+  So the vault must be on a Windows drive too. On native Windows the link is a
+  junction as well: it needs no privilege, where a symlink needs Developer Mode
+  (measured 2026-12-14). Windows Python does not call a junction a link
+  (os.path.islink is False, and os.walk goes into it), so every link test here goes
+  through `is_link` and every read of a target through `link_target`.
 - Claude Code refuses writes through the link until the vault is listed in
   `.claude/settings.local.json` `permissions.additionalDirectories`.
 - A broken link turns the gate off and git stays quiet, so `check` and the
@@ -85,6 +89,7 @@ import os
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -103,6 +108,31 @@ KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 class VaultError(Exception):
     pass
+
+
+# Copied verbatim into tools/layout-cleanup.py and tools/migrate.py, which must run as
+# a lone copy and cannot import this file; tools/test_junction.py fails if they differ.
+def is_link(path):
+    """True for a symlink or a Windows directory junction. On native Windows
+    os.path.islink is False for a junction and os.walk goes into one: a walk that
+    deleted files deleted the vault's files through it (measured 2026-12-14)."""
+    if os.path.islink(path):
+        return True
+    try:
+        tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+    except (OSError, ValueError):
+        return False
+    return tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+
+
+def link_target(path):
+    r"""os.readlink without the \\?\ prefix Windows puts on a junction's target."""
+    target = os.readlink(path)
+    if target.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + target[8:]
+    if target.startswith("\\\\?\\"):
+        return target[4:]
+    return target
 
 
 class VaultLocked(VaultError):
@@ -327,7 +357,7 @@ def _has_local(project):
 
 def _real_soul(project):
     soul = os.path.join(project, ".soul")
-    return os.path.isdir(soul) and not os.path.islink(soul)
+    return os.path.isdir(soul) and not is_link(soul)
 
 
 EVENT_LOG = "events.jsonl"
@@ -434,10 +464,12 @@ def _tree_hashes(root):
         for name in dirnames + filenames:
             p = os.path.join(dirpath, name)
             rel = os.path.relpath(p, root)
-            if os.path.islink(p):
-                out[rel] = "link:" + os.readlink(p)
+            if is_link(p):
+                out[rel] = "link:" + link_target(p)
             elif os.path.isfile(p):
                 out[rel] = _file_hash(p)
+        # A junction is hashed as a link, never walked into (os.walk would on Windows).
+        dirnames[:] = [d for d in dirnames if not is_link(os.path.join(dirpath, d))]
     return out
 
 
@@ -463,7 +495,11 @@ def _on_windows_drive(path):
 
 
 def link_kind(project, vault):
-    """'junction' or 'symlink'; raises when Windows tools could not reach the vault."""
+    """'junction' or 'symlink'; raises when Windows tools could not reach the vault.
+    Native Windows takes a junction: a symlink there needs Developer Mode (WinError
+    1314), a junction no privilege at all (measured 2026-12-14)."""
+    if os.name == "nt":
+        return "junction"
     if _is_wsl() and _on_windows_drive(project):
         if not _on_windows_drive(vault):
             raise VaultError("the project is on a Windows drive but the vault ({}) is not — "
@@ -474,21 +510,23 @@ def link_kind(project, vault):
 
 
 def _make_link(kind, link, target):
-    if kind == "symlink":
-        try:
-            os.symlink(target, link)
-        except OSError as exc:
-            if getattr(exc, "winerror", None) != 1314:  # 1314: privilege not held
-                raise
-            raise VaultError("Windows did not allow the link to the vault. Turn on Developer Mode "
-                             "(Settings, search for \"developer\"), then try again, or keep the "
-                             "record in the project")
+    if kind == "symlink":  # never on native Windows: link_kind gives it a junction
+        os.symlink(target, link)
+        return
+    if os.name == "nt":  # native paths already
+        r = subprocess.run(["cmd.exe", "/c", "mklink", "/J", link, target],
+                           capture_output=True, text=True, errors="replace",
+                           cwd=os.path.dirname(link))
+        if r.returncode != 0 or not is_link(link):
+            raise VaultError("Windows could not make the link to the vault (mklink /J: {}). "
+                             "A junction cannot point to a network drive: the vault must be "
+                             "on a local drive".format((r.stdout + r.stderr).strip()))
         return
     win = lambda p: subprocess.run(["wslpath", "-w", p], capture_output=True,
                                    text=True, check=True).stdout.strip()
     r = subprocess.run(["cmd.exe", "/c", "mklink", "/J", win(link), win(target)],
                        capture_output=True, text=True, cwd=os.path.dirname(link))
-    if r.returncode != 0 or not os.path.islink(link):
+    if r.returncode != 0 or not is_link(link):
         raise VaultError("mklink /J failed: " + (r.stdout + r.stderr).strip())
 
 
@@ -627,7 +665,7 @@ def _also_paths(project, paths, keeps_root=False):
             raise no("reached through a link")
         if not os.path.lexists(full):
             raise no("no such file or folder")
-        if os.path.islink(full):
+        if is_link(full):
             raise no("a link")
         if os.path.lexists(full + PARK):
             raise no("{} is left from an interrupted move — compare and remove it by hand"
@@ -637,7 +675,7 @@ def _also_paths(project, paths, keeps_root=False):
                 if n == ".git":
                     raise no("holds a nested .git ({})".format(
                         os.path.relpath(os.path.join(dirpath, n), project)))
-                if os.path.islink(os.path.join(dirpath, n)):
+                if is_link(os.path.join(dirpath, n)):
                     raise no("holds a link ({})".format(
                         os.path.relpath(os.path.join(dirpath, n), project)))
         try:
@@ -655,15 +693,15 @@ def _also_paths(project, paths, keeps_root=False):
 
 def _path_hashes(path):
     """{relative path: hash} for a file, a link or a folder (a file's key is '')."""
-    if os.path.islink(path):
-        return {"": "link:" + os.readlink(path)}
+    if is_link(path):
+        return {"": "link:" + link_target(path)}
     if os.path.isfile(path):
         return {"": _file_hash(path)}
     return _tree_hashes(path)
 
 
 def _remove(path):
-    if os.path.isdir(path) and not os.path.islink(path):
+    if os.path.isdir(path) and not is_link(path):
         shutil.rmtree(path)
     elif os.path.lexists(path):
         os.remove(path)
@@ -801,8 +839,8 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
     if clash:
         raise VaultError("vault project {!r} belongs to another repo ({}) — choose another "
                          "key; nothing changed".format(key, clash))
-    if os.path.islink(soul):
-        current = os.readlink(soul)
+    if is_link(soul):
+        current = link_target(soul)
         if os.path.realpath(soul) == os.path.realpath(target) and os.path.isdir(target):
             print("already linked: .soul → {}".format(target))
             mode = "linked"
@@ -885,7 +923,7 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
                     raise VaultError("the record read through the link did not match — "
                                      "rolled back; .soul/ untouched")
             except BaseException:
-                if os.path.islink(soul):
+                if is_link(soul):
                     os.unlink(soul)
                 os.rename(parked, soul)
                 shutil.rmtree(target, ignore_errors=True)
@@ -1081,7 +1119,7 @@ def _vault_git(vault, *args):
 def _sync_target(project):
     """(vault, key) from a working `.soul` link: <vault>/projects/<key>/soul."""
     soul = os.path.join(os.path.realpath(project), ".soul")
-    if not (os.path.islink(soul) and os.path.isdir(soul)):
+    if not (is_link(soul) and os.path.isdir(soul)):
         raise VaultError(".soul is not a working link into a vault — nothing to sync "
                          "(`check` says why)")
     home = os.path.dirname(os.path.realpath(soul))
@@ -1097,7 +1135,7 @@ def linked_vault(project):
     vault.md at <vault>), or None. It need not be the machine's default vault, so
     confine.py and dispatch.py hide this one from workers as well (SOUL-I092)."""
     soul = os.path.join(project, ".soul")
-    if not os.path.islink(soul):
+    if not is_link(soul):
         return None
     target = os.path.realpath(soul)
     vault = os.path.dirname(os.path.dirname(os.path.dirname(target)))
@@ -1394,8 +1432,8 @@ def check(project):
     in the vault; the record stays at the project root)."""
     project = os.path.realpath(project)
     soul = os.path.join(project, ".soul")
-    if os.path.islink(soul):
-        target = os.readlink(soul)
+    if is_link(soul):
+        target = link_target(soul)
         if not os.path.isabs(target):
             target = os.path.normpath(os.path.join(project, target))
         state = "linked" if os.path.isdir(soul) else "broken"
@@ -1454,7 +1492,7 @@ def _session_project(cwd):
     does not stop the walk up: the gate writes it in whatever folder a session runs in
     (review of v3.20.0). git runs only when the cwd is not a top level itself, and a
     missing git means the cwd: the hook stays silent where it was."""
-    if os.path.islink(os.path.join(cwd, ".soul")) or _second_record(cwd):
+    if is_link(os.path.join(cwd, ".soul")) or _second_record(cwd):
         return cwd
     if os.path.lexists(os.path.join(cwd, ".git")):
         return cwd

@@ -68,6 +68,11 @@ the issue".
   (`mklink /J`). Windows tools could not follow a WSL-made symlink ("The file
   cannot be accessed by the system"); a junction worked from both sides. So the
   vault must be on a Windows drive too.
+  2026-12-14: on native Windows the link is a junction too. Measured on Windows 11
+  with Python 3.8 and 3.13: a junction needs no privilege, where a symlink needs
+  Developer Mode; Windows Python does not call a junction a link
+  (`os.path.islink` is False) and `os.walk` goes into one, so the tools test for
+  one with `vault.py`'s `is_link`.
 - **The vault must be listed in `.claude/settings.local.json`
   `permissions.additionalDirectories`.** Without it, Claude Code refused writes
   through the link ("outside the allowed working directories").
