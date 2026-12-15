@@ -1803,9 +1803,31 @@ def push_every_ref(command):
 # The session's env file is shell code, so PowerShell never runs it and git there has no
 # Soul hooks: a commit with a private name went through unchecked (2026-12-14, Windows 11).
 # This hook itself needs Git's shell, so where it runs the Bash tool is there too.
-_PS_GIT = re.compile(r"\bgit(?:\.exe)?\b[^\n;|]*\s(?:commit|push|am)\b", re.IGNORECASE)
+# git's first word after its own options, as in _BYPASS: `git log --grep commit` and
+# `git stash push` pass (review, 2026-12-14). A backtick at a line end continues the line.
+_PS_GIT = re.compile(r"\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+"
+                     r"(?:commit|push|am)\b", re.IGNORECASE)
 POWERSHELL_LINE = ("Soul secret guard: it cannot check git commits and pushes made in PowerShell. "
                    "Run the same git command in the Bash tool.")
+
+
+def _powershell_refusal(data, gate):
+    """POWERSHELL_LINE for a git commit, push or am typed in PowerShell where the folder it
+    runs in, or the one the session started in, is a Soul project with the guard on: a
+    `git -C <project>` or a `cd` inside the command reaches the project from elsewhere
+    (review, 2026-12-14)."""
+    command = (data.get("tool_input") or {}).get("command") or ""
+    if not _PS_GIT.search(re.sub(r"`\r?\n", " ", command)):
+        return None
+    start = os.environ.get("CLAUDE_PROJECT_DIR")
+    if start and os.path.isdir(start) and session_folder_off(start, gate)[1]:
+        return None  # a session that starts where the guard is off is checked nowhere
+    for where in (data.get("cwd"), os.environ.get("CLAUDE_PROJECT_DIR")):
+        if isinstance(where, str) and os.path.isdir(where):
+            folder, off = session_folder_off(where, gate)
+            if folder is not None and not off:
+                return POWERSHELL_LINE
+    return None
 
 
 def pre_tool_use(data, data_dir=None, event="PreToolUse"):
@@ -1818,6 +1840,11 @@ def pre_tool_use(data, data_dir=None, event="PreToolUse"):
     (CLAUDE_PROJECT_DIR): that session was never armed."""
     if data.get("tool_name") not in (None, "Bash", "PowerShell"):
         return None
+    if data.get("tool_name") == "PowerShell":
+        refused = _powershell_refusal(data, _gate())
+        return refused and {"systemMessage": refused, "hookSpecificOutput": {
+            "hookEventName": event, "additionalContext": refused,
+            "permissionDecision": "deny", "permissionDecisionReason": refused}}
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not os.path.isdir(cwd):
         return None
@@ -1831,8 +1858,6 @@ def pre_tool_use(data, data_dir=None, event="PreToolUse"):
         return None
     command = (data.get("tool_input") or {}).get("command")
     refused = push_every_ref(command)
-    if not refused and data.get("tool_name") == "PowerShell" and _PS_GIT.search(command or ""):
-        refused = POWERSHELL_LINE
     lines = []
     try:
         _, note = ensure_installed(data_dir)

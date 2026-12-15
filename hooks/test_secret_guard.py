@@ -255,8 +255,8 @@ def session_start(E, cwd, session="s1", envfile=None, **envkw):
     return r
 
 
-def pretool(E, cwd, command, **envkw):
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
+def pretool(E, cwd, command, tool="Bash", **envkw):
+    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": cwd,
                "session_id": "s1", "tool_input": {"command": command}}
     r = subprocess.run([sys.executable, "-B", HOOK], input=json.dumps(payload),
                        capture_output=True, text=True, env=E.env(**envkw))
@@ -320,6 +320,10 @@ def guard_off(E, tmp, r1, check):
               f"OFF: {cmd!r} drew a notice in a session that started in an off project")
         check(pretool(E, r1, cmd, CLAUDE_PROJECT_DIR=r1) is not None,
               f"OFF control: {cmd!r} drew nothing in a session that started in a guarded project")
+    check(pretool(E, roff, "git commit -m x", tool="PowerShell") is None,
+          "OFF: a PowerShell commit was refused in an off project")
+    check(pretool(E, r1, "git commit -m x", tool="PowerShell", CLAUDE_PROJECT_DIR=roff) is None,
+          "OFF: a PowerShell commit was refused in a session that started in an off project")
 
     # An armed session commits into it: not checked, said once, the repo's own hook runs.
     log = os.path.join(tmp, "off-hook.log")
@@ -736,6 +740,24 @@ def main():
         check(fast, "PUSH-ALL: `git` + 200 `--x` options + `status` was not decided under 0.5 s")
         check(pretool(E, plain_dir, "git push --tags") is None,
               "SCOPE: a push of every tag was refused outside a Soul project")
+
+        # PowerShell never runs the env file, so git there has no Soul hooks: a commit, push
+        # or am is sent to the Bash tool, also when it reaches the project from elsewhere.
+        def ps(cwd, cmd, **kw):
+            out = pretool(E, cwd, cmd, tool="PowerShell", **kw)
+            return out and out["hookSpecificOutput"].get("permissionDecision")
+        for form in ("git commit -am two", "git.exe push origin main", "git -C x commit -m y",
+                     "git -c user.name=a commit -m y", "cd sub; git am < p.mbox",
+                     "git `\n  commit -m y", "Write-Output x; git push"):
+            check(ps(r1, form) == "deny", f"POWERSHELL: {form!r} was not refused")
+        check(ps(plain_dir, "git -C r1 commit -m y", CLAUDE_PROJECT_DIR=r1) == "deny",
+              "POWERSHELL: a commit from another folder in a session started in a Soul project passed")
+        for form in ("git log --grep commit", "git stash push -m wip", "git help commit",
+                     "git config push.default simple", "git add commit.md", "git status && echo push",
+                     "git checkout push-fix", "Get-ChildItem .git/hooks/commit-msg"):
+            check(ps(r1, form) is None, f"POWERSHELL: {form!r} was refused")
+        check(ps(plain_dir, "git commit -m y") is None,
+              "POWERSHELL: a commit outside any Soul project was refused")
 
         # 5. Push: an unpushed credential commit (made by hand, outside the session) is blocked;
         # the remote is unchanged; the repo's own pre-push (fake git-lfs) never runs for it.

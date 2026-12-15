@@ -1056,6 +1056,11 @@ def check_hand_hooks(c):
             foreign.append("{} is held by {}, so hand {} are not checked at that step.".format(
                 h, who, "pushes" if h == "pre-push" else "commits"))
     held = (" " + " ".join(foreign)) if foreign else ""
+    if os.name == "nt" and not soul:
+        # The hook runs `python3`, the Store placeholder there; checked before a recorded yes,
+        # which a record cloned from Linux can carry (review, 2026-12-14).
+        return _item("hand-hooks", detail="Checking commits you make yourself is not available "
+                     "on Windows without WSL." + held)
     rec = c["answers"].get("hand-hooks")
     if rec and rec[0] == "no":
         return _recorded("hand-hooks", rec, detail="You chose not to check hand commits." + held)
@@ -1082,9 +1087,6 @@ def check_hand_hooks(c):
                      "Soul hooks in {}: {}.".format(d, ", ".join(soul) or "none") + held)
     if not free:
         return _item("hand-hooks", detail="Every hook slot is taken by another tool." + held)
-    if os.name == "nt":  # the hook runs `python3`, which is the Store placeholder there
-        return _item("hand-hooks", detail="Checking commits you make yourself is not available "
-                     "on Windows without WSL." + held)
     return _item("hand-hooks", "ask", detail="No Soul hooks in {}; commits made by hand are "
                  "not checked.".format(d) + held)
 

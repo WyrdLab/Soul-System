@@ -489,8 +489,9 @@ yet renamed). It turns off the guard and nothing else (the owner's ruling, 2026-
     `git push backup` then sends them;
   - a git alias, or a built-up command (`cmd=git; $cmd push --tags`).
 - git run in Claude Code's PowerShell tool: PowerShell never runs the env file, so git there
-  has no Soul hooks. The guard refuses a `git commit`, `push` or `am` typed there and names the
-  Bash tool instead. A git alias, or a script that runs git, still gets past it.
+  has no Soul hooks. The guard refuses a `git commit`, `push` or `am` typed there, when the
+  folder it runs in or the session's start folder is a Soul project, and names the Bash tool
+  instead. A git alias, or a script that runs git, still gets past it.
 - Commits you make yourself on Windows without WSL: `/soul-init` does not offer the
   hand-commit hooks there. The guard itself works there inside AI sessions, with Git for
   Windows and a real Python (run 2026-12-14 on Windows 11, Claude Code 2.1.270: it armed and
