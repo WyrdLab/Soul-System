@@ -44,7 +44,7 @@ was safe because a false hit cost nothing. This refusal's false hit blocks a
 command, which is why it matches only `git` at a command position and its reason
 names the way out (`_PUSH_AT_COMMAND`, `_shell_text`).
 
-FENCE — names WARN, they never block. SOUL-175 recorded the Body declining a
+FENCE — names WARN, they never block. SOUL-175 recorded Soul's owner declining a
 mechanical forbidden-strings guard in favour of review; that ruling stands for
 names. Only credentials (gitleaks) block, and only the OWNER clears a credential
 false positive, by approving a `.gitleaksignore` entry. Inline `gitleaks:allow`
@@ -651,8 +651,8 @@ def is_public(root, url, rep=None):
 def names_apply(root, url, rep):
     """Whether this repo's text is checked for names: when it may be public (is_public).
     A Soul vault holds the owner's private names by nature, so there it is checked only
-    when gh says PUBLIC; not known to be public, a vault commit or push is quiet (the
-    Body, SOUL-243: "quiet private-name warnings in the vault"; a verified-public vault
+    when gh says PUBLIC; not known to be public, a vault commit or push is quiet (Soul's
+    owner, SOUL-243: "quiet private-name warnings in the vault"; a verified-public vault
     still warns, the main session's call). A vault is recognised by is_soul_vault, the
     same marker as tools/vault.py is_vault plus projects/."""
     return is_public(root, url, rep) and (not is_soul_vault(root) or rep.visibility == "PUBLIC")

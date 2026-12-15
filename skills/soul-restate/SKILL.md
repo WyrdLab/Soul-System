@@ -5,7 +5,7 @@ description: Write the user's own rough message back as what they meant — clea
 
 # /soul-restate — what you meant, written clearly
 
-The Body wrote or dictated something rough. Work out what they were trying to say and
+The user wrote or dictated something rough. Work out what they were trying to say and
 write that, the way they would have with more time. They will check it, and may paste it
 somewhere else.
 

@@ -10,7 +10,7 @@ in the same command); those exact forms are here and must BLOCK, because git —
 a parser — now runs the check. A credential must block before the repo's own hook
 runs; the repo's own hooks (git-lfs pre-push) must still run with the same
 arguments and input, and their exit status must stand. A private name must WARN
-and never block — SOUL-175 recorded the Body declining a mechanical
+and never block — SOUL-175 recorded Soul's owner declining a mechanical
 forbidden-strings guard. A credential may get through only VISIBLY (SOUL-178/185:
 the by-hand scan missed twice): each unchecked path must say NOT checked. A
 NAME-MAP name must never be printed (SOUL-169/175). Leaks this answers: SOUL-151
@@ -1133,7 +1133,7 @@ def main():
 
         # 23b. A Soul vault is in scope from a session in another folder: a credential is
         # blocked (I079). A listed name is NOT warned there unless gh says the vault is
-        # PUBLIC: it holds those names by nature (the Body, SOUL-243: "quiet private-name
+        # PUBLIC: it holds those names by nature (Soul's owner, SOUL-243: "quiet private-name
         # warnings in the vault"). A non-GitHub remote: visibility unknown, as for most vaults.
         rv = make_repo(tmp, "rv", soul=False, origin="https://git.example.net/me/vault.git")
         write(rv, "vault.md", "\ufeff# My renamed vault\n")  # scoped on structure, not title

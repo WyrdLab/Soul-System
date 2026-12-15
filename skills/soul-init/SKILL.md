@@ -55,7 +55,7 @@ it: session start corrects the path after an update (`tools/rules-copy.py`, the 
 choice). In the hook script, `<root>` means the root this guard chose.
 
 **VERIFY before writing:** the root must contain `operations/CLAUDE.md` (resolve
-symlinks first, e.g. `realpath`). If it does not, say so and ask the Body where the
+symlinks first, e.g. `realpath`). If it does not, say so and ask the user where the
 Soul System lives.
 
 **The rules are a copy in the project** ([ADR 0002](../../docs/adr/0002-rules-copy.md)):
@@ -269,7 +269,7 @@ or to report a problem. The tool calls already show the work.
      in its `extraKnownMarketplaces` entry in a settings file — say "turn on updates:
      `/plugin` → Marketplaces → <its name> → enable auto-update" (off by default
      outside Anthropic's marketplaces; a plugin cannot set it). Under Codex say
-     nothing: its CLI refreshes Git marketplaces at start. The Body asked for this
+     nothing: its CLI refreshes Git marketplaces at start. Soul's owner asked for this
      line, 2026-12-07: the owner turns updates on, Soul only says how.
 
    **The outside-files dialog goes in the bottom line on the run after which a Mind is
@@ -452,11 +452,11 @@ merge would change is in use (SOUL-243) — and "already on the server … not c
 up". Exit 2 with `NOT PUSHED`: committed in the vault, safe on this machine, not on
 the server — say why (its line names it: a conflict, a file in use, something
 staged, no upstream, a refused push). Then merging is a deliberate step — the
-Body's, or a session's when no other session is writing in the vault, with the
+user's, or a session's when no other session is writing in the vault, with the
 commands that line names (never stash, autostash, rebase or reset: SOUL-234) —
 then sync again. Any other exit 2 (no `NOT PUSHED` in its line): nothing was
 committed; report its line. Exit 4: a running sync holds the lock — nothing is committed; say so, and
-sync again once it finishes. Or the lock "looks stale" — give the Body its removal
+sync again once it finishes. Or the lock "looks stale" — give the user its removal
 step word for word (remove that file once they have checked no git runs in the
 vault); never remove it yourself.
 **`link` refuses** (exit 2): the record stayed where it was — every check runs before

@@ -15,7 +15,7 @@ placeholder.
 
 **First, before any mode: does this project use Soul?** Run the check in *Where it
 writes*. In one that does not, a capture you started gets no file and no word, and one the
-Body typed gets the offer there.
+user typed gets the offer there.
 
 `/soul-capture <mode> [text]` where **mode** is `idea`, `witness`, or `finding`.
 The mode selects three things at once: **friction**, **target store**, and **format**.
@@ -31,37 +31,37 @@ session reason its way back to this?" No → capture. Yes → skip. And per cont
 rule 2: capture what HAPPENED — never dramatize, never invent the incident a rule
 "deserves" (SOUL-164).
 
-## Who fires this (A022 — model-proposable; A031 — accepted unless the Body says no)
+## Who fires this (A022 — model-proposable; A031 — accepted unless the user says no)
 
-The Body can invoke this at any time. The MODEL may also invoke it **proactively**
+The user can invoke this at any time. The MODEL may also invoke it **proactively**
 — the capture gap is the program's most universal failure (in every condition
 tested, a mid-session finding died at the session boundary unless an instrument
 caught it, SOUL-163/164) — under these limits:
 
 - **Modes `idea` and `witness` only.** Never self-invoke `finding` — graduation
-  is the Body's explicit, earned act (Rule 7 / I024).
+  is the user's explicit, earned act (Rule 7 / I024).
 - **The F044 triage rule is the trigger.** Capture only the unguessable; do
   not capture what a fresh session would re-derive.
 - **Append at once, with no mark — the entry counts as accepted.** Do not draft
-  and wait, and do not ask. This holds whether or not the Body is there. A
-  witness entry the Body types is appended at once too, and shown in full
+  and wait, and do not ask. This holds whether or not the user is there. A
+  witness entry the user types is appended at once too, and shown in full
   (witness step 5).
 - **Say so in one short line** in the reply that appended it, e.g. *"☀  Added
   THERMAL-231 to witness.md — say no to strike it."* No question; silence keeps it.
   The `☀  ` mark starts a line about something the Soul did on its own
-  (`/soul-handoff` step 5); an entry the Body typed carries none.
+  (`/soul-handoff` step 5); an entry the user typed carries none.
   `/soul-handoff` lists it again in the cursor's `NEW ENTRIES`.
-- **On the Body's no, the entry stays and is marked declined** — the record is
+- **On the user's no, the entry stays and is marked declined** — the record is
   append-only, corrected forward:
-  - **Witness entry:** its `STATUS` says `Declined by the Body <date>`
+  - **Witness entry:** its `STATUS` says `Declined by the owner <date>`
     (`STATUS` is the one field an entry may change).
-  - **Idea:** its `STATUS` line becomes `STATUS:    Declined — by the Body <date>`
+  - **Idea:** its `STATUS` line becomes `STATUS:    Declined — by the owner <date>`
     (an older idea with no `STATUS` line gets one).
 
-*Why opt-out (SOUL-A031, from SOUL-I085):* this used to be opt-in. The Body had to
+*Why opt-out (SOUL-A031, from SOUL-I085):* this used to be opt-in. The user had to
 confirm each entry the model started — a "go" before it was appended, or, when the
-Body had been away and it was appended with an `unconfirmed` mark, a ratify later —
-and the record took a commit for it. The Body: "i have to "ratify"
+user had been away and it was appended with an `unconfirmed` mark, a ratify later —
+and the record took a commit for it. Soul's owner: "i have to "ratify"
 something all the time. i hate it. ... should be autoratified with opt out. this
 way it isn't an extra commit or extra step." Two older reasons still point the same
 way: a held draft has nowhere durable to wait, so at session end "hold" meant
@@ -70,7 +70,7 @@ than held (SOUL-202). A wrong entry costs a correction; a lost one cannot be
 recovered. The one-line mention is what keeps the veto real: every entry the model
 adds is named in chat — in the reply that adds it, and again through the cursor's
 `NEW ENTRIES` (`/soul-handoff` step 5, `/soul-resume` step 3). Finding mode is never covered by this — graduation always
-waits for the Body.
+waits for the user.
 
 ## Where it writes (target — read this first)
 
@@ -107,7 +107,7 @@ Then the first of these that matches applies:
   `.soul` link there is broken. Name that folder and `/soul-init`, run there. Do not say
   the project is not set up for Soul.
 - **Neither, and the MODEL started the capture:** write nothing and say nothing.
-- **Neither, and the Body typed it:** offer two choices (*Just keep notes*, below).
+- **Neither, and the user typed it:** offer two choices (*Just keep notes*, below).
 
 **Just keep notes — the offer.** For `finding`, apply that mode's entry test first: when
 nothing would be written, say so and ask nothing. Otherwise ask ONE time, with every
@@ -171,7 +171,7 @@ repo's own record is the target.
 
 ## Mode `idea` — frictionless, forward (→ `ideas.md`)
 
-Near-zero ceremony. Append the Body's forward-looking possibility to `ideas.md`
+Near-zero ceremony. Append the user's forward-looking possibility to `ideas.md`
 with a fresh id. Minimal at capture; enrich later. Jot it, confirm the ID, done.
 No interview, no scaffolding beyond the ID, a one-line title and `STATUS:    Raw`. Ideas are cheap by
 design (Rule 7). An idea the model starts is appended the same way, then named in one
@@ -223,11 +223,11 @@ renaming ids across six projects would break permanent handles for no gain.
 
 ## Mode `witness` — light scaffold, backward (→ `witness.md`)
 
-Hybrid capture: the Body types the observation, or the model starts the capture (*Who
+Hybrid capture: the user types the observation, or the model starts the capture (*Who
 fires this*); the command fills the standard fields. Either way the entry is appended
-at once; a Body-typed one is shown in full afterwards (step 5).
+at once; a user-typed one is shown in full afterwards (step 5).
 
-1. Take the observation as typed. Body-typed with no observation: ask one short
+1. Take the observation as typed. User-typed with no observation: ask one short
    question — do not interview field-by-field. A capture the model starts asks
    nothing.
 2. Next ID: scan `witness.md` for the highest `^ID: +[CODE]-\d+`, increment. `[CODE]` is
@@ -241,18 +241,18 @@ at once; a Body-typed one is shown in full afterwards (step 5).
    prefix, and only the idea half was fixed in v2.1.0.
 3. **I027 protocol — re-read-verify before write.** Right before appending, re-scan to
    confirm the ID is still free (`witness.md` is the highest-collision record). If taken,
-   increment and retry; if three re-scans keep colliding, **stop and tell the Body** — never
+   increment and retry; if three re-scans keep colliding, **stop and tell the user** — never
    silently clobber.
 4. Scaffold the fenced entry (format per `operations/witness-log-format.md`), one field
    per line: `ID / WHEN / WHERE / WHAT / TYPE / FILES / MATTERS / CONSEQUENCE / STATUS`,
-   FILES and MATTERS left out when they do not apply. Preserve the Body's voice in
+   FILES and MATTERS left out when they do not apply. Preserve the user's voice in
    WHAT; do not add interpretation or the word "should".
    - **WHEN** starts with today's date, `YYYY-MM-DD`; anything else follows after ` / `.
      Read the date from the clock — `date` in the command that writes the entry, or a
      commit or log time — never estimate it (a long session's guesses ran up to 5.5
      hours ahead, SENSOR-BED, 2026-12-01).
    - **WHAT**'s first sentence is the headline: it stands on its own (not "This fixes
-     it.") and stays under ~150 characters. When the Body's own first sentence runs
+     it.") and stays under ~150 characters. When the user's own first sentence runs
      longer, put a short headline sentence before their words; never cut their words.
    - **TYPE** starts with one of eight words, detail after ` — `: **Result**,
      **Milestone**, **Outside** (the highlight words: work worth reporting), or
@@ -268,20 +268,20 @@ at once; a Body-typed one is shown in full afterwards (step 5).
      - **MATTERS:** one plain sentence for an outside reader, about 25 words — who
        gains, and what they can now do; no internal ids, file names or project terms;
        numbers stay in WHAT. End it with its source in parentheses — the plan item it
-       finishes, an idea, the Body's words — or write the whole value as `unknown`.
+       finishes, an idea, the user's words — or write the whole value as `unknown`.
        Never guess one (contract rule 2).
      - **A picture only when cheap:** if the result can be shown and a picture costs
        little — a plot of numbers already at hand, a screenshot of what is on screen
        — save it in the project's own folders and name it in FILES. Never a render
        or a video made just for the record.
 
-   *Why (SOUL-I103):* a reporting pipeline the Body runs writes weekly and monthly
+   *Why (SOUL-I103):* a reporting pipeline Soul's owner runs writes weekly and monthly
    highlights from these entries; it picks them by TYPE word, quotes MATTERS and copies
-   FILES. The Body: "i don't want to unnecessarily force files to be moved around ...
+   FILES. Soul's owner: "i don't want to unnecessarily force files to be moved around ...
    this isn't supposed to create a huge burden on the system".
 5. **Append at once** (with the I027 re-verify), then report it. Do not reorder
    existing entries.
-   - **Body-typed:** the Body wrote WHAT, but the fields around it are yours, so
+   - **User-typed:** the user wrote WHAT, but the fields around it are yours, so
      show the whole entry in the reply: *"Added THERMAL-231 to witness.md: <the
      entry> — say no to strike it, or tell me what to change."* A change is made the
      way the record allows: in an entry just appended this session, edit it; later,
@@ -290,8 +290,8 @@ at once; a Body-typed one is shown in full afterwards (step 5).
      to witness.md — say no to strike it"* (*Who fires this*).
 
    *Why no draft step (2026-11-05, v3.9.1):* v3.9.0 kept a go / edit / cancel draft
-   for a witness entry the Body typed. Asked whether that step should go too, the
-   Body: "opt out too".
+   for a witness entry the user typed. Asked whether that step should go too, Soul's
+   owner: "opt out too".
 
 ## Mode `finding` — earned scaffolder (→ upstream, or `findings/open/` at home)
 
@@ -329,19 +329,19 @@ proves nothing; check all three files below. Decide once, here:
     3**. Do NOT scan for an id, do NOT assign one, do NOT create `findings/`.
     Append the drafted text to `upstream.md` — beside `witness.md`, or in `.soul/`
     if that is where the record lives; create the file if absent — under a dated
-    `### ` heading. Tell the Body in **one short clause** that it went there, and
+    `### ` heading. Tell the user in **one short clause** that it went there, and
     stop. Do not report a count, do not say how many entries are uncollected, do
     not ask them to send it anywhere. Steps 4–7 do not apply and following them is
     a defect.
   - **You cannot name one:** this is a project lesson, not a finding. **Say so and
-    stop — do not silently re-route it.** The Body typed `finding`, and A022 makes
+    stop — do not silently re-route it.** The user typed `finding`, and A022 makes
     that their call; a session that quietly downgrades it has taken a decision that
     is not its own. Name the destination you would suggest — `witness.md` for an
-    incident (run **witness mode** for it — the Body typed it, so the project-code
+    incident (run **witness mode** for it — the user typed it, so the project-code
     id scan, the re-read-verify and the full-entry report all apply — this
     branch must not append to `witness.md` by itself), `mind.md` at the next `/soul-distill` for a
     convention, a proposed line in the project's `CLAUDE.md` for a standing rule —
-    and let the Body choose.
+    and let the user choose.
 
 Why this branch is spelled out rather than left to judgment: without it, a session
 in a domain project follows the numbered steps literally, finds no `findings/`
@@ -349,10 +349,10 @@ directory to scan, concludes the highest existing id is none, assigns `SOUL-F001
 — colliding with 63 real upstream ids — and recreates the directory this release
 deleted. Caught by fresh-context review of v2.1.0 before any project ran it.
 
-A finding is earned: the Body has decided this graduates. This mode does the **mechanical**
+A finding is earned: the user has decided this graduates. This mode does the **mechanical**
 part (ID, format, placement) — it does NOT graduate on its own.
 
-1. **Confirm the graduation is the Body's call.** If the Body hasn't explicitly said "this
+1. **Confirm the graduation is the user's call.** If the user hasn't explicitly said "this
    is a finding," stop and ask. A finding without explicit graduation is the inflation
    failure mode this guards against (Rule 7 / I024).
 2. **If writing from a reference project for upstreaming (the I014 obligation), run the
@@ -380,14 +380,14 @@ part (ID, format, placement) — it does NOT graduate on its own.
 ## What not to do
 
 - Do not create any file in a project that does not already use Soul, except after the
-  Body picks *Just keep notes* (*Where it writes*).
+  user picks *Just keep notes* (*Where it writes*).
 - Do not guess the mode — ask if it's omitted.
-- Do not graduate witness entries to findings unilaterally — that's the Body's call.
+- Do not graduate witness entries to findings unilaterally — that's the user's call.
 - Do not skip the I027 re-read-verify in witness/finding modes — silent ID-clobber is
   forbidden (Invariant). Idea mode also takes a fresh ID but is lower-collision.
 - Do not insert "should" or interpretation into a witness WHAT.
 - Do not write to `findings/closed/` (closing is a separate deliberate act). Do not commit —
-  the Body owns the commit moment.
+  the user owns the commit moment.
 
 ---
 

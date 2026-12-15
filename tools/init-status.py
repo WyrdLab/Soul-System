@@ -1408,7 +1408,7 @@ def check_plan(c):
         return it
     # v3.19.0 (Q36): a path (anything without `://`) is checked from the project root;
     # a link is never fetched or checked. Missing: the plan was moved or renamed, and
-    # /soul-handoff asks the Body where it went.
+    # /soul-handoff asks the owner where it went.
     missing = "://" not in value and not os.path.exists(
         os.path.join(c["project"], os.path.expanduser(value)))
     detail = ("The plan is kept outside Soul ({}); the handoff file points there and Soul "

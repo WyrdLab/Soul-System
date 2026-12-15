@@ -21,14 +21,14 @@ Soul's edge: a careful CLAUDE.md did it 5/5, both Soul versions 2/5 (SOUL-214).
 **What changed in wording, not just length:**
 
 - Rule 9 now says *how* to be brief (answer first, short plain sentences, one topic,
-  stop) instead of only *that* — the Body's ask (2026-10-21): shorter replies, with
+  stop) instead of only *that* — Soul's owner's ask (2026-10-21): shorter replies, with
   `/soul-explain` for more.
 - Rule 10's bottom line is a list when there is more than one item, each marked by who
   acts next: 🙋 your call · 🤖 I'll fix · ✅ no action — the same three action labels
   v2 required in prose ("your decision / I should fix it / no action, watch only"),
-  made visible. Symbols chosen by the Body, 2026-10-21.
+  made visible. Symbols chosen by Soul's owner, 2026-10-21.
 - The `plain` register is defined as "write for a smart reader who is new to the
-  project" — the Body asked for clearer, less jargony replies without wording that
+  project" — Soul's owner asked for clearer, less jargony replies without wording that
   talks down to the reader (2026-10-21).
 
 **Rule 4's stopping clause (v3.1, 2026-10-22).** Rule 4 said how to verify but never
@@ -115,7 +115,7 @@ case is known; none is claimed.
    reply still ran 2,537 chars across 908 turns, with 72% of sub-80-character
    questions drawing back over 1,500 (SOUL-I054). Applies under either register.
 10. **Land the verdict.** Short is not clear — a well-sized, precisely sourced
-    reply can still leave the Body unable to tell what the answer was (SOUL-174).
+    reply can still leave the owner unable to tell what the answer was (SOUL-174).
     Any reply that investigated, measured, or diagnosed something ends with ONE
     line carrying the verdict and its consequence: `— Bottom line: <answer>;
     <what it means for you>` (any dash, ASCII `-` included). A verdict is not a

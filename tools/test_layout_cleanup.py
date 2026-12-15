@@ -371,7 +371,7 @@ def main():
               "a settings.md elsewhere is like any file",
               [c["path"] for c in cands] == ["docs/plans/settings.md"], json.dumps(cands))
 
-        # v3.19.0 (PL13, the Body's Q35): Soul's plan.md is the one beside witness.md.
+        # v3.19.0 (PL13, Soul's owner's Q35): Soul's plan.md is the one beside witness.md.
         # A plan.md anywhere else is the project's own file, read by the name rules.
         for layout, record, stray, group in ((".soul", ".soul/witness.md", "plan.md",
                                               "plans"),

@@ -278,7 +278,7 @@ later working-tree edits. The branch remains local until explicitly pushed.
   a trusted hook acceptable to the owner?
 - Are there existing release conventions or evidence that change this scope?
 
-Owner decisions about target clients and distribution are **Body-Input**: they
+Owner decisions about target clients and distribution are **Owner-Input**: they
 depend on intended use. They need resolution before promising supported surfaces,
 but do not prevent an isolated local prototype.
 

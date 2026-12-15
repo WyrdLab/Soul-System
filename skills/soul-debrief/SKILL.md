@@ -5,11 +5,11 @@ description: Tell the story of a stretch of work in plain language — one page 
 
 # /soul-debrief — tell the story of the work
 
-`/soul-debrief [what you want]`, in the Body's own words: "last week, for the team meeting",
+`/soul-debrief [what you want]`, in the user's own words: "last week, for the team meeting",
 "version 4, for users", "only the sensor work", "short, no page". What they say wins over
 anything below. With nothing said: the time since the last debrief (the last seven days when
 there is none), for someone who knows the project but not its code. That reader is also the
-Body after time away.
+user after time away.
 
 **Codex:** read [the host integration](../../operations/codex.md) first.
 
@@ -49,7 +49,7 @@ Write it the way you would tell a colleague from another team:
   paragraph of description.
 - **Read it once more and ask: would a person say this to a colleague?** If not, rewrite it.
 
-If the Body has a writing guide of their own (they name one, or their instructions do), it
+If the user has a writing guide of their own (they name one, or their instructions do), it
 wins over this list.
 
 ## 3. Check it yourself
@@ -59,12 +59,12 @@ the file or command output it came from. A record entry will do when the output 
 session's closing summary or a helper's report will not. For a comparison, check what it was
 compared with. Cut or correct what you cannot
 confirm. If the result is something to look at, such as a model or a plot, say whether a
-person has opened it. A separate checker runs only when the Body asks for one.
+person has opened it. A separate checker runs only when the user asks for one.
 
 ## 4. The page
 
 One HTML file that opens by itself, `.soul/debriefs/<date>-<name>.html` (beside the record
-when that is at the project root). Skip it when the Body says so.
+when that is at the project root). Skip it when the user says so.
 
 - **Pictures** the work already made, where they help. Look at each one first, and choose a
   typical one, not the best. At most one new one, and only if it is quick: a simple redraw is
@@ -73,7 +73,7 @@ when that is at the project root). Skip it when the Body says so.
   in a native `<dialog>`. Each has a caption that says what to notice.
 - **Looks:** one column, easy to read on a phone and in print, light and dark. Quoted
   Markdown is shown formatted. Code only when it is the point. No badges or tabs. Something
-  interactive only when the Body asks.
+  interactive only when the user asks.
 - **Sources:** one folded list at the end. One line per claim that someone may want to
   trace: the claim in a few words, and the entry, commit or file behind it. A link only where
   it will open for the reader.
@@ -91,7 +91,7 @@ heard yet, and say so in the chat.
 ## 6. In the chat
 
 Three to five sentences that tell the story, the link to the page, the worth-sharing picks in
-one line so the Body can change them, and what needs the Body, if anything does. They may
+one line so the user can change them, and what needs the user, if anything does. They may
 then ask for another shape, such as a version note, talking points, slides or a blog draft:
 write it from the page.
 

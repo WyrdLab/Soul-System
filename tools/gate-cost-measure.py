@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Measure what a completion-gate firing costs in Body-facing output (SOUL-I054).
+"""Measure what a completion-gate firing costs in owner-facing output (SOUL-I054).
 
 The gate blocks one stop and forces one extra full-context turn. That turn's
 INFERENCE cost is unavoidable while the gate fires at all (SOUL-F063 retuned the
 RATE). What is ours to cut is the turn's OUTPUT length: the post-gate turn has
-been re-stating the session summary the Body already read, on top of running the
+been re-stating the session summary the owner already read, on top of running the
 verification. SOUL-I054 asserts this "doubles" end-of-session output — an
 unanchored magnitude. This script measures it.
 
 Method: for each firing found in Claude Code transcripts, compare the visible
 assistant text of the turn that TRIGGERED the gate (pre) against the turn that
 ANSWERED it (post). Visible text only — thinking blocks and tool calls are
-excluded, because the restatement this targets is Body-facing prose.
+excluded, because the restatement this targets is owner-facing prose.
 
     pre  = assistant text from the last genuine user turn up to the fire
     post = assistant text from the fire up to the next genuine user turn
@@ -99,7 +99,7 @@ def is_fire(rec):
 
 
 def is_real_user_turn(rec):
-    """A genuine Body message — not a tool result, not hook feedback, not meta.
+    """A genuine owner message — not a tool result, not hook feedback, not meta.
 
     Mirrors _is_real_user_turn in hooks/pre-completion-verify.py so the turn
     boundaries this script measures are the same ones the gate scopes to.
@@ -122,10 +122,10 @@ def is_real_user_turn(rec):
 
 
 def visible_assistant_text(rec):
-    """Body-facing prose only: text blocks of assistant messages.
+    """Owner-facing prose only: text blocks of assistant messages.
 
     Thinking blocks and tool_use blocks are excluded — the restatement I054
-    targets is what the Body reads, not what the model deliberates or calls.
+    targets is what the owner reads, not what the model deliberates or calls.
     """
     if message_of(rec).get("role") != "assistant":
         return ""

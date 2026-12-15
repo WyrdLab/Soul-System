@@ -90,12 +90,12 @@ source of truth; this loads them and continues.
 1. **Read `.soul/handoff.md`** (the cursor). If it does not exist, fall back: read the
    `witness.md` tail, `ideas.md`, the Mind, and the task tracker (plus `findings/`
    only in the Soul System repo — domain projects have none); report the
-   state; and ask the Body for direction.
+   state; and ask the user for direction.
    **A `lead: <path>` line in `.soul/settings.md`** (`.soul/init.md` in a project not yet
    renamed; not `off`): this repo sits inside a
    lead repo that keeps its plan and cursor (SOUL-I107). The cursor is
    `<path>/.soul/handoff.md` and the plan is the lead's: read those, not this repo's,
-   and tell the Body which cursor you read; its relative paths (and the tools run on
+   and tell the user which cursor you read; its relative paths (and the tools run on
    its pointers, `plan-status.py`, `ideas-status.py`) are read from the lead's folder,
    `<path>`. Read this repo's own `witness.md` tail too: the entries about this repo
    are kept here.
@@ -106,7 +106,7 @@ source of truth; this loads them and continues.
    ("cursor names X; X not found") — a miss is a signal worth surfacing, never a silent
    skip. The pointer most in need of resolution is exactly the one that doesn't resolve.
    Treat `[inherited]` pointers, OPEN GATES and NEXT STEP items (and any unmarked ones
-   from older cursors) as claims to verify before repeating them to the Body — a cursor
+   from older cursors) as claims to verify before repeating them to the user — a cursor
    entry is a claim, not a fact (F067). For the ideas pointer, run
    `python3 <root>/tools/ideas-status.py .` (`<root>` is two levels above this skill's base directory): for an id the cursor
    names that it does not list as open, read the entry and say what it is now —
@@ -118,7 +118,7 @@ source of truth; this loads them and continues.
    from. The file missing is a miss like any other ("cursor names X; X not found");
    if the tool cannot read it, read the file. Step 3 gets no plan block, and the
    plan's flags are left to `/soul-next`: the plan shows in `/soul-next`'s lists
-   (the Body, 2026-12-07, SOUL-I098). A plan kept outside Soul (the cursor marks it
+   (Soul's owner, 2026-12-07, SOUL-I098). A plan kept outside Soul (the cursor marks it
    outside; a `plan: <path or link>` line in `.soul/settings.md`) is named as outside and
    not run through plan-status: say where it is. A link is not fetched; a path is
    checked only for existence (SOUL-I101).
@@ -132,7 +132,7 @@ source of truth; this loads them and continues.
    and SENSOR-VIEW found a resume blind to what landed after its cursor (mining
    pass 2, SOUL-202).
 
-   If NEXT-SESSION FOCUS says "referent unknown — ask", ask the Body that one
+   If NEXT-SESSION FOCUS says "referent unknown — ask", ask the user that one
    narrow question — what the quoted words referred to — before any wider one
    (`/soul-handoff` step 3; LEARN-APP, upstream mining 2026-11-12).
 
@@ -150,16 +150,16 @@ source of truth; this loads them and continues.
    Soul did on its own: `/soul-handoff` step 5.) No question; they are already
    accepted, and silence keeps them. A no → the entry stays and says so, corrected
    forward: the entry's `STATUS` records the no — for an idea,
-   `STATUS:    Declined — by the Body <date>` (`/soul-capture`, *Who fires this*).
+   `STATUS:    Declined — by the owner <date>` (`/soul-capture`, *Who fires this*).
 
    *Older records:* a cursor written before v3.9.0 may carry an `UNCONFIRMED` field
    instead. Its ids are treated as accepted: name them the same one-line way. This
    step reads only that field — it does not scan the stores for the old mark
    `unconfirmed — owner to ratify`, and a leftover mark in the stores is ignored. It
-   is harmless text; taking it off would be the extra commit the Body objected to
+   is harmless text; taking it off would be the extra commit Soul's owner objected to
    (SOUL-I085).
 4. **Continue from the NEXT STEP** — but if it is a non-trivial build or a decision the
-   Body should make, confirm first rather than diving in (explore before execute).
+   user should make, confirm first rather than diving in (explore before execute).
 
 ## What not to do
 

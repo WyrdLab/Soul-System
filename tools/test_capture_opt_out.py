@@ -23,8 +23,8 @@ are not rewritten to pass. The test fails if:
       "say no to strike";
   (d) any skill unit says "hold for confirmation", "nothing is appended until",
       "show the draft before appending", or "says go" about appending, or asks the
-      Body to ratify. v3.9.0 exempted the draft step for a witness entry the Body
-      types; v3.9.1 removed that step too (the Body: "opt out too"), so there is no
+      owner to ratify. v3.9.0 exempted the draft step for a witness entry the owner
+      types; v3.9.1 removed that step too (Soul's owner: "opt out too"), so there is no
       exemption;
   (e) /soul-help or docs/using-the-soul.md still describes the opt-in model
       ("proposes captures", "nothing is written without your yes", "answers yes/no");
@@ -117,7 +117,7 @@ def main():
         if not re.search(r"^\s*NEW ENTRIES:", template, re.M):
             fails.append("(b) cursor template has no `NEW ENTRIES:` field")
 
-    # (c) the opt-out wording, in each skill that names a new entry to the Body.
+    # (c) the opt-out wording, in each skill that names a new entry to the owner.
     for skill in _OPT_OUT_SKILLS:
         if _OPT_OUT not in _collapse(_read(f"skills/{skill}/SKILL.md")):
             fails.append(f"(c) {skill} lacks the opt-out wording \"{_OPT_OUT}\"")

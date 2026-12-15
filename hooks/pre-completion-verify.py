@@ -479,7 +479,7 @@ def _scan(transcript_path: str, last_message=None):
         for block in _content(rec):
             if not isinstance(block, dict):
                 continue
-            # Worker-only turns are deliberately NOT counted (Body ruling,
+            # Worker-only turns are deliberately NOT counted (Soul's owner's ruling,
             # SOUL-208): edits a delegated worker makes (`claude -p` via Bash, or
             # a subagent) never appear here as an edit tool, so such a turn can
             # claim done ungated. Counting Bash/Agent calls would mark nearly
@@ -582,7 +582,7 @@ def _checklist() -> str:
     # Terse by design (SOUL-I008): the gate must reach the AGENT to be actionable,
     # but verbose prose on every fire is noise and tokens.
     # Two audiences (SOUL-I018): the agent RUNS all five checks (rigor: F012, F022);
-    # the BODY-facing reply must LEAD with the ask, not a rote 5-line recitation that
+    # the OWNER-facing reply must LEAD with the ask, not a rote 5-line recitation that
     # buries it. So render the result as ONE compact, specific line — name the anchor
     # or the gap — and expand only when a gap is real. A reflexive "no gaps × 5"
     # recitation is itself the F022 theater; the doctrine wants specifics, not

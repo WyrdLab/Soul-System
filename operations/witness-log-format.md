@@ -21,7 +21,7 @@ That is all.
 One exception, and only one: an entry that marks work worth reporting (a Result,
 Milestone or Outside entry) carries a `MATTERS:` line — a single sentence on who
 gains from the work. It is allowed only because it is sourced: it names
-where it came from (a plan item, an idea, the Body's words) or says `unknown`. An
+where it came from (a plan item, an idea, the owner's words) or says `unknown`. An
 unsourced MATTERS is interpretation, and interpretation belongs to the Council
 ([Entries worth reporting](#entries-worth-reporting)).
 
@@ -58,7 +58,7 @@ TYPE:         [one of eight words; detail may follow " — " (a spaced em dash).
                 - Outside     [a talk, paper, award, demo, or contact with a
                                sponsor or users]
               The rest:
-                - Decision    [a choice by the Body, or one they agreed to]
+                - Decision    [a choice by the owner, or one they agreed to]
                 - Finding     [something learned, good or bad]
                 - Problem     [something went wrong]
                 - Concern     [noticed, not yet named or settled]
@@ -85,7 +85,7 @@ MATTERS:      [Result, Milestone and Outside entries only. One plain sentence fo
                outside reader: who gains, and what they can now do. Ends with its
                source in parentheses, or the whole value is `unknown`.]
 CONSEQUENCE:  [damage before named / cost of correction / or: unresolved]
-STATUS:       [Open / Resolved / Escalated to Council / Declined by the Body <date> /
+STATUS:       [Open / Resolved / Escalated to Council / Declined by the owner <date> /
                Superseded by <id> — a later decision replaced this whole entry /
                <word>; superseded in part: <part> by <id>[; <part> by <id>] —
                some of its decisions replaced, the rest still stand; <word> is
@@ -112,9 +112,9 @@ entry after an older one is not checked: write the date.
 
 ## Entries worth reporting
 
-A reporting pipeline (REPORT-DESK, the Body's own) writes weekly and monthly highlights
+A reporting pipeline (REPORT-DESK, Soul's owner's own) writes weekly and monthly highlights
 from the witness log. It reads ordinary entries; there is no separate file
-(SOUL-I103, the Body, 2026-12-08).
+(SOUL-I103, Soul's owner, 2026-12-08).
 
 - **The highlight words.** It picks entries by their TYPE word: **Result** (shown to
   work, with a number or a picture), **Milestone** (a release, a delivery, or a merge
@@ -125,7 +125,7 @@ from the witness log. It reads ordinary entries; there is no separate file
 - **MATTERS: — why it matters, to an outsider.** One plain sentence, about 25 words:
   who gains, and what they can now do. No internal ids, file names or project terms in
   the sentence, no "significant" or "major"; numbers stay in WHAT. It ends with its
-  source in parentheses — a plan item, an idea, the Body's words — and the plan item's
+  source in parentheses — a plan item, an idea, the owner's words — and the plan item's
   text is the usual source. When there is no source, the whole value is `unknown`.
   Never a guess: a sentence made up to fill the line is invented history (contract
   rule 2). This is the one line about impact the log allows (the doctrine above).
@@ -243,7 +243,7 @@ A log with no failures is a log that stopped witnessing.
 
 Some observations cannot be automated: visual correctness, cosmetic and legibility defects, aesthetic and layout judgment. Unit tests catch none of these — only looking does. Across the test runs, every cosmetic and legibility defect was caught by a human eye or a screenshot, never by a passing test.
 
-This does not license "ask the Body to look." When a capture tool exists — a headless browser, a screenshot harness, an image diff — reaching for it is the Emissary's consultation. Deferring to "the Body will eyeball it" when such a tool is available is Universe Collapse: the tool was in the outward Universe and went unused. Capture the artifact, inspect the capture, record what was seen. Reserve the Body's eye for judgment the tool cannot make — not for observation the tool could have automated.
+This does not license "ask the owner to look." When a capture tool exists — a headless browser, a screenshot harness, an image diff — reaching for it is the Emissary's consultation. Deferring to "the owner will eyeball it" when such a tool is available is Universe Collapse: the tool was in the outward Universe and went unused. Capture the artifact, inspect the capture, record what was seen. Reserve the owner's eye for judgment the tool cannot make — not for observation the tool could have automated.
 
 ---
 

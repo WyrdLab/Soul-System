@@ -9,7 +9,7 @@ the gate never fired. A genuine new user prompt must still reset the turn
 (the SOUL-027 precision fix).
 
 FENCE: a turn whose only tool uses are a delegated worker (Agent) and Bash is not
-"shipped" — the Body's ruling that worker-only turns stay ungated (SOUL-208).
+"shipped" — Soul's owner's ruling that worker-only turns stay ungated (SOUL-208).
 
 Run: python3 hooks/test_turn.py  (exit 0 = fence holds)
 """

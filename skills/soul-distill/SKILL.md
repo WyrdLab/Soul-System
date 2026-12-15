@@ -32,15 +32,15 @@ doctrinal questions; arms disagreed on obligation-shaped questions exactly where
 the residual lives.
 
 **Runs itself, graded by severity (A032, 2026-11-12).** A022 let the model notice
-the growth signal and propose; the Body's yes was the trigger. In MODEL-LIB
-`/soul-next` said "distill due" two days running and nothing ran, and the Body
+the growth signal and propose; the user's yes was the trigger. In MODEL-LIB
+`/soul-next` said "distill due" two days running and nothing ran, and Soul's owner
 accepts drafts as written: "i rarlely if ever do anything but accept the
 mind/handoffs as created". So it now runs at the growth signal and grades each
-change (step 8): minor ones apply on their own and the Body is told in one line,
-with the undo; major ones wait for the Body's yes. A022's own reason stays — an
+change (step 8): minor ones apply on their own and the user is told in one line,
+with the undo; major ones wait for the user's yes. A022's own reason stays — an
 unchecked rewrite can drop a curated item — so every cut and every changed rule
 still waits, and a script (`tools/mind-guard.py`) checks what the model's grade
-cannot. SOUL-118, where the Body's insistence on a test reversed a cut, is why cuts
+cannot. SOUL-118, where Soul's owner's insistence on a test reversed a cut, is why cuts
 stay held.
 
 **The growth signal:** material record activity since the `Last distilled` stamp
@@ -51,7 +51,7 @@ Then the signal is the first accumulation that would fill one.
 ## What to do
 
 1. **When it runs.**
-   - **The Body asks:** run it now. Step 8's grading still applies; the Body is
+   - **The user asks:** run it now. Step 8's grading still applies; the user is
      there, so show the held changes at once.
    - **By itself:** at the growth signal, checked when the handoff cursor refreshes
      (`/soul-handoff`, step 1c), at most once a calendar day — a session cannot see
@@ -61,7 +61,7 @@ Then the signal is the first accumulation that would fill one.
      after (step 8).
    - **A declined change is not proposed again** unless record entries written after
      the `mind-declined-<date>.md` that holds it bear on it. Read the declined files
-     before drafting, and leave out what the Body already said no to — otherwise the
+     before drafting, and leave out what the user already said no to — otherwise the
      next refresh re-proposes the same change every day.
    - **Upkeep off** — `.soul/settings.md` (`.soul/init.md` in a project not yet renamed)
      holds `upkeep: off` (the owner's opt-out, asked once by `/soul-init`) or `mode: notes`
@@ -119,7 +119,7 @@ Then the signal is the first accumulation that would fill one.
    > skill kept prescribing the older four-bucket schema (Rules / Tensions /
    > Invariants / Contrast cases / Residual), so five of five consumer projects
    > distilled into a form the source repo had abandoned — one of them to 239
-   > lines and 20 KB of always-on text. The Body's call, 2026-08-20: slim is the
+   > lines and 20 KB of always-on text. Soul's owner's call, 2026-08-20: slim is the
    > path everywhere; no test arm required. **Existing four-bucket Minds are not
    > migrated** — they convert naturally at their next distill, since a distill
    > rewrites `mind.md` whole.
@@ -127,26 +127,26 @@ Then the signal is the first accumulation that would fill one.
 4. **Run the four shrinkage-invariant checks.** Before producing the draft:
 
    - **Line budget — a target, not a gate** (SOUL-F066). Three bands, proposed by
-     the session and accepted by the Body (SOUL-202, 2026-10-19):
+     the session and accepted by Soul's owner (SOUL-202, 2026-10-19):
      - **≈80 lines is the target, and reaching it is a review trigger:** re-justify
        every entry against the anchor and unguessability tests below — throw out
        or correct old rules, keep the most important.
      - **80–120 is acceptable.** Do not shave lines and do not merge entries; cut
        only whole entries that fail the tests, and report the count.
-     - **Over 120:** present the weakest whole-entry cuts to the Body, who takes
+     - **Over 120:** present the weakest whole-entry cuts to the user, who takes
        them or raises the cap out loud. When force and budget conflict, force
-       wins; the cap is the Body's to move, not the session's.
+       wins; the cap is the user's to move, not the session's.
 
      Why a target at all: it was anchored to the size of the contract and of this
      repo's own Mind (2026-08-20); the old pre-2.0 200/300 cap let a 239-line,
      20 KB project Mind pass unflagged; and unnecessary always-on text is a
      *correctness* cost, not merely a token cost (F055, step 5b). Why not a gate:
      the old "cut, do not request an exception" left the precedence unstated, and
-     in PLANT-BOP the Body relaxed it on seeing the cut list. The Body's view, in
+     in PLANT-BOP Soul's owner relaxed it on seeing the cut list. Soul's owner's view, in
      paraphrase: the target is worth keeping because it forces a review — throw out
-     or correct old rules, keep the most important — but the Body should not have to
+     or correct old rules, keep the most important — but the user should not have to
      babysit it or talk a session out of saving three lines, and a hard limit the
-     Body manages belongs only well past 80–100 lines.
+     user manages belongs only well past 80–100 lines.
    - **Anchor requirement.** Every entry cites at least one anchor. Anchorless
      = description = prune. An anchor that exists is not enough (mining pass 2,
      SOUL-202):
@@ -156,7 +156,7 @@ Then the signal is the first accumulation that would fill one.
      - **A prohibition carries its falsifier.** An entry that FORBIDS re-trying
        something ("dead end", "never X") states what would overturn it: what was
        tried, and whether the cause was shown or inferred. Missing → flag it for
-       the Body or prune it; in PLANT-BOP a distilled prohibition outlived its
+       the user or prune it; in PLANT-BOP a distilled prohibition outlived its
        evidence. This is contract rule 3 applied to the Mind. The falsifier is
        evidence for the next distill, not an "unless" clause in the directive —
        the force-stripped guard (step 5) still applies.
@@ -166,7 +166,7 @@ Then the signal is the first accumulation that would fill one.
      `lines a→b · items c→d`: in GAME-THERMAL lines shrank while items grew, so
      one unit hides the other. Growth in lines or items needs no sign-off when
      every new entry passes the anchor and unguessability tests; say what each new
-     entry earns. Above the 120 cap the Body decides (the budget, above). This
+     entry earns. Above the 120 cap the user decides (the budget, above). This
      replaced default-deny growth (SOUL-202): with the budget a target, the tests
      decide, not the count.
 
@@ -244,7 +244,7 @@ Then the signal is the first accumulation that would fill one.
       is inflation — cut it.
 
    Record honest answers in the draft's notes or the witness entry that follows. A
-   failed self-test is not a draft failure; it is a flag for the Body to weigh during
+   failed self-test is not a draft failure; it is a flag for the user to weigh during
    curation.
 
 7. **Format the deployed `mind.md`.** Use this shape:
@@ -282,7 +282,7 @@ Then the signal is the first accumulation that would fill one.
    N", "Mind #N", "item N", "rule N") with a plain `grep -rn` over the working
    tree — not `git grep`, which skips gitignored files, and the motivating hit was
    in a gitignored registry file. List each hit, with what it should now point at,
-   in the draft's notes for the Body — never in the Mind text itself.
+   in the draft's notes for the user — never in the Mind text itself.
 
 8. **Grade every change; apply the minor ones, hold the major ones (A032).**
    **Write the draft to `.ai/`, never in place** — e.g.
@@ -297,23 +297,23 @@ Then the signal is the first accumulation that would fill one.
      - **Minor — applied on its own:** a new item; new evidence or a new incident
        added to an item; a citation fixed; a rewording that keeps the item's rule,
        numbers and incident; wrapping and spacing.
-     - **Major — held for the Body:** cutting an item or part of one; changing what
+     - **Major — held for the user:** cutting an item or part of one; changing what
        an item tells a session to do (a rule reversed or loosened, a number
        changed); dropping an incident or record id from an item (an item without
        its incident gets reinterpreted — F053/A020); merging two items; any change
-       to an item the Body wrote or marked as theirs; the Mind growing past its line
-       cap (step 4's 120, or the cap the Body set) — but only the overflow: apply the
+       to an item the user wrote or marked as theirs; the Mind growing past its line
+       cap (step 4's 120, or the cap the user set) — but only the overflow: apply the
        minor changes that fit under the cap (new evidence on existing items first,
        then new items, strongest first) and hold just the ones that would pass it,
        with ONE concrete question: "cut or merge these N weakest items (<names>), or
        raise the cap to <X> lines". Holding all of them because together they passed
        the cap kept twelve minor changes waiting a day and a half at one adopter while
        the Mind fell 28 entries behind (field report, 2026-11-18; SOUL-243). A first Mind is major too: it
-       adds an always-on file and an import line in the Body's `CLAUDE.md` (below).
+       adds an always-on file and an import line in the user's `CLAUDE.md` (below).
    - **Never apply a draft older than the Mind.** Before applying any draft, the minor one
      or a held one after a yes, check that the Mind is still what the draft was written
      from. If it changed since, redo the draft from the Mind as it is now and run the
-     brake again. Copying an old draft over the Mind drops what the Body edited in
+     brake again. Copying an old draft over the Mind drops what the user edited in
      between.
    - **Run the brake before applying anything.** Write the minor-only version (the
      prior Mind plus the minor changes alone) to `.ai/distill/mind-minor-<date>.md`
@@ -337,31 +337,31 @@ Then the signal is the first accumulation that would fill one.
        "mind: auto-distill (minor) — <what changed>"`.
      - **Not in git** (an ignored record): nothing more to do.
 
-     Then one line to the Body: *"☀  Mind refreshed: <what changed> — say no to undo"*.
+     Then one line to the user: *"☀  Mind refreshed: <what changed> — say no to undo"*.
      Tracked in this repo, it says what is left to do: *"☀  Mind refreshed: <what
      changed> — commit it with your work, or say no to undo"* (`☀  ` marks a line about
-     something the Soul did on its own: `/soul-handoff` step 5; a distill the Body asked
+     something the Soul did on its own: `/soul-handoff` step 5; a distill the user asked
      for carries no mark). The first such line in a project that has no `upkeep:` answer
      adds "to turn this off: /soul-init revisit upkeep".
    - **The undo, on a no,** takes out this refresh and keeps every edit made since:
      `git merge-file -p <mind path> .ai/distill/mind-after-<stamp>.md .ai/distill/mind-before-<stamp>.md > .ai/distill/mind-undo-<stamp>.md`.
      Exit 0: copy the `mind-undo` file over the Mind (in a vault, `vault.py sync .`
      again). Any other exit: the same or neighbouring lines were edited since, or a later
-     refresh changed them (undo that one first); leave the Mind as it is and show the Body
+     refresh changed them (undo that one first); leave the Mind as it is and show the user
      those lines. Never copy `mind-before` over the Mind, and never
-     `git checkout` it: both drop what the Body added after the refresh. Then name what
+     `git checkout` it: both drop what the user added after the refresh. Then name what
      was undone in `.ai/distill/mind-declined-<date>.md` (add to it if it exists), so the
      next refresh does not bring it back.
    - **Hold the major changes.** Save the full draft as
      `.ai/distill/mind-held-<date>.md` — the name `/soul-next` looks for — opening with
      a `## Changes` heading and one `- ` line per waiting change (and the cap
-     question, if any); `hooks/upkeep.py --start` counts that list and tells the Body
+     question, if any); `hooks/upkeep.py --start` counts that list and tells the user
      at every session start until it is answered — a held draft is a question, and it
      reached the owner only when a session chose to raise it. A later distill folds a
      waiting held file into its own proposal and replaces it, rather than stopping
-     behind it. Say one line to the Body: *"☀  Mind: N changes wait for your yes — <short names>, in
-     .ai/distill/mind-held-<date>.md"*, the file as a link that opens on the Body's
-     machine (the contract's Register). Nothing major is applied until the Body says
+     behind it. Say one line to the user: *"☀  Mind: N changes wait for your yes — <short names>, in
+     .ai/distill/mind-held-<date>.md"*, the file as a link that opens on the user's
+     machine (the contract's Register). Nothing major is applied until the user says
      yes; on the yes, apply it the same way (redone first if the Mind changed since it was
      written; a new `<stamp>` with its own before and after copies; tracked in this repo, do not commit: "commit it with your work"), then delete
      the held file. On a no, leave the Mind as it is and rename the held file to
@@ -369,9 +369,9 @@ Then the signal is the first accumulation that would fill one.
      declined: step 1 reads it, so the same change is not proposed again. With both
      present, the minor ones apply and the major ones wait.
 
-   **When the Body reviews the held changes** — at once when the Body ran this, or
+   **When the user reviews the held changes** — at once when the user ran this, or
    later on request — the review surface must make the *load-bearing question per
-   entry* cheap to judge — the Body cannot weigh a draft buried in passing-check prose (the
+   entry* cheap to judge — the user cannot weigh a draft buried in passing-check prose (the
    I037 pain). Apply the compact, gap-only discipline the completion gate
    already adopted (SOUL-055: "expand to the failing check only on a real gap;
    do not recite passing checks"):
@@ -384,7 +384,7 @@ Then the signal is the first accumulation that would fill one.
    - **One load-bearing verdict per delta entry.** For each new/changed item:
      `what it prevents or generates · anchor · UNGUESSABLE? Y/N — could a fresh
      session reason its way back to this?` A "Y, they could" is a prune
-     candidate — surface it for the Body to cut, do not hide it.
+     candidate — surface it for the user to cut, do not hide it.
    - **Checks: run all, recite none.** Steps 4–6 (4 shrinkage checks, the guards,
      3 diagnostics) still run in full — that honesty is non-negotiable. But
      present them as **one status line each, expanded only on a flag**, e.g.
@@ -401,7 +401,7 @@ Then the signal is the first accumulation that would fill one.
    `repair` whose detail names the line and the file. It reads only a `mind.md` that
    exists, so for a first Mind run it again right after the file is written. When it
    reports that repair — for a first Mind, expect it; a first Mind is always held —
-   the Body's yes covers two writes: `mind.md` and that import line, placed by `/soul-init`'s `mind` rule (at
+   the user's yes covers two writes: `mind.md` and that import line, placed by `/soul-init`'s `mind` rule (at
    the top of the file the detail names, relative to it; that is `CLAUDE.local.md` when
    Soul's lines are there). Say so in the draft's one-line summary ("first Mind: the
    yes also adds `@.soul/mind.md` to CLAUDE.md"). Step 8 used to stop at the draft and

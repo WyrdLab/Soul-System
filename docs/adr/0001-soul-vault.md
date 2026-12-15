@@ -1,6 +1,6 @@
 # ADR 0001 — The Soul vault: records in one private repo, reached by a `.soul` link
 
-**Status:** built in v3.4.0 on the Body's go-ahead (2026-10-22: "go ahead with
+**Status:** built in v3.4.0 on Soul's owner's go-ahead (2026-10-22: "go ahead with
 steps 1-4", then 5–7); the pilot on one project is pending. **Source:** SOUL-I079 —
 its DISCUSSED, CLARIFIED, ROUND 2–5, LINK TEST and SIMPLIFIED fields hold the full
 discussion; this file holds only the decision and what binds the code.
@@ -8,10 +8,10 @@ discussion; this file holds only the decision and what binds the code.
 ## Context
 
 A Soul record (witness, ideas, Mind, handoff) has lived inside each project, either
-tracked in git or kept local. The Body works across many projects of different
+tracked in git or kept local. Soul's owner works across many projects of different
 sensitivity. They wanted one private, consistent home for every record: kept safe
 through machine changes, out of public repos, and in one place for cross-project
-work. In the Body's words: "capture, protability, and management are all part of
+work. In Soul's owner's words: "capture, protability, and management are all part of
 the issue".
 
 ## Decision
@@ -21,13 +21,13 @@ the issue".
    and `projects/<key>/soul/` (the record). A one-line machine file names the
    default vault, the one `/soul-init` offers next time. The project's `.soul` link
    is the record of which vault that project uses, so no tool keeps a list of vaults
-   or searches several. The Body: "i don't want an overengineered system". Other
+   or searches several. Soul's owner: "i don't want an overengineered system". Other
    folders beside `soul/` in `projects/<key>/` — such as `notes/` for material
    retired from a project — are the owner's: `vault.py sync` commits them and no
    tool reads them (upstream mining, 2026-11-12; SKILL-KIT's note).
    *Changed 2026-11-13 (v3.13.0, SOUL-I092 round 2).* Until then this read "One
    vault per machine", and `/soul-init` offered a vault only where one already
-   existed. The Body: "we ask if they want a vault and which. they specify or take
+   existed. Soul's owner: "we ask if they want a vault and which. they specify or take
    the default. that's it right? it is then recorded in the links where the vault is
    for that project. soul-system doesn't need to know about any others?" `check`,
    `sync` and the session-start line already followed the link; `vault.py init` now
@@ -44,8 +44,8 @@ the issue".
    confidential or restricted — and the one rule enforced was that `restricted`
    never went in a vault. Read from the code, a label was written to `project.md`
    and shown in the index, and no tool behaved differently for three of the four;
-   the Body's own vault held 15 projects under three labels, all handled alike. The
-   Body: "should we instead just rely on people themselves to manage and stop making
+   Soul's owner's own vault held 15 projects under three labels, all handled alike. Soul's
+   owner: "should we instead just rely on people themselves to manage and stop making
    distinctions? if someone wants to keep things separate then they could have
    multiple vaults or a single one." So nothing is asked and nothing is refused;
    whose material may go where is the owner's judgment, and keeping things apart is
@@ -53,7 +53,7 @@ the issue".
    is and read by nothing. The boundary is still where the vault lives: a closed
    system's vault stays on that system.
    Tags replace the free-form `contributes:` line and are written as Obsidian's
-   `tags:` list. The Body: "these vaults i think should adopt obsidian style - that
+   `tags:` list. Soul's owner: "these vaults i think should adopt obsidian style - that
    is essentially a standard. i don't want our own style if we can help it."
    Obsidian's rules hold (obsidian.md/help/tags, read 2026-11-13): letters, digits,
    `_`, `-` and `/`; no spaces; not all digits. An older `contributes:` line still
@@ -94,9 +94,9 @@ the issue".
   retrospective), and outside imports that fail silently and get confabulated
   (SOUL-F038).
 - **Do nothing and hide `.soul/` with an exclude.** That answers clutter, but not
-  the Body's main aim: one consistent home.
+  Soul's owner's main aim: one consistent home.
 - **A backup-only copy.** It kept the record in the project, so it did not give
-  the one home the Body asked for (CLARIFIED); it had been the fallback "if links
+  the one home Soul's owner asked for (CLARIFIED); it had been the fallback "if links
   fail", and the links passed.
 - **Vault levels and read-down access (Bell–LaPadula).** Drafted in ROUND 5, cut
   by SIMPLIFIED. Revisit only if two vaults ever share one machine.
@@ -104,14 +104,14 @@ the issue".
 ## Private-name lists
 
 Each project's `private-names.txt` travels with its record and is committed to the
-vault (the Body's call, 2026-10-22): it arms the secret guard on the next machine.
+vault (Soul's owner's call, 2026-10-22): it arms the secret guard on the next machine.
 The guard does not flag those lists in a vault. A list can hold names no record
-mentions, such as a work email; those enter the vault's history — the Body kept
+mentions, such as a work email; those enter the vault's history — Soul's owner kept
 the lists with that known (2026-10-22).
 
 Private names in a vault commit still warn, except inside those kept lists
 themselves (v3.6.3, below). The guard cannot confirm a GitLab
-repo is private, and it never assumes a repo is private (the Body's call,
+repo is private, and it never assumes a repo is private (Soul's owner's call,
 2026-10-22): the warnings are expected noise, never a block.
 
 ## The sidecar layout (v3.6.2; v3.6.3)
@@ -119,7 +119,7 @@ repo is private, and it never assumes a repo is private (the Body's call,
 Some projects' records are their public product. Soul-System's witness, ideas and
 Mind are what it publishes, so they stay tracked in its git. Only its private files
 lived on one disk with no backup: `.soul/` (handoff, private-names list) and the
-gitignored `registry/` (SOUL-223). The Body chose to move just those into the vault
+gitignored `registry/` (SOUL-223). Soul's owner chose to move just those into the vault
 (SOUL-225). `vault.py link --sidecar` moves `.soul/` alone and leaves the root
 record where it is.
 
@@ -158,7 +158,7 @@ there.
   tested; Codex was not.
 - A Claude Code change that treats a junctioned folder as inside the project. The
   allowed-directory step would then be unneeded but harmless.
-- The Body ends up wanting a second vault on one machine (decision 1). *It
+- The owner ends up wanting a second vault on one machine (decision 1). *It
   happened, 2026-11-13:* decision 1 now allows it, by the link and with no list of
   vaults. What would make the new form wrong: a tool that must find a project's
   record without its link (a fresh clone, the upstream mining pass) looking only in

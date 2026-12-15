@@ -66,8 +66,8 @@ released: it is the last stage, so there is no next one to name (mining pass 3,
 SOUL-234 — a released project was asked it, and both suggestions had already happened). Fall back to the prose
 screen below only when the prompt is unavailable (a `claude -p` run). Never draft the
 owner's answers for them beyond the preset's defaults — the first live run pre-filled
-question 1 with a paragraph of this repo's internals, the opposite of approachable (the
-Body's test, 2026-08-26, SOUL-181).
+question 1 with a paragraph of this repo's internals, the opposite of approachable (Soul's
+owner's test, 2026-08-26, SOUL-181).
 
 The prose screen below is the `claude -p` fallback only; there the stage is already
 the argument — show the chosen one with its description, do not re-ask it.
@@ -210,7 +210,7 @@ is invisible to the model by design, so the always-on block has to carry them.
      each with its description; the current stage refreshes — and stop. A look never
      writes and never drafts: the first live run answered a look with the full screen
      and a drafted proposal (2026-08-26); the fix was to stop drafting, not to stop
-     asking — the 2.2.1 run printed a hint and stopped, and the Body asked whether the
+     asking — the 2.2.1 run printed a hint and stopped, and Soul's owner asked whether the
      stage should be typed or picked (same day). **Argument equal to the current stage:
      refresh** — rewrite the block from the current preset keeping the owner's
      answers. Drop the lines under *Old preset lines* below; any other rule line that is not

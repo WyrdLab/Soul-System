@@ -12,12 +12,12 @@ place to put that is the `OWED UPSTREAM` field of `.soul/handoff.md`. That file 
 gitignored and rewritten from scratch every session, so a parked lesson is one
 careless `OWED UPSTREAM: none` away from being gone forever. v2.1.1 could not make
 the storage durable, so it made the session **shout** instead: carry it forward, and
-if an entry has ridden three cursors, say so in the field and tell the Body.
+if an entry has ridden three cursors, say so in the field and tell the owner.
 
 The shouting works — it is how the sixteen stranded SENSOR-FORGE items became visible. But it
 fires in the adopting project's session, where the owner can do nothing about it, and
 it reads as a request to contribute upstream when it is actually a data-loss alarm.
-An adopter who never intends to contribute gets nagged anyway. **Body's call,
+An adopter who never intends to contribute gets nagged anyway. **Soul's owner's call,
 2026-08-28: stop showing it.**
 
 Silencing the alarm alone would make things strictly worse — the hazard it guards is
@@ -157,10 +157,10 @@ Write `tools/upstream-migrate.py`. For each project path given (or read from
 
 **Dry-run is the default.** `--apply` is required to write. The dry run prints, per
 project, the target path and a unified diff of both files. **Nothing is applied until
-the Body has read the dry run** — this script's failure mode is destroying exactly the
+the owner has read the dry run** — this script's failure mode is destroying exactly the
 material the change exists to protect.
 
-Keep the original cursor text in `<project>/.soul/handoff.md.pre-2.3.0` until the Body
+Keep the original cursor text in `<project>/.soul/handoff.md.pre-2.3.0` until the owner
 confirms the migration landed; delete on confirmation.
 
 ### Task 2 — `/soul-handoff`
@@ -182,7 +182,7 @@ confirms the migration landed; delete on confirmation.
 ### Task 3 — `/soul-capture` finding mode
 
 STEP 0's non-Soul-System branch: write the drafted finding into `upstream.md`, tell
-the Body in one clause, stop. Steps 4–8 still do not apply. The `SOUL-F001` collision
+the owner in one clause, stop. Steps 4–8 still do not apply. The `SOUL-F001` collision
 guard stays exactly as written.
 
 ### Task 4 — Contract trim (`operations/CLAUDE.md`)
@@ -211,7 +211,7 @@ STEP 0 uses: this repo's `witness.md` uses `SOUL-###` and `findings/open/` exist
 reach the public repo. Refresh it in this task: it holds eight entries from
 2026-06-09 against nineteen cursors on disk.
 
-**Honest limit:** this fires only when the Body runs `/soul-next` here. There is no
+**Honest limit:** this fires only when the owner runs `/soul-next` here. There is no
 scheduled collector, and this plan does not build one. That is a deliberate trade —
 the durable store means an uncollected note is stale, not lost.
 
@@ -256,7 +256,7 @@ result as the next witness entry here. A defect becomes v2.3.1.
 
 Prose with no executor is the same class of risk as v2.1.0 and v2.2.0, both of which
 shipped unrun and both of which needed a point release. Task 9 is the executor;
-whether it runs before or after the cut is the Body's release-first call, stated out
+whether it runs before or after the cut is Soul's owner's release-first call, stated out
 loud either way (rule 8).
 
 ## What this plan deliberately does not do

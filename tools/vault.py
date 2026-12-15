@@ -1374,8 +1374,8 @@ def _commits(n):
 
 
 def _merge_server(vault, remote, merge, head, up):
-    """Merge the server's commits when git can do it cleanly, then push (SOUL-243: the
-    Body, "yes on both. go" — sync merges the server's commits itself when git can do
+    """Merge the server's commits when git can do it cleanly, then push (SOUL-243: Soul's
+    owner, "yes on both. go" — sync merges the server's commits itself when git can do
     it cleanly and reports only a real conflict). The merge is checked first in memory
     (`merge-tree --write-tree`: a conflict exits 1 and touches no file), then against
     the files in use here. The merge commit is built from that tree with `commit-tree`

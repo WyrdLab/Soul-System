@@ -72,7 +72,7 @@ Returns live in `amendments/returned/`, revisited when related evidence surfaces
 ## Filing a Finding
 
 When an observation matters but does not yet warrant amending the Soul, it is filed
-as a Finding (scaffold via `/soul-capture finding` — earned, the Body decides):
+as a Finding (scaffold via `/soul-capture finding` — earned, the owner decides):
 
 ```
 FINDING ID:      [project-code]-F[sequential number]

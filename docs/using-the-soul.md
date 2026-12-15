@@ -246,6 +246,6 @@ found only when you name that vault again. Why and how:
 
 ---
 
-**Source:** Built at the Body's ask after the 2.0 ship (witness SOUL-168 session) —
+**Source:** Built at Soul's owner's ask after the 2.0 ship (witness SOUL-168 session) —
 the lifecycle view the README and the book don't carry: who does what, and when.
 **Status:** active; the README links here from "What you get".

@@ -122,7 +122,7 @@ def plan_home(project):
 
 def is_store(relpath, home=None):
     """True for a record store. A plan.md is one only beside witness.md (v3.19.0, PL13,
-    the Body's Q35): a project whose record is in .soul/ may keep its own plan.md at the
+    Soul's owner's Q35): a project whose record is in .soul/ may keep its own plan.md at the
     root, and that file is the project's, read by the name rules like any other. With
     no record yet (home None) every plan.md counts, as before. settings.md is an ordinary
     file name, so only the one in .soul/ is Soul's."""

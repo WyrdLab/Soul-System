@@ -1,6 +1,6 @@
 # `/soul-migrate` — move a project to another computer (v1, Fast)
 
-**Status:** approved design, 2026-10-19 — the Body's grilling session on SOUL-I067
+**Status:** approved design, 2026-10-19 — Soul's owner's grilling session on SOUL-I067
 (I067's entry records the approval).
 **Scope:** one project-invoked skill with a pack side and a receive side, and one
 small helper. Fast mode is built; Standard and Thorough are written guidance only.
@@ -12,7 +12,7 @@ Moving to a new computer loses what git does not carry: gitignored records
 (`witness.md`, `.soul/`), `.ai/` working files, untracked inputs, uncommitted work,
 local branches and stashes, and the project's Claude memory folder (kept outside the
 repo, under a name derived from the project's path). An adopting project (NAV-TOOL)
-piloted a migration skill; its lessons shape this one. The Body asked for the
+piloted a migration skill; its lessons shape this one. Soul's owner asked for the
 lightest version that works — the AI running the move can cover gaps — so v1 keeps
 the pilot's two load-bearing ideas (verify every file on arrival; never overwrite on
 placement) and leaves its archive/split/encrypt/snapshot machinery out.
@@ -137,4 +137,4 @@ with two branches (one unpushed), a stash, an uncommitted edit, an untracked fil
 ignored record file, a rebuildable folder and a fake memory folder is packed, verified,
 placed at a different path, and compared — tree, branches, remotes, patch applied,
 memory placed, rebuildable folder absent and listed. Then the live trial (an
-adopting project the Body chose) runs pack here and receive on the new computer.
+adopting project Soul's owner chose) runs pack here and receive on the new computer.

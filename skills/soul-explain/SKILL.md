@@ -31,7 +31,7 @@ this one only illuminates.
      equivalent or defined inline on first use. No bare acronyms; no Soul-System
      vocabulary (Witness/Council/Mind/Finding/etc) without a one-clause gloss.
    - `--eli5` — preset shortcut: equivalent to `--depth=low --no-jargon` AND
-     prefer concrete analogies over abstract framings. For when the Body wants
+     prefer concrete analogies over abstract framings. For when the user wants
      the cleanest possible read.
    - `council` — multi-lens mode. Describe the target through several Council
      lenses in a SINGLE pass (e.g. Skeptic: what's the unexamined assumption?
