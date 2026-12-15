@@ -136,8 +136,9 @@ with `/hooks` to enable automatic contract delivery and the completion reminder.
 Updating: see below. See the [Codex host guide](operations/codex.md) for coverage and supported workflows.
 
 **Using the project from several AI tools?** Keep the shared instructions in `AGENTS.md`
-and make `CLAUDE.md` one line, `@AGENTS.md`: Claude Code reads `CLAUDE.md`, not
-`AGENTS.md`, and this is the pattern its
+and make `CLAUDE.md` one line, `@AGENTS.md`. Claude Code reads `AGENTS.md` only when
+there is no `CLAUDE.md`; with both, it reads `CLAUDE.md` alone, so that one line makes
+it read both. This is the pattern its
 [memory docs](https://code.claude.com/docs/en/memory) give. Avoid making `CLAUDE.md` a
 symlink to `AGENTS.md`: on Windows a cloned symlink can turn into a one-line text file,
 and Claude's edit tools refuse to write through one. This is advice only; Soul never

@@ -1250,20 +1250,43 @@ def check_line_endings(c):
 
 def check_mind(c):
     """The Mind loads through Soul's rules copy, which imports it (rules-copy.py; ADR 0002,
-    2026-12-15). Soul adds no line for it to the user's instruction files."""
+    2026-12-15). Soul adds no line for it to the user's instruction files: where the copy
+    is not in use and no line loads the Mind, a notice gives the line to add by hand."""
     p, rules = c["project"], c["rules"]
     have = rulescopy.mind(p)
     if not have:
         return None
+    st = rules["state"]
+    left = st != "source-repo" and rulescopy._left(p)
+    # The copy's own state, as `migrate` reads it: an old rules line hides it.
+    own = rulescopy.copy_state(p)[0] if st == "old-import" else st
+
+    def notice(detail):
+        it = _item("mind", detail=detail)
+        it["notice"] = True
+        return it
+
     # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
-    if rules["mind_files"]:
-        files = rules["mind_files"]
+    # `migrate` is offered only where it can run: the states check_import offers it in,
+    # never beside `import: leave`, and a newer copy only when it imports the Mind itself.
+    files = rules["mind_files"]
+    if files and not left and (own in ("missing", "stale", "current") or (
+            own == "newer" and rulescopy._loads_mind(p, have))):
         return _item("mind", "repair", ", ".join(files), None, "inferred",
                      "{} load{} {} by an old line; Soul's rules copy, {}, loads it instead. "
                      "Write the copy, then take the old line out (`rules-copy.py migrate`; "
                      "skill: import).".format(" and ".join(files), "s" if len(files) == 1
                                               else "", have, rulescopy.COPY))
-    if rules["state"] in ("missing", "stale"):
+    mine = list(dict.fromkeys(files + rules["mind_kept"]))
+    if mine:
+        return notice("The project's Mind, {}, is loaded by your own line in {}; Soul leaves "
+                      "that line alone.".format(have, " and ".join(mine)))
+    if (left or own == "edited") and not rulescopy._loads_mind(p, have):
+        return notice("Soul's rules file is not in use here ({}), so nothing loads the "
+                      "project's Mind, {}. To load it, add the line `@{}` to CLAUDE.md "
+                      "yourself.".format("you chose to leave it out" if left else
+                                         "it was changed by hand", have, have))
+    if st in ("missing", "stale"):
         return _item("mind", "repair", have, None, "inferred", "{} is not loaded yet: Soul's "
                      "rules copy, {}, loads it (`rules-copy.py write`; skill: import)."
                      .format(have, rulescopy.COPY))

@@ -69,7 +69,9 @@ session later; nothing else breaks.
   README says so.
 - The Mind was still loaded by a line in `CLAUDE.md`, so it was missing in sessions
   started in a subfolder (0 of 2, same day). Since the 2026-12-15 amendment below the copy
-  imports it, so this is expected fixed; to be measured.
+  imports it, but that does not fix this: from a subfolder session the copy loads and
+  its Mind import does not (measured 2026-12-15, 1 of 1), so the Mind is still missing
+  there, as it was with the `CLAUDE.md` line.
 - The Soul System repo keeps loading `operations/CLAUDE.md` directly and gets no copy.
 
 ## 2026-12-15: the Mind comes through the copy
@@ -90,7 +92,11 @@ Soul owns (`.claude/rules/soul.md`). The owner's decisions Q47 and Q48, 2026-12-
 line until `/soul-init` runs: `rules-copy.py migrate` writes the copy with the import,
 reads it back, and only then takes the old line out, as it does for the old rules line
 (decision 6). While such a line still loads the Mind, the copy leaves the import out, so
-the Mind never loads twice. Session start never edits a tracked instruction file: the
+the Mind never loads twice. A Mind line with other words on it stays where it is and
+keeps loading the Mind. An `AGENTS.md` line counts only when Claude Code reads that
+file: when there is no `CLAUDE.md`, `CLAUDE.local.md` or `.claude/CLAUDE.md`, or one
+imports it (measured 2026-12-15); otherwise the copy imports the Mind and `migrate`
+leaves the line. Session start never edits a tracked instruction file: the
 edit would show up as a change the user did not make. The Soul System repo keeps its own
 `@.soul/mind.md` line and gets no copy.
 

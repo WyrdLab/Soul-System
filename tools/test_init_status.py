@@ -501,6 +501,36 @@ def main():
     st, by = status(env, p10c)
     check("a Mind beside the old rules line alone: the `import` repair's copy brings it, so "
           "no item of its own", "mind" not in by and by["import"]["action"] == "repair", by)
+    # `migrate` is offered only where it runs; elsewhere the old Mind line is the user's
+    # own, and a Mind nothing loads is said, with the line to add.
+    leave = {".soul/settings.md": "import: leave 2026-12-01\n"}
+    edited = {RULES_COPY: "<!-- Soul System rules, version 3.9.1, sha256 {}. x -->\nmine\n"
+              .format("0" * 64)}
+    for name, files, says in (
+            ("import: leave", dict(leave, **{"CLAUDE.md": "@.soul/mind.md\n"}),
+             "is loaded by your own line in CLAUDE.md; Soul leaves that line alone"),
+            ("an edited copy", dict(edited, **{"CLAUDE.md": "@.soul/mind.md\n"}),
+             "is loaded by your own line in CLAUDE.md; Soul leaves that line alone"),
+            ("a line with other words on it", {"CLAUDE.md": "Notes: @.soul/mind.md\n"},
+             "is loaded by your own line in CLAUDE.md; Soul leaves that line alone"),
+            ("import: leave and no line", leave,
+             "you chose to leave it out), so nothing loads the project's Mind, .soul/mind.md. To "
+             "load it, add the line `@.soul/mind.md` to CLAUDE.md yourself."),
+            ("an edited copy and no line", edited,
+             "it was changed by hand), so nothing loads the project's Mind, .soul/mind.md. To "
+             "load it, add the line `@.soul/mind.md` to CLAUDE.md yourself.")):
+        p = repo(tmp, "mind-" + re.sub(r"\W+", "-", name), dict(files, **{
+            ".soul/witness.md": "# W\n", ".soul/mind.md": "# Mind\n"}))
+        st, by = status(env, p)
+        it = by.get("mind", {})
+        check("a Mind, {}: a notice, no repair".format(name), it.get("notice") is True
+              and it.get("action") == "none" and says in it.get("detail", ""), it)
+    p = repo(tmp, "mind-leave-root", dict(leave, **{".soul/witness.md": "# W\n",
+                                                    "mind.md": "# Mind\n"}))
+    st, by = status(env, p)
+    check("... a root mind.md: the line to add is `@mind.md`",
+          "add the line `@mind.md` to CLAUDE.md" in by.get("mind", {}).get("detail", ""),
+          by.get("mind"))
 
     # 11 — line endings: rule committed, CRLF working copy only → repair
     p11 = repo(tmp, "eol", {".gitattributes": RULES, "a.txt": "one\ntwo\n"})

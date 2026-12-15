@@ -521,8 +521,6 @@ def mind_import(old, new):
             ("a failed write", {".claude/rules": "a file\n"}),
             ("an edited copy", {COPY: copy("3.9.1", OLD) + b"mine\n"}),
             ("a foreign soul.md", {COPY: "mine\n"}),
-            ("other words on the line", {"CLAUDE.md": "Notes: @.soul/mind.md\n"}),
-            ("a note after the import", {"CLAUDE.md": "@.soul/mind.md  (the notes)\n"}),
             ("import: leave", {".soul/settings.md": "import: leave 2026-12-01\n"}),
             ("a newer copy without the Mind's import", {COPY: copy("3.11.0", NEW)})):
         p = project("mind-no-" + re.sub(r"\W+", "-", name), dict(rec, **dict(
@@ -532,6 +530,102 @@ def mind_import(old, new):
         check("migrate, {}: the Mind line stays, nothing changed, exit 1, said".format(name),
               r.returncode == 1 and tree(p) == before and r.stderr.startswith("rules-copy: "),
               (r.returncode, r.stdout, r.stderr))
+    # A Mind line with other words on it stays and goes on loading the Mind, so the copy
+    # leaves its import out; it never holds up the rules line's move.
+    for name, text in (("other words on the line", "Notes: @.soul/mind.md\n"),
+                       ("a note after the import", "@.soul/mind.md  (the notes)\n")):
+        p = project("mind-mixed-" + re.sub(r"\W+", "-", name), dict(rec, **{
+            ".soul/mind.md": "# M\n", "CLAUDE.md": OLD_LINE + "\n" + text}))
+        r = tool(new, "migrate", p)
+        check("migrate, a Mind line with {}: the rules line out, that line kept, the copy "
+              "without the Mind's import, and said".format(name), r.returncode == 0
+              and read(os.path.join(p, "CLAUDE.md")) == text.encode()
+              and read(os.path.join(p, COPY)) == copy("3.10.0", NEW) and state(new, p) == "current"
+              and "CLAUDE.md line 2 loads the Mind and holds other words too" in r.stdout,
+              (r.returncode, r.stdout, r.stderr))
+        before = tree(p)
+        r = tool(new, "migrate", p)
+        check("... and again, with that line alone: nothing changed, exit 0",
+              r.returncode == 0 and tree(p) == before, (r.returncode, r.stdout, r.stderr))
+
+    # AGENTS.md: Claude Code reads it only when the project has no CLAUDE.md,
+    # CLAUDE.local.md or .claude/CLAUDE.md, or one of those imports it (measured
+    # 2026-12-15). A Mind line Claude Code skips loads nothing: the copy imports the Mind,
+    # and migrate leaves that line to its owner.
+    for n, (files, read_by_claude) in enumerate((
+            ({"CLAUDE.md": "# Mine\n"}, False),
+            ({"CLAUDE.local.md": "# Mine\n"}, False),
+            ({".claude/CLAUDE.md": "# Mine\n"}, False),
+            ({"CLAUDE.md": "@AGENTS.md\n"}, True),
+            ({".claude/CLAUDE.md": "@../AGENTS.md\n"}, True))):
+        p = project("mind-agents{}".format(n), dict(rec, **files, **{
+            "mind.md": "# M\n", "AGENTS.md": "# P\n@./mind.md\n"}))
+        start(new, p)
+        had = read(os.path.join(p, COPY))
+        r = tool(new, "migrate", p)
+        if read_by_claude:
+            check("an AGENTS.md Mind line beside {} (imported): it loads the Mind, so the copy "
+                  "leaves it out until migrate moves it".format(", ".join(files)),
+                  had == copy("3.10.0", NEW) and r.returncode == 0
+                  and read(os.path.join(p, "AGENTS.md")) == b"# P\n"
+                  and read(os.path.join(p, COPY)) == copy("3.10.0", top),
+                  (r.returncode, r.stdout, r.stderr))
+        else:
+            check("an AGENTS.md Mind line beside {}: Claude Code skips it, so the copy imports "
+                  "the Mind and migrate leaves the line".format(", ".join(files)),
+                  had == copy("3.10.0", top) and r.returncode == 0
+                  and read(os.path.join(p, "AGENTS.md")) == b"# P\n@./mind.md\n"
+                  and read(os.path.join(p, COPY)) == had, (r.returncode, r.stdout, r.stderr))
+    p = project("mind-agents-emptied", dict(rec, **{
+        ".soul/mind.md": "# M\n", "CLAUDE.md": "@.soul/mind.md\n",
+        "AGENTS.md": "@.soul/mind.md\n"}))
+    r = tool(new, "migrate", p)
+    check("migrate empties CLAUDE.md beside an AGENTS.md: the empty file stays, so Claude Code "
+          "does not start reading AGENTS.md and its Mind line", r.returncode == 0
+          and os.path.isfile(os.path.join(p, "CLAUDE.md"))
+          and read(os.path.join(p, "CLAUDE.md")) == b""
+          and read(os.path.join(p, "AGENTS.md")) == b"@.soul/mind.md\n"
+          and read(os.path.join(p, COPY)) == copy("3.10.0", soul) and state(new, p) == "current",
+          (r.returncode, r.stdout, r.stderr))
+
+    # Both Minds there: the copy imports .soul/mind.md. A line to the root mind.md loads
+    # the other Mind, so it neither keeps that import out nor is taken out.
+    p = project("mind-two", dict(rec, **{".soul/mind.md": "# M\n", "mind.md": "# R\n",
+                                         "CLAUDE.md": "# P\n@mind.md\n"}))
+    start(new, p)
+    had = read(os.path.join(p, COPY))
+    check("both Minds, a line to the root one: the copy imports .soul/mind.md",
+          had == copy("3.10.0", soul), had[-60:])
+    r = tool(new, "migrate", p)
+    check("... and migrate leaves the line to the other Mind", r.returncode == 0
+          and read(os.path.join(p, "CLAUDE.md")) == b"# P\n@mind.md\n"
+          and read(os.path.join(p, COPY)) == had, (r.returncode, r.stdout, r.stderr))
+
+    # A migrate cut short after the copy was written: session start says the Mind loads
+    # twice too, not only the rules.
+    p = project("mind-cut-short", dict(rec, **{
+        ".soul/mind.md": "# M\n", "CLAUDE.md": OLD_LINE + "\n@.soul/mind.md\n",
+        COPY: copy("3.10.0", soul)}))
+    unchanged("a migrate cut short, the copy importing the Mind beside its old line: session "
+              "start says the Mind loads twice too", new, p,
+              "The project's Mind loads twice too: from .claude/rules/soul.md and from the old "
+              "line in CLAUDE.md.")
+
+    # The rules change after the copy read back, before migrate ends (an update at that
+    # moment, made by a fake git that the line removal calls): the end check says so.
+    moving2 = plugin("3.10.0", NEW, os.path.join(TMP, "moving-soul2"))
+    shim2 = os.path.join(TMP, "shim2")
+    write(os.path.join(shim2, "git"), '#!/bin/sh\ncase "$*" in *--literal-pathspecs*) echo more '
+          '>> "{}" ;; esac\nexec "{}" "$@"\n'.format(
+              os.path.join(moving2, "operations", "CLAUDE.md"), shutil.which("git")))
+    os.chmod(os.path.join(shim2, "git"), 0o755)
+    p = project("mind-end", dict(rec, **{".soul/mind.md": "# M\n",
+                                         "CLAUDE.md": "# P\n@.soul/mind.md\n"}))
+    r = tool(moving2, "migrate", p, env=dict(ENV, PATH=shim2 + os.pathsep + ENV["PATH"]))
+    check("migrate, the copy out of date by the end: exit 2, said", r.returncode == 2
+          and "the old lines are out, but" in r.stderr
+          and read(os.path.join(p, "CLAUDE.md")) == b"# P\n", (r.returncode, r.stdout, r.stderr))
+
     p = project("mind-newer-ok", dict(rec, **{".soul/mind.md": "# M\n", "CLAUDE.md":
                                               "@.soul/mind.md\n", COPY: copy("3.11.0", soul)}))
     r = tool(new, "migrate", p)

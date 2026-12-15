@@ -112,9 +112,10 @@ or to report a problem. The tool calls already show the work.
    changes something (`--choose`, step 5), and tell the owner why it is slow.
 
    An item with `notice: true` is something only the owner can settle (a rules file
-   changed by hand, a `soul.md` that is not Soul's, two settings files, or a `guard:`
-   line that does nothing): say its `detail` once, before the questions, and go on. Never
-   edit, rename or delete that file yourself. The one exception is the notice about a Stage
+   changed by hand, a `soul.md` that is not Soul's, two settings files, a `guard:`
+   line that does nothing, or a Mind loaded by the owner's own line or by nothing): say
+   its `detail` once, before the questions, and go on. Never edit, rename or delete that
+   file yourself. The one exception is the notice about a Stage
    block with old rules: that is an offer for the report (*How each answer is carried out*,
    `stage`).
 
@@ -331,7 +332,9 @@ it). It is never asked: nothing goes into the owner's `CLAUDE.md`. What the deta
 
 A project whose owner wants Soul's records but not its rules keeps `import: leave` in
 `.soul/settings.md` (`init-status.py record . import leave`, only when the owner asks for
-it); nothing then writes the copy, and an existing copy is theirs to delete.
+it); nothing then writes the copy, and an existing copy is theirs to delete. Leaving out
+the rules file also leaves out the Mind, which only that file imports: the `mind` notice
+then gives the line the owner can add to `CLAUDE.md` themselves.
 **Wiring in `CLAUDE.local.md`** (an old rules or Mind line, or a Stage line, is
 there; or the file exists, git does not track it and `CLAUDE.md` holds none of these —
 `migrate` leaves it in place even when empty, for this reason): write the Stage block
@@ -647,6 +650,8 @@ write an import line for it yourself, into `CLAUDE.md` or anywhere. Run what the
 names, as under `import`: `rules-copy.py write .` when the copy is missing or out of
 date, or `rules-copy.py migrate .` when an older Soul's Mind line is still in an
 instruction file (the same dry run first, and a tracked file put to the owner first).
+Where `migrate` cannot run (`import: leave`, an edited or newer copy) or would keep the
+line (other words on it), the item is a notice instead: relay it, write nothing.
 When the `import` repair runs `migrate` too, one run does both. The copy imports the
 Mind relative to itself (`@../../.soul/mind.md`); a fixed `@.soul/mind.md` written into
 `.claude/CLAUDE.md` once pointed at `.claude/.soul/mind.md` and MODEL-TEST's Mind went

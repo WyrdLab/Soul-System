@@ -54,6 +54,10 @@ COPY = ".claude/rules/soul.md"
 # CLAUDE.local.md: the gitignored local file; a project going public keeps its wiring
 # there (mining pass 3, SOUL-234; tools/dispatch.py already read it).
 IMPORTERS = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "AGENTS.md", "CLAUDE.local.md")
+# Claude Code reads AGENTS.md only when a project has none of these; with any of them
+# there it skips AGENTS.md, unless one imports it (`@AGENTS.md`) (measured 2026-12-15,
+# Claude Code 2.1.347).
+CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", os.path.join(".claude", "CLAUDE.md"))
 # The Mind: `.soul/mind.md` before a root `mind.md`, the order init-status.py's check
 # used before this file chose for it (with both there, vault.py's move refuses). The
 # copy imports it relative to its own folder: Claude Code resolves an import from the
@@ -190,14 +194,14 @@ def _with_mind(rules, rel):
 
 def expected(project, rules=None):
     """The copy's body for this project: the rules, and an import of its Mind when it has
-    one and no old line in an instruction file loads that Mind already (it would load
-    twice)."""
+    one and no old line that Claude Code reads loads that Mind already (it would load
+    twice). A line to the other Mind, when both are there, does not count."""
     rules = installed()[1] if rules is None else rules
     have = mind(project)
     if not have:
         return rules
     # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
-    if any(ln["mind"] == have for ln in old_mind_lines(project)):
+    if any(ln["mind"] == have and ln["read"] for ln in old_mind_lines(project)):
         return rules
     return _with_mind(rules, have)
 
@@ -347,12 +351,36 @@ def old_lines(project):
 
 
 # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
+def _claude_reads(project, rel):
+    """Whether Claude Code reads the instruction file `rel` in this project: any of
+    CLAUDE_FILES, and AGENTS.md only when none of them is there, one imports it, or one
+    is the same file (a link)."""
+    if rel != "AGENTS.md":
+        return True
+    agents = os.path.realpath(os.path.join(project, rel))
+    for name in CLAUDE_FILES:
+        path = os.path.join(project, name)
+        if os.path.realpath(path) == agents:
+            return True
+        try:
+            data = _bytes(path)
+        except OSError:
+            continue
+        folder = os.path.dirname(path)
+        if any(os.path.realpath(os.path.join(folder, os.path.expanduser(t))) == agents
+               for _, targets, _ in import_lines(data) for t in targets):
+            return True
+    return not any(os.path.isfile(os.path.join(project, n)) for n in CLAUDE_FILES)
+
+
+# Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
 def old_mind_lines(project):
     """The lines an older Soul wrote to load the Mind, as old_lines gives them, plus
     "mind": which of MINDS the line loads. Only an import that resolves to this project's
     `.soul/mind.md` or `mind.md` counts: `@../mind.md` in a root CLAUDE.md is a parent
-    project's Mind, not this one's. "live": that file is there. The same parser as the
-    rules line, so a line in a code block or a comment is never one."""
+    project's Mind, not this one's. "live": that file is there. "read": Claude Code reads
+    the line's file (_claude_reads); a line in an AGENTS.md it skips loads nothing. The
+    same parser as the rules line, so a line in a code block or a comment is never one."""
     where = {os.path.realpath(os.path.join(project, *m.split("/"))): m for m in MINDS}
     out = []
     for rel in IMPORTERS:
@@ -363,6 +391,7 @@ def old_mind_lines(project):
             continue
         if b"mind.md" not in data:
             continue
+        read = _claude_reads(project, rel)
         for n, targets, alone in import_lines(data):
             for target in targets:
                 if not MIND_TARGET_RE.match(target):
@@ -370,8 +399,24 @@ def old_mind_lines(project):
                 real = os.path.realpath(os.path.join(os.path.dirname(path), target))
                 if real in where:
                     out.append({"file": rel, "line": n, "target": target, "mind": where[real],
-                                "live": os.path.isfile(real), "alone": alone})
+                                "live": os.path.isfile(real), "alone": alone, "read": read})
     return out
+
+
+# Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
+def _mind_lines(project, have):
+    """(moved, kept) for the Mind at `have`: the old Mind lines `migrate` takes out, and
+    the ones that load that Mind and stay. A line goes only where the copy imports that
+    Mind instead (one to it, or one that loads nothing), only from a file Claude Code
+    reads, and only when it holds nothing else. A line with other words on it stays and
+    goes on loading the Mind, so the copy leaves its import out. With no Mind, nothing
+    goes: there is nothing to import instead."""
+    if not have:
+        return [], []
+    found = [ln for ln in old_mind_lines(project) if ln["read"]]
+    moved = [ln for ln in found if ln["alone"] and (ln["mind"] == have or not ln["live"])]
+    kept = [ln for ln in found if not ln["alone"] and ln["mind"] == have]
+    return moved, kept
 
 
 def has_record(project):
@@ -426,9 +471,10 @@ def is_source_repo(project):
 
 
 def inspect(project):
-    """{"state", "version", "detail", "files", "dead", "mind_files"}. `files` hold an old
-    rules line; `dead` is a sentence on each such line whose target is gone, or "";
-    `mind_files` hold an old line that loads the Mind (`migrate` moves it into the copy).
+    """{"state", "version", "detail", "files", "dead", "mind_files", "mind_kept"}. `files`
+    hold an old rules line; `dead` is a sentence on each such line whose target is gone, or
+    ""; `mind_files` hold an old line that loads the Mind and that `migrate` moves into the
+    copy; `mind_kept` hold one that loads it and stays, because it holds other words too.
     The state is the first that holds:
 
     source-repo  the Soul System itself: loads operations/CLAUDE.md directly, no copy
@@ -445,13 +491,15 @@ def inspect(project):
     stale        unedited, anything else
     """
     out = {"state": "source-repo", "version": None, "files": [], "dead": "", "mind_files": [],
+           "mind_kept": [],
            "detail": "the Soul System's own repo loads operations/CLAUDE.md directly; no copy."}
     if is_source_repo(project):
         return out
     # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
     have = mind(project)
-    out["mind_files"] = list(dict.fromkeys(
-        ln["file"] for ln in old_mind_lines(project) if have and ln["mind"] == have))
+    moved, kept = _mind_lines(project, have)
+    out["mind_files"] = list(dict.fromkeys(ln["file"] for ln in moved if ln["mind"] == have))
+    out["mind_kept"] = list(dict.fromkeys(ln["file"] for ln in kept))
     lines = old_lines(project)  # the old rules line: the same 5.0 removal
     out["files"] = list(dict.fromkeys(ln["file"] for ln in lines))
     out["dead"] = " ".join(
@@ -553,30 +601,34 @@ def _line_edits(project, files, lines):
                     "by hand.".format(rel, real, _what(found)))
         if real in edits:  # CLAUDE.md is often a link to AGENTS.md: one file, one edit
             continue
+        # Only a rules line can be mixed here: a Mind line with other words on it is never
+        # passed in (_mind_lines keeps it).
         mixed = [ln for ln in found if not ln["alone"]]
         if mixed:
-            return ("{} line {} loads {} and holds other words too; take the `@...{}` part "
-                    "out by hand.".format(rel, mixed[0]["line"] + 1, *(
-                        ("the Mind", "mind.md") if "mind" in mixed[0] else
-                        ("the rules", "operations/CLAUDE.md"))))
+            return ("{} line {} loads the rules and holds other words too; take the "
+                    "`@...operations/CLAUDE.md` part out by hand.".format(
+                        rel, mixed[0]["line"] + 1))
         drop = {ln["line"] for ln in found}
         data = _bytes(real)
         kept = [ln for n, ln in enumerate(data.splitlines(keepends=True)) if n not in drop]
         bom = b"\xef\xbb\xbf" if 0 in drop and data.startswith(b"\xef\xbb\xbf") else b""
         # An emptied CLAUDE.local.md stays: it is how a project says that Soul's other
-        # lines belong in the private file, not in CLAUDE.md (init-status.py, _home).
+        # lines (a Stage block) belong in the private file, not in CLAUDE.md (skills/
+        # soul-init, "Wiring in CLAUDE.local.md"; skills/soul-stage, "Where it writes").
+        # An emptied CLAUDE.md or .claude/CLAUDE.md beside an AGENTS.md stays too: without
+        # it Claude Code would start reading AGENTS.md (CLAUDE_FILES).
         names = [os.path.join(project, r) for r in IMPORTERS]
         keep = rel == "CLAUDE.local.md" or any(
-            os.path.islink(p) and os.path.realpath(p) == real for p in names)
+            os.path.islink(p) and os.path.realpath(p) == real for p in names) or (
+                rel in CLAUDE_FILES and os.path.lexists(os.path.join(project, "AGENTS.md")))
         edits[real] = (rel, bom + b"".join(kept), sorted(n + 1 for n in drop), not keep,
                        _what(found))
     return edits
 
 
-# Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
 def _loads_mind(project, have):
     """True when the copy holds a line that imports the Mind at `have` (a newer Soul's
-    copy, which this one does not rewrite)."""
+    copy, which this one does not rewrite, or one edited by hand)."""
     want = os.path.realpath(os.path.join(project, *have.split("/")))
     folder = os.path.dirname(copy_path(project))
     try:
@@ -600,23 +652,24 @@ def migrate(project, dry_run=False):
     project = os.path.realpath(project)
     if is_source_repo(project):
         return refuse("this is the Soul System's own repo; it keeps its line.")
-    # A Mind line goes only where the copy imports that Mind instead: one to the project's Mind, or one that loads
-    # nothing. With no Mind there is nothing to import, so its line stays.
     have = mind(project)
-    minds = [ln for ln in old_mind_lines(project)
-             if have and (ln["mind"] == have or not ln["live"])]
+    minds, stay = _mind_lines(project, have)
     lines = old_lines(project) + minds
     files = list(dict.fromkeys(ln["file"] for ln in lines))
-    if not files:
-        print("no file here has the old line for Soul's rules or its Mind")
-        return 0
-    if _left(project):
+    if files and _left(project):
         return refuse("you chose to leave Soul's rules out of this project (`import: leave` "
                       "in {}).".format(vaultlib.settings_file(project)))
+    for ln in stay:
+        print("{} line {} loads the Mind and holds other words too, so it stays, and the Mind "
+              "goes on loading from it".format(ln["file"], ln["line"] + 1))
+    if not files:
+        if not stay:
+            print("no file here has the old line for Soul's rules or its Mind")
+        return 0
 
-    def target():  # every old Mind line goes, so the copy imports the Mind from the start
-        rules = installed()[1]
-        return _with_mind(rules, have) if have else rules
+    def target():  # the copy as it reads once the lines are out: the Mind imported from
+        rules = installed()[1]  # the start, unless a line that stays loads it
+        return _with_mind(rules, have) if have and not stay else rules
 
     try:
         edits = _line_edits(project, files, lines)
@@ -776,10 +829,19 @@ def _refresh(project):
         elif st == "old-import" and _has_soul_copy(project):
             # Old-line support: remove in 5.0 (ADR 0002, 2026-12-15).
             # The folder of a dead line came back, or a migrate was cut short. The copy is
-            # not refreshed beside a live line, so this must not stay quiet.
+            # not refreshed beside a live line, so this must not stay quiet. A cut-short
+            # migrate leaves a copy that imports the Mind beside the old Mind line too.
+            have = mind(project)
+            twice = list(dict.fromkeys(
+                ln["file"] for ln in old_mind_lines(project)
+                if ln["read"] and ln["mind"] == have)) if have and _loads_mind(
+                    project, have) else []
             return ("Soul's rules load twice in this project: from {} and from the old line in "
-                    "{}. Run /soul-init to take the old line out.".format(COPY, " and ".join(
-                        dict.fromkeys(ln["file"] for ln in old_lines(project) if ln["live"]))))
+                    "{}.{} Run /soul-init to take the old line{} out.".format(COPY, " and ".join(
+                        dict.fromkeys(ln["file"] for ln in old_lines(project) if ln["live"])),
+                        " The project's Mind loads twice too: from {} and from the old line in {}."
+                        .format(COPY, " and ".join(twice)) if twice else "",
+                        "s" if twice else ""))
         elif st == "edited" or (soul and st in ("foreign", "unsafe")):
             return "Soul's rules: " + info["detail"]
     except Exception as exc:
