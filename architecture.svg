@@ -33,7 +33,7 @@
   <title
      id="title1">Soul System Architecture</title>
   <desc
-     id="desc1">The Universe contains everything. Inside the Universe, the owner inhabits the system and bears responsibility for the whole. The Soul (top) holds timeless philosophy; the Witness (left) observes and records; the Council (centre) synthesises across time; the Judge (right) decides in the moment. The Council is a chamber of voices represented symbolically as twelve members around the circle, grouped into three core tiers by colour family: Magistrates (amber), Tribunes (green), Censors (blue). Shade variation within each family represents individual members. The Panel of Experts (the Consults tier) sits outside the Council, parallel to the Witness, summoned when domain authority is required — like the Witness it is a factual source that informs but does not decide. The Hands (produce the work) sit under the owner's authority, directed by the Judge and evaluated by the Council.</desc>
+     id="desc1">The Universe contains everything. Inside the Universe, the Body inhabits the system and bears responsibility for the whole. The Soul (top) holds timeless philosophy; the Witness (left) observes and records; the Council (centre) synthesises across time; the Judge (right) decides in the moment. The Council is a chamber of voices represented symbolically as twelve members around the circle, grouped into three core tiers by colour family: Magistrates (amber), Tribunes (green), Censors (blue). Shade variation within each family represents individual members. The Panel of Experts (the Consults tier) sits outside the Council, parallel to the Witness, summoned when domain authority is required — like the Witness it is a factual source that informs but does not decide. The Hands (produce the work) sit under the Body's authority, directed by the Judge and evaluated by the Council.</desc>
   <!-- THE UNIVERSE: outer frame, contains everything -->
   <rect
      x="103.19606"
@@ -216,7 +216,7 @@
      fill="#5d6d7e"
      id="text12"
      style="stroke-width:1.26206">decides in the moment</text>
-  <!-- THE HANDS: bottom-right, under the owner (directed by Judge, evaluated by Council) -->
+  <!-- THE HANDS: bottom-right, under the Body (directed by Judge, evaluated by Council) -->
   <circle
      cx="897.66986"
      cy="492.06372"
