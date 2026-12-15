@@ -12,7 +12,7 @@ A session's loop. Outside tools plug into the work: `grilling`, from
 [Matt Pocock's skills](https://github.com/mattpocock/skills) (installed separately), is one example.
 
 The walkthrough below describes Claude Code. For the experimental Codex path,
-see [the Codex preview](../README.md#codex-preview) and
+see [the Codex preview](install.md#codex-preview) and
 [host integration](../operations/codex.md); use `$soul-system:soul-*` invocation there, and
 verify hook trust and operation before relying on automatic completion reminders.
 
@@ -251,4 +251,4 @@ found only when you name that vault again. Why and how:
 
 **Source:** Built at Soul's owner's ask after the 2.0 ship (witness SOUL-168 session) —
 the lifecycle view the README and the book don't carry: who does what, and when.
-**Status:** active; the README links here from "What you get".
+**Status:** active; the README links here from "More".

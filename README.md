@@ -1,32 +1,59 @@
 # Soul System
 
-A project memory and a "did you check it?" reminder for AI coding sessions, in Claude Code
-(and Codex, as a preview).
+Notes and working rules for your AI coding sessions, so the next one knows what you decided and why.
+For Claude Code, with an early version for Codex.
 
-Every new AI session starts without the decisions made before it, the reasons
-behind them, or what was half-finished, and a session will say "done" without
-having run anything. The Soul keeps a short record in your project, and when a session
-says it is done, reminds it to check the work first.
+[Quick start](#quick-start) · [What it does](#what-it-does) · [Commands](#commands) · [When you don't need it](#when-you-dont-need-it)
+
+## Why I built it
+
+I kept ending long AI coding sessions and then having to explain everything again in the next one: where
+things stood, and why we had made a choice. The next session could read the code. It could not read what I had
+said the day before.
+
+Other things kept happening too:
+
+- I asked a design question, and the AI started editing.
+- It said "done", and I was left wondering what had actually been tested.
+- Every project needed the same setup and the same instructions, by hand, again.
+
+So I wrote down how I like to work. Soul brings that into each project and keeps the project's notes there.
+
+## A small example
+
+You ask an AI to build a small park, and to keep the middle clear because a big tree goes there later. The next
+day, in a new session, you add a picnic table. On the third day you say: "The big tree is here. Plant it."
 
 <p align="center">
-  <img src="docs/media/handoff-resume.gif" alt="Animation: a session ends before the work does; /soul-handoff writes .soul/handoff.md (where we are, next step, pointers); the next session runs /soul-resume and continues with nothing re-derived." width="100%">
+  <img src="docs/media/tree.png" alt="Day 1: build a small park, keep the middle clear, a big tree goes there later. Day 2, a new session: add a picnic table. Day 3, a new session: the big tree is here, plant it. Without notes, the AI answers that it can't find the big tree. With Soul's notes, the tree stands in the middle of the park." width="100%">
 </p>
 
-## Install
+In tests, the AI planted it in the middle 6 times out of 6 with Soul's notes, and once out of 6 without any.
+Nothing in the park itself says why the middle is empty. You said it once, in a chat the new session never sees.
 
-Needs Python 3.8 or newer. Works on Linux and on Windows, with or without WSL; macOS should
-work but is untested. Windows without WSL also needs
-[Git for Windows](https://git-scm.com/downloads/win), and Python from
-[python.org](https://www.python.org/downloads/) with *Add python.exe to PATH* ticked: the
-`python3` that Windows comes with is only a link to the Microsoft Store.
+<details>
+<summary>How this was tested</summary>
 
-On Windows without WSL, a record kept in a vault is reached through a junction (a
-folder link Windows makes without Developer Mode). Never run `robocopy /MIR` onto a
-project that has one: it deletes the vault's files through the link. Before a big
-cleanup, run `/soul-handoff` or sync the vault first. If the project's git history once
-held `.soul`, Git for Windows can also write old copies into the vault, or delete files
-there, on a checkout, stash, reset or restore: in such a project use git from WSL, or
-sync the vault first.
+Two tests in December 2026 with Claude Sonnet 5.5, three runs with Soul 4.0.0 and three without in each: the
+short story above (four sessions per run), and a longer one (eleven sessions per run) where the park also got a
+stream, flowers, a playground and more benches. The position of the tree was measured in the saved 3D file.
+
+- Of the five runs without notes that missed, three said they could not find a tree, and two planted it about
+  2 m off the middle.
+- Not everything differed. Both sides kept to the flower colours asked for, and both kept the playground away
+  from the water.
+- With Soul a run cost more: about $0.76 against $0.30 in the short test, and $2.90 against $1.20 in the long one.
+- It is a small test on one model, and no run had a short notes file written by hand.
+
+In earlier tests (May and June 2026), 5 of 5 sessions without a written record undid an earlier decision, and 0 of 5
+with one did. The record does not have to be Soul's. How much effort Soul saves you, we have not measured.
+
+</details>
+
+## Quick start
+
+You need [Python](https://www.python.org/downloads/) 3.8 or newer. Soul runs on Linux and Windows; macOS should
+work but is untested. On Windows without WSL, [read this first](docs/install.md#what-you-need).
 
 In Claude Code:
 
@@ -41,44 +68,33 @@ Then, in your project:
 /soul-init
 ```
 
-The first run shows the whole setup as one plan before it writes anything, and
-asks one question: where the record lives. Everything else has a default you can
-change (the stage stays unset), and the answers are kept in `.soul/settings.md`. Run
-it again any time: it says what is set, repairs what broke, and asks only what is
-new.
+It shows the whole setup before it writes anything, and asks one question: where your notes should live. They
+can go in the project's git, in a private repo of yours, or stay only on your computer.
 
-Only want to write something down? Type `/soul-capture` in a project without Soul and pick
-*Just keep notes*: the entry goes into a `.soul/` folder that git ignores, and nothing else
-is turned on. `/soul-init` sets up the rest later and keeps every entry.
+After that, work as usual. End a session with `/soul-handoff` and start the next one with `/soul-resume`.
 
-## What you get
+Using Codex? See [Codex](docs/install.md#codex-preview).
 
-- **One page of rules the AI reads**: ten rules, such as "nothing is done until
-  it is verified by running it" and "never invent history". `/soul-init` puts a copy at
-  `.claude/rules/soul.md`, which Claude Code loads by itself. Soul keeps the copy current
-  when the plugin updates and git ignores it. Put your own rules in `CLAUDE.md`: Soul
-  never overwrites a copy you changed, so an edited one stops updating. For Claude Code
-  Soul writes nothing into your `CLAUDE.md` or `AGENTS.md` (only `/soul-stage` adds a
-  Stage block, when you ask): its rules, and the project's `mind.md` once there is one,
-  come through `.claude/rules/soul.md`.
-- **A record in your project**: `.soul/witness.md` (what happened, and why),
-  `.soul/ideas.md` (what might), and later `mind.md` (the few facts a new session
-  cannot work out for itself) and, if you want one, `.soul/plan.md` (the agreed
-  work, in order; the handoff offers it once).
-- **A reminder before "done"** (the completion gate): when a turn edits files and its
-  reply says the work is done, a hook keeps the session from ending once and asks what was
-  really checked. It goes by wording and sees only edits made with the AI's edit tools, so
-  it misses some "done"s, and it comes at most once per 45 minutes in a project. It does
-  not test the work itself.
-- **A secret guard**: checks each commit and push the AI makes. A password or key stops
-  it (this part needs [gitleaks](https://github.com/gitleaks/gitleaks) installed); a name
-  you listed as private gets a warning, unless GitHub says the repo is private. In Claude
-  Code it is on in every Soul project, from the first session after `/soul-init`. It
-  changes how git finds its hooks for the whole session, so `pre-commit install` and
-  `git lfs install` fail during one: run those in your own terminal. `/soul-init revisit
-  guard` turns it off in one project; one line at the start of each session there says so.
-  Details: [the secret guard](operations/secret-guard.md). Names you want guarded in every
-  project go in `~/.claude/soul-private-names.txt`, which stays if you remove the plugin.
+## What it does
+
+<p align="center">
+  <img src="docs/media/glance.png" alt="What Soul helps with, in four groups of six lines: memory between sessions, checking the work, staying in charge, and the same setup in every project." width="100%">
+</p>
+
+- **While you work**, the AI writes down decisions and the reasons for them, and tells you when it does. Say no,
+  and the note is marked as declined.
+- **When you stop**, `/soul-handoff` leaves a note: where you are and what comes next.
+- **When you come back**, `/soul-resume` reads it and carries on.
+- **When the AI says "done"**, a reminder asks what was really checked. It catches some of these, not all, and it
+  does not test the work itself.
+- **When the AI commits**, a check looks for passwords and for names you listed as private. The password part
+  needs [gitleaks](https://github.com/gitleaks/gitleaks).
+
+The notes are plain text files in a `.soul` folder.
+
+### Commands
+
+These five are enough to start:
 
 | Command | When |
 |---|---|
@@ -87,6 +103,12 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
 | `/soul-handoff` | Ending a session: leave the next one a note |
 | `/soul-capture` | Keep an idea, or a record of what happened |
 | `/soul-next` | What to do next, from the record |
+
+<details>
+<summary>The other ten</summary>
+
+| Command | When |
+|---|---|
 | `/soul-discuss` | Test an idea against rivals and objections before building it |
 | `/soul-explain` | Explain where things stand, without deciding anything |
 | `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
@@ -98,119 +120,43 @@ is turned on. `/soul-init` sets up the rest later and keeps every entry.
 | `/soul-move` | Move a project to another computer |
 | `/soul-help` | A short tour |
 
-<p align="center">
-  <img src="docs/media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, explain, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); outside tools such as grilling plug into the work." width="70%">
-</p>
+</details>
 
-A session's loop. Outside tools plug into the work: `grilling`, from
-[Matt Pocock's skills](https://github.com/mattpocock/skills) (installed separately), is one example.
+In Claude Code the full names start with the plugin's name, such as `/soul-system:soul-init`.
 
-In Claude Code the commands carry the plugin's name: `/soul-system:soul-capture`.
-Keeping every project's record in one private repo: the
-[Soul vault](docs/adr/0001-soul-vault.md). Day to day, who does what:
-[`docs/using-the-soul.md`](docs/using-the-soul.md).
+Only want to write something down? Type `/soul-capture` in a project without Soul and pick *Just keep notes*.
+Nothing else is turned on.
 
-## Does it help?
+## When you don't need it
 
-We measured it. On current models it does not make the work itself better:
-quality tied whether a session had the Soul, a careful `CLAUDE.md`, or a
-five-minute one.
+- The job fits in one session.
+- You already keep a short notes file and it works. In earlier tests, one written in five minutes kept the
+  decisions just as well and cost less. What Soul adds is that you don't have to set it up and keep it up yourself.
+- Every bit of usage counts. Soul makes the AI read and write more: in the 11-session test above, about $2.90 a
+  run against $1.20.
 
-What helps is having a written record at all. Without one, 5 of 5 sessions undid an
-earlier decision; with one, 0 of 5 did, and the strongest model undid it too when the
-record was missing (pre-registered experiments, May–June 2026). The record does not have
-to be Soul's: in longer tests a five-minute `CLAUDE.md` also kept every decision we
-planted. Soul's part is to set up and keep such a record in each project for you. How much
-effort that saves, we have not measured.
+It does not make the AI better at the work itself: in our tests, quality was the same with and without it.
 
-## Codex (preview)
+## Works alongside
 
-Install through the Codex CLI:
+This is how I work, not a claim that it's the best way. Take all of Soul, or borrow one idea from it.
 
-```bash
-codex plugin marketplace add WyrdLab/Soul-System
-codex plugin add soul-system@soul-system-codex
-```
+| Tool | What for | How we know |
+|---|---|---|
+| [Matt Pocock's skills](https://github.com/mattpocock/skills) | `grilling`: the AI questions you about a plan before anything is built | I use it with Soul |
+| [Superpowers](https://github.com/obra/superpowers) | Ready-made ways of working, such as planning | One small test: both ran together, and plans went to Soul's folder for working files |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Finds passwords and keys | Soul's own check runs it |
+| [Obsidian](https://obsidian.md) | Reading your notes outside the AI tool | A suggestion: the notes are Markdown files |
 
-For a local checkout, pass its absolute directory to `codex plugin marketplace add`
-in place of the GitHub slug.
+## More
 
-Start a new Codex session at the target project root and run `$soul-system:soul-init`.
-It previews a portable addition to `AGENTS.md` (or its active override) and uses
-the same record as Claude Code. If you previously initialized with a local contract
-path, run init once to migrate that block. In the CLI, review the bundled hooks
-with `/hooks` to enable automatic contract delivery and the completion reminder.
-Updating: see below. See the [Codex host guide](operations/codex.md) for coverage and supported workflows.
+- [Using Soul day to day](docs/using-the-soul.md): what happens by itself, and what you do.
+- [Installing, updating and removing](docs/install.md): Windows, Codex, what Soul writes and where, and
+  [upgrading a project set up before 4.0.0](docs/install.md#upgrading-a-project-set-up-before-400).
+- [Setup choices](docs/setup-choices.md): each question `/soul-init` can ask.
+- [The rules the AI reads](operations/CLAUDE.md): one page.
+- [The book](philosophy/the-soul.md): the longer why, for people. The AI never reads it.
+- [Contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md) and the [license](LICENSE) (MIT).
 
-**Using the project from several AI tools?** Keep the shared instructions in `AGENTS.md`
-and make `CLAUDE.md` one line, `@AGENTS.md`. Claude Code reads `AGENTS.md` only when
-there is no `CLAUDE.md`; with both, it reads `CLAUDE.md` alone, so that one line makes
-it read both. This is the pattern its
-[memory docs](https://code.claude.com/docs/en/memory) give. Avoid making `CLAUDE.md` a
-symlink to `AGENTS.md`: on Windows a cloned symlink can turn into a one-line text file,
-and Claude's edit tools refuse to write through one. This is advice only; Soul never
-moves these files.
-
-## Updates
-
-Each release raises the plugin's version number; that is the change both tools look for.
-
-- **Claude Code:** turn on auto-update once, in `/plugin` → Marketplaces →
-  soul-system → enable auto-update. It is off by default for marketplaces outside
-  Anthropic's, and a plugin cannot turn it on for you. A new version loads at the next
-  start (or `/reload-plugins`). By hand: `claude plugin update soul-system@soul-system`.
-- **Codex:** the CLI (0.174.0) refreshes Git marketplaces when it starts, though its
-  docs do not say so. If a new version has not arrived, run
-  `codex plugin marketplace upgrade soul-system-codex` and start a new session. An
-  update can ask for a fresh hook review (`/hooks`).
-
-### Upgrading a project set up before 4.0.0
-
-1. Update Soul on every computer where you use the project. An older Soul cannot write the
-   new rules copy, so once the project is upgraded, sessions there load no rules and setup
-   does not find your saved answers.
-2. Run `/soul-init` once in each project. It writes the rules copy, takes out the lines in
-   `CLAUDE.md` that loaded the rules and `mind.md` (the copy loads both now), and renames
-   `.soul/init.md` to `.soul/settings.md`.
-
-Until step 2 the old setup keeps working, though a project can go on loading the older
-rules. One exception: a project whose only sign of Soul is a `witness.md` in its main folder
-is no longer taken for a Soul project, so its reminder and secret guard are off.
-
-Three commands changed. `/soul-migrate` is now `/soul-move`. `/soul-restate` writes your
-message back as a clear version of what you meant, not as a numbered list.
-`/soul-debrief` tells the story of a stretch of work for people who don't read code; it
-was a results page for long runs.
-
-## Uninstalling
-
-Removing the plugin leaves `.claude/rules/soul.md` in each project, and Claude Code keeps
-loading it until you delete it. If you set up the hand-commit hooks, delete
-`pre-commit`, `commit-msg` and `pre-push` from `.git/hooks` too (the ones marked "Soul
-System secret check"; keep any lines of your own). Your record in `.soul/` is yours to keep.
-
-## The philosophy
-
-The rules came out of a longer book for people, `philosophy/the-soul.md`, with
-names for the perspectives careful work takes (the Witness, the Council, the
-Judge). The AI never reads it; it is there when you want the why. The book
-draws the roles and how they fit together near its start.
-
-## Contributing
-
-Clone the repo to a stable place and point your skills at the clone (a symlinked
-skills folder); `/soul-init` then copies the rules from the clone. After you edit the
-rules, run it again in a project to bring them there: without the plugin's hooks, no
-session start refreshes the copy.
-
-```
-operations/   The page of rules the AI reads (operations/CLAUDE.md)
-skills/       The /soul-* commands
-hooks/        The reminder before "done", the secret guard, plugin hooks
-tools/        Scripts the commands run (vault, line endings, layout, migrate)
-philosophy/   The book for people
-docs/         Specs, decisions (adr/), user guides
-```
-
-`AGENTS.md` points other agent tools (Cursor, Aider, Gemini CLI, Zed) at the
-same entry points. See `CONTRIBUTING.md`, `GOVERNANCE.md` and `LICENSE` (MIT).
+If you have a better way to solve one of these problems, I want to hear about it:
+[open an issue](https://github.com/WyrdLab/Soul-System/issues).
