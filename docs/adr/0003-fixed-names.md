@@ -19,8 +19,9 @@ is not changed or removed without keeping the old one working.
 **Not fixed:**
 - What is inside the files and what a command does. Both keep improving.
 - New commands and files may be added.
-- `/soul-workflow`: the owner decides separately whether it stays (SOUL-277). Before 4.0.0 is
-  merged it joins the list or goes, and this line goes with it.
+- `/soul-workflow`: the owner decides separately whether it stays (SOUL-277). It ships in
+  4.0.0 as it was in 3.24.0; before the directory listing it joins the list or goes, and this
+  line goes with it (the owner, 2026-12-15: the listing waits for that decision).
 
 `init.md`, the name of `settings.md` before 4.0.0, is still read. `/soul-migrate`, the name of
 `/soul-move` before 4.0.0, is gone: it changed before the listing.

@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMMANDS = {"soul-" + n for n in (
     "capture debrief discuss distill explain handoff help init move next prompt restate "
     "resume stage").split()}
-UNDECIDED = {"soul-workflow"}  # SOUL-277: joins COMMANDS or goes before 4.0.0 is merged
+UNDECIDED = {"soul-workflow"}  # SOUL-277: joins COMMANDS or goes before the directory listing (owner, 2026-12-15)
 FILES = {"witness.md", "ideas.md", "handoff.md", "plan.md", "mind.md", "settings.md",
          "upstream.md", "private-names.txt"}
 
