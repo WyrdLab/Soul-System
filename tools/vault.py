@@ -514,13 +514,17 @@ def _make_link(kind, link, target):
         os.symlink(target, link)
         return
     if os.name == "nt":  # native paths already
-        r = subprocess.run(["cmd.exe", "/c", "mklink", "/J", link, target],
+        # One command string, both paths quoted: Python quotes an argv element only for a
+        # space or tab, so `D:\R&D\vault` reached cmd bare and cmd split the line at `&`
+        # (a junction to `D:\R`). A `"` cannot occur in a Windows path, and the line
+        # after /c starts with mklink, so cmd's outer-quote stripping does not apply.
+        r = subprocess.run('cmd.exe /c mklink /J "{}" "{}"'.format(link, target),
                            capture_output=True, text=True, errors="replace",
                            cwd=os.path.dirname(link))
         if r.returncode != 0 or not is_link(link):
             raise VaultError("Windows could not make the link to the vault (mklink /J: {}). "
-                             "A junction cannot point to a network drive: the vault must be "
-                             "on a local drive".format((r.stdout + r.stderr).strip()))
+                             "If the vault is on a network drive, move it to a local drive: "
+                             "a junction cannot point there".format((r.stdout + r.stderr).strip()))
         return
     win = lambda p: subprocess.run(["wslpath", "-w", p], capture_output=True,
                                    text=True, check=True).stdout.strip()
@@ -802,6 +806,14 @@ def _tag_yaml(tag):
     return '"{}"'.format(tag) if tag.lower() in YAML_WORDS else tag
 
 
+JUNCTION_HISTORY_WARNING = (
+    "WARNING: this project's git history holds old copies of the record. On Windows, Git "
+    "for Windows can write those old copies into the vault, or delete files there, when it "
+    "goes back to an old version or undoes changes (checkout, stash, reset, restore). Here, "
+    "use git from WSL, or sync the vault first (`/soul-handoff`) — anything synced can be "
+    "restored from the vault.")
+
+
 def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=False,
          also=()):
     project = os.path.realpath(project)
@@ -1008,10 +1020,19 @@ def link(project, key, label=None, tags=(), vault=None, dry_run=False, sidecar=F
     if tracked:
         print("STILL TRACKED in git — until a `git rm --cached` of these is committed, a git "
               "reset, stash, restore or checkout can put the old committed copy back in place "
-              "of the link, and writes then go to that stale copy (check reports TWO COPIES). "
+              "of the link, and writes then go to that stale copy (check reports TWO COPIES); "
+              "through a junction, Git for Windows writes the old copy into the vault instead. "
               "History keeps the old copies either way:")
         for t in tracked.splitlines():
             print("  " + t)
+    # Git for Windows treats a junction as a plain folder: in a project whose history
+    # once tracked .soul/ (even excluded and untracked at HEAD), `git checkout -- .soul`
+    # wrote the old committed copy into the vault, and a checkout of an old commit and
+    # back, or a stash, deleted the file from the vault (Git for Windows 2.56.1,
+    # measured 2026-12-15). Git from WSL sees a link and does not. The owner's call:
+    # link anyway, and say so here, at link time.
+    if kind == "junction" and _git(project, "log", "--all", "-1", "--format=%h", "--", ".soul"):
+        print(JUNCTION_HISTORY_WARNING)
     if not dry_run:
         index(vault)
     # Last, once the link is whole (exclude, settings, project.md, index): a failure here

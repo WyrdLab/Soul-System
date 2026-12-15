@@ -16,7 +16,9 @@ Run: python3 tools/test_junction.py  (exit 0 = PASS)
 import contextlib
 import importlib.util
 import inspect
+import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -157,8 +159,18 @@ def cases(tmp):
         subprocess.run = made
         with os_name("nt"):
             vault._make_link("junction", link, target)
-        check("_make_link: native Windows runs mklink /J with the paths as given",
-              seen == [["cmd.exe", "/c", "mklink", "/J", link, target]], repr(seen))
+        check("_make_link: native Windows runs mklink /J with both paths in quotes",
+              seen == ['cmd.exe /c mklink /J "{}" "{}"'.format(link, target)], repr(seen))
+        os.unlink(link)
+        # A path with `&` reached cmd bare as one argv element (Python quotes only for a
+        # space or tab), and cmd split the line there: D:\R&D\vault made a junction to D:\R.
+        amp = os.path.join(tmp, "R&D", "vault-soul")
+        os.makedirs(amp)
+        seen.clear()
+        with os_name("nt"):
+            vault._make_link("junction", link, amp)
+        check("_make_link: a target path with & reaches cmd inside quotes",
+              seen == ['cmd.exe /c mklink /J "{}" "{}"'.format(link, amp)], repr(seen))
         os.unlink(link)
         subprocess.run = refused
         try:
@@ -169,8 +181,12 @@ def cases(tmp):
             msg = str(exc)
             check("_make_link: a refused mklink raises with its output and the reason",
                   "Local NTFS volumes are required" in msg and "local drive" in msg, msg)
+            check("_make_link: the network drive is named as a possible cause, not as fact",
+                  "If the vault is on a network drive" in msg, msg)
     finally:
         subprocess.run = real_run
+
+    history_cases(tmp)
 
     # -- vault.check reads a junction as the link it is (it said "not linked")
     proj = os.path.join(tmp, "proj")
@@ -217,6 +233,100 @@ def cases(tmp):
           src(migrate.is_link) == src(vault.is_link))
     check("migrate.py's link_target is vault.py's, byte for byte",
           src(migrate.link_target) == src(vault.link_target))
+
+
+# A session's env config (GIT_CONFIG_*) can point git's hooks elsewhere; the fixtures
+# commit with a plain identity and no global or system config.
+_GIT_ENV = dict({k: v for k, v in os.environ.items()
+                 if not re.match(r"GIT_CONFIG_(COUNT|KEY_|VALUE_|PARAMETERS)", k)},
+                GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
+                   env=_GIT_ENV, check=True)
+
+
+def history_project(tmp, name, held_soul):
+    """A git project with .soul/a.md on disk. held_soul: .soul/a.md was committed, then
+    untracked with `git rm -r --cached` (excluded and untracked at HEAD, as a project
+    that once committed its record is after cleanup)."""
+    p = os.path.join(tmp, name)
+    write(os.path.join(p, ".soul", "a.md"))
+    write(os.path.join(p, "README.md"))
+    git(p, "init", "-q")
+    git(p, "add", "README.md", *((".soul",) if held_soul else ()))
+    git(p, "commit", "-qm", "init")
+    if held_soul:
+        git(p, "rm", "-r", "-q", "--cached", ".soul")
+        git(p, "commit", "-qm", "untrack .soul")
+    return p
+
+
+def link_output(proj, key, v, nt):
+    """vault.link's printed output. nt: run it as native Windows, where the link is a
+    junction; cmd.exe is faked (a boundary) and makes a symlink in the junction's place,
+    and every other command (git) runs for real."""
+    real_run = subprocess.run
+
+    def run(cmd, *a, **k):
+        if isinstance(cmd, str) and cmd.startswith("cmd.exe /c mklink /J "):
+            link, target = re.findall(r'"([^"]*)"', cmd)
+            os.symlink(target, link)
+            return subprocess.CompletedProcess(cmd, 0, "Junction created\n", "")
+        if "cmd.exe" in (cmd if isinstance(cmd, str) else cmd[0]):  # never the real one
+            return subprocess.CompletedProcess(cmd, 1, "", "unexpected: {!r}\n".format(cmd))
+        return real_run(cmd, *a, **k)
+
+    out = io.StringIO()
+    subprocess.run = run
+    try:
+        with contextlib.redirect_stdout(out), (os_name("nt") if nt
+                                               else contextlib.nullcontext()):
+            vault.link(proj, key, vault=v)
+    except vault.VaultError as exc:
+        out.write("ERROR: {}\n".format(exc))
+    finally:
+        subprocess.run = real_run
+    return out.getvalue()
+
+
+def history_cases(tmp):
+    """FENCE: Git for Windows treats a junction as a plain folder. In a project whose
+    history once tracked .soul/ (excluded and untracked at HEAD), `git checkout -- .soul`
+    wrote the old committed copy into the vault through the junction, and a checkout of
+    an old commit and back, or a stash, deleted the file from the vault (Git for
+    Windows 2.56.1, measured 2026-12-15). The owner's call: link anyway, and warn at
+    link time."""
+    v = os.path.join(tmp, "hv")
+    with contextlib.redirect_stdout(io.StringIO()):
+        vault.init(v)
+    keep = os.environ.get("SOUL_VAULT_FORCE_WSL")
+    os.environ["SOUL_VAULT_FORCE_WSL"] = "0"
+    try:
+        held = history_project(tmp, "held", True)
+        out = link_output(held, "held", v, nt=True)
+        check("link warns: a junction, and git history once held .soul",
+              vault.JUNCTION_HISTORY_WARNING in out and "STILL TRACKED" not in out, out)
+
+        clean = history_project(tmp, "clean", False)
+        out = link_output(clean, "clean", v, nt=True)
+        check("link stays quiet: a junction, and git history never held .soul",
+              out.count("done: .soul") == 1
+              and vault.JUNCTION_HISTORY_WARNING not in out, out)
+
+        sym = history_project(tmp, "sym", True)
+        out = link_output(sym, "sym", v, nt=False)
+        check("link stays quiet: a symlink, though git history once held .soul",
+              out.count("done: .soul") == 1 and os.path.islink(os.path.join(sym, ".soul"))
+              and vault.JUNCTION_HISTORY_WARNING not in out, out)
+    finally:
+        if keep is None:
+            os.environ.pop("SOUL_VAULT_FORCE_WSL", None)
+        else:
+            os.environ["SOUL_VAULT_FORCE_WSL"] = keep
 
 
 def main():

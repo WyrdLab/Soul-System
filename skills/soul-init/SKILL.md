@@ -428,7 +428,12 @@ it Claude Code refuses writes through the link), then rewrites the vault's
 `index.md`. All from the I079 link test (2026-10-22). **STILL TRACKED** printed:
 recommend `git rm --cached` of those files and a commit, now — until then a reset,
 stash or checkout puts the old copy back in place of the link and `check` reports
-TWO COPIES; the old copies stay in history (moving is not redaction, mind 6d).
+TWO COPIES (through a junction, Git for Windows writes the old copy into the vault
+instead); the old copies stay in history (moving is not redaction, mind 6d).
+**WARNING: this project's git history holds old copies** printed (a junction, and
+history once tracked `.soul`): relay it as it is — on Windows, Git for Windows can
+write old copies into the vault or delete files there on checkout, stash, reset or
+restore (measured 2026-12-15); git from WSL does not.
 The vault repo keeps the project's `private-names.txt` (it travels to the next machine
 with the record) and leaves out only `events.jsonl`. Any other `link` failure: run
 `vault.py check .` and report its line before going on. After a move, run

@@ -23,7 +23,10 @@ work but is untested. Windows without WSL also needs
 On Windows without WSL, a record kept in a vault is reached through a junction (a
 folder link Windows makes without Developer Mode). Never run `robocopy /MIR` onto a
 project that has one: it deletes the vault's files through the link. Before a big
-cleanup, run `/soul-handoff` or sync the vault first.
+cleanup, run `/soul-handoff` or sync the vault first. If the project's git history once
+held `.soul`, Git for Windows can also write old copies into the vault, or delete files
+there, on a checkout, stash, reset or restore: in such a project use git from WSL, or
+sync the vault first.
 
 In Claude Code:
 
