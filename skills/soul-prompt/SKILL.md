@@ -51,15 +51,15 @@ never merged.
 
 3. **Resolve the doctrine paths.** The contract is the project's `.claude/rules/soul.md`
    (Soul's own copy; in a project not yet re-run through `/soul-init`, the
-   `operations/CLAUDE.md` path in an import line of its `CLAUDE.md`). Read the project's
-   root `CLAUDE.md` (small) and take the paths from its import lines, typically a
-   project-local `mind.md`. Make each path absolute. Pass **paths**, not pasted content: the subagent reads
-   them itself, which keeps them out of this session's context and makes a bad path fail
-   loudly instead of silently. That is the SOUL-F038 lesson applied — an `@`-import into
+   `operations/CLAUDE.md` path in an import line of its `CLAUDE.md`). The Mind is
+   `.soul/mind.md`, or `mind.md` at the project root; many projects have none yet: then
+   leave it out of the brief, and the footer says `no Mind yet`. Make each path absolute.
+   Pass **paths**, not pasted content: the subagent reads them itself, which keeps them out
+   of this session's context and makes a bad path fail loudly instead of silently. That is the SOUL-F038 lesson applied — an `@`-import into
    a foreign context can vanish and get confabulated at ~43%; an explicit `Read` either
    returns the file or errors.
 
-   If the project has neither (a non-Soul project), fall back to whatever project
+   If the project has no contract file (a non-Soul project), fall back to whatever project
    context exists — `CLAUDE.md`, `AGENTS.md`, `README.md` — and say in the reply that the
    doctrine was not found, so the user knows the artifact is less informed than usual.
 
@@ -75,7 +75,8 @@ never merged.
    Verbatim still means verbatim: rendering is the terminal's doing, not yours.
 
 6. **Check the sentinel.** The artifact ends with a footer naming the Mind's
-   last-distilled date. If it is missing or wrong, the doctrine did not arrive — say so
+   last-distilled date, or `no Mind yet` when the brief named no Mind. If it is missing or
+   wrong, the doctrine did not arrive — say so
    plainly and offer to re-run, rather than passing off an uninformed rewrite as an
    informed one.
 
@@ -92,7 +93,7 @@ no conversation to fall back on, which is the point.
 > as someone already decided it should be read.
 >
 > **First, read these files** with the Read tool — they are this project's doctrine:
-> `<contract path>`, `<mind path>`<, `.soul/handoff.md` if `--handoff`>. If any read
+> `<contract path>`<, `<mind path>` if there is one><, `.soul/handoff.md` if `--handoff`>. If any read
 > fails, stop and report which one; do not proceed on a guess.
 >
 > **The rough prompt, verbatim:** `<rough text>`
@@ -158,7 +159,7 @@ prevent.>
   only lives in the task text is a decision made on the user's behalf without
   telling them.>
 
-[doctrine: <the Last-distilled date from the Mind you read>]
+[doctrine: <the Last-distilled date from the Mind you read, or "no Mind yet" if you were given none>]
 ```
 
 ## What not to do

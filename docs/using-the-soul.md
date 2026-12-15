@@ -44,8 +44,8 @@ plugin, the file stays and keeps loading until you delete it.
 A project set up before 4.0.0 loads the rules by a line in `CLAUDE.md` instead, and keeps
 your answers in `.soul/init.md`. Both still work. Run `/soul-init` once to replace the line
 and rename the file to `.soul/settings.md`. If you use the project from more than one
-computer, update Soul on all of them first: an older Soul looks only for the old name, so it
-would miss your answers.
+computer, update Soul on all of them first: an older Soul cannot write the new rules copy and
+looks only for the old file name, so sessions there would load no rules and miss your answers.
 
 Findings and amendments are NOT created locally. Those are records of changes to
 the Soul System itself and live upstream; anything your project learns about the
@@ -113,8 +113,9 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   Declined — and `/soul-next` lists the open ones.
 - Capture directly when you want to: `/soul-capture idea` (a forward thought,
   near-zero ceremony) · `/soul-capture witness` (something that happened) ·
-  `/soul-capture finding` (a pattern your project has earned — this one is
-  **yours alone**; the AI never promotes a finding by itself).
+  `/soul-capture finding` (a lesson about Soul itself, kept in `upstream.md` — this one
+  is **yours alone**; the AI never promotes a finding by itself). A lesson about your own
+  project is not a finding: the command says so and names where it belongs.
 - Overrule anything. When urgency beats a rule, the rule is set aside out loud —
   and that's your call to make.
 

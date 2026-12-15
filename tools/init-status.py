@@ -2015,7 +2015,7 @@ def doc_text():
         "## How it goes", "",
         "1. Soul looks at the project and works out what is already in place. Your "
         "answers are kept in `.soul/settings.md` inside the project, so a setting you "
-        "answered before is not asked again. (Before version 4.0.0 the file was "
+        "answered before is not asked again. (In older versions the file was "
         "`.soul/init.md`; Soul still reads that name and renames the file the next time you "
         "run `/soul-init`.)",
         "2. A few projects get a short question first: for example, whether to use a "

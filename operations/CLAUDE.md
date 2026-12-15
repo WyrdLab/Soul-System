@@ -1,4 +1,4 @@
-# CLAUDE.md — Project contract (Soul, 3.0)
+# CLAUDE.md — Project contract (Soul, 4.0)
 
 This project keeps a durable record and verifies its claims. The working rules (the
 reason and incident behind each: `contract-reasons.md`, in the Soul plugin's

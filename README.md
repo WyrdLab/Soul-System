@@ -114,10 +114,14 @@ Keeping every project's record in one private repo: the
 
 We measured it. On current models it does not make the work itself better:
 quality tied whether a session had the Soul, a careful `CLAUDE.md`, or a
-five-minute one. What changes is what carries between sessions.
-A decision written in the record stopped a later session from undoing it (5 of 5
-sessions without the record drifted, 0 of 5 with it), and the strongest model
-drifted too when the record was missing (pre-registered experiments, May–June 2026).
+five-minute one.
+
+What helps is having a written record at all. Without one, 5 of 5 sessions undid an
+earlier decision; with one, 0 of 5 did, and the strongest model undid it too when the
+record was missing (pre-registered experiments, May–June 2026). The record does not have
+to be Soul's: in longer tests a five-minute `CLAUDE.md` also kept every decision we
+planted. Soul's part is to set up and keep such a record in each project for you. How much
+effort that saves, we have not measured.
 
 ## Codex (preview)
 
@@ -160,11 +164,23 @@ Each release raises the plugin's version number; that is the change both tools l
   `codex plugin marketplace upgrade soul-system-codex` and start a new session. An
   update can ask for a fresh hook review (`/hooks`).
 
-**Set up before 4.0.0?** Run `/soul-init` once in each project. It writes the rules copy
-and takes out the line in `CLAUDE.md` that used to load the rules, which could stop
-working after an update, and the line that loaded `mind.md`: the copy loads it now. A
-project whose only sign of Soul was a `witness.md` at its root is no longer taken for a Soul
-project until you do: its reminder and secret guard are off.
+### Upgrading a project set up before 4.0.0
+
+1. Update Soul on every computer where you use the project. An older Soul cannot write the
+   new rules copy, so once the project is upgraded, sessions there load no rules and setup
+   does not find your saved answers.
+2. Run `/soul-init` once in each project. It writes the rules copy, takes out the lines in
+   `CLAUDE.md` that loaded the rules and `mind.md` (the copy loads both now), and renames
+   `.soul/init.md` to `.soul/settings.md`.
+
+Until step 2 the old setup keeps working, though a project can go on loading the older
+rules. One exception: a project whose only sign of Soul is a `witness.md` in its main folder
+is no longer taken for a Soul project, so its reminder and secret guard are off.
+
+Three commands changed. `/soul-migrate` is now `/soul-move`. `/soul-restate` writes your
+message back as a clear version of what you meant, not as a numbered list.
+`/soul-debrief` tells the story of a stretch of work for people who don't read code; it
+was a results page for long runs.
 
 ## Uninstalling
 

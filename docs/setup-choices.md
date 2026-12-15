@@ -6,7 +6,7 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
 
 ## How it goes
 
-1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/settings.md` inside the project, so a setting you answered before is not asked again. (Before version 4.0.0 the file was `.soul/init.md`; Soul still reads that name and renames the file the next time you run `/soul-init`.)
+1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/settings.md` inside the project, so a setting you answered before is not asked again. (In older versions the file was `.soul/init.md`; Soul still reads that name and renames the file the next time you run `/soul-init`.)
 2. A few projects get a short question first: for example, whether to use a log of decisions you already keep in another folder.
 3. Then one dialog shows the plan: a line for each setting never answered, saying what it is and what Soul would do. When where Soul's log lives is not settled, that question is in the same dialog.
 4. The dialog asks: "Here is the rest of the setup I'd make. Nothing is written until you say go. What next?"
