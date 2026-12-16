@@ -11,7 +11,7 @@ instruction-file, tool, and invocation mechanics; the shared workflow follows.
 
 The user wants an idea contested in a useful way — developed, compared with what
 already exists, researched enough to judge — and only then weighed and decided. Not
-validated. The nearby tools leave that gap: grilling looks inward (what does the
+validated. The nearby tools leave that gap: `/soul-grill` looks inward (what does the
 user mean?), `/soul-explain council` describes from several angles but never
 recommends or researches. This looks outward, then weighs (SOUL-I078).
 
@@ -31,8 +31,8 @@ must name its reason to move.
 2. **Offer a clarify round when the idea is thin** — when its problem, its reasons,
    or what it would change are unstated. A few numbered questions, each with your
    guess so "yes" is cheap; always ask why the user thinks it is valuable. The user
-   may skip it. An idea that needs a full design-tree interview → suggest grilling
-   instead (e.g. Pocock's `grilling` skill, if installed). (Hand trial, 2026-10-22: the first round weighed Soul's owner's aims before
+   may skip it. An idea that needs a full design-tree interview → suggest `/soul-grill`
+   instead. (Hand trial, 2026-10-22: the first round weighed Soul's owner's aims before
    asking why they mattered, and Soul's owner caught it.)
 
 3. **Reframe out loud when the answers change the question.** Say it is your

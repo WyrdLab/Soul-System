@@ -90,11 +90,12 @@ These five are enough to start:
 | `/soul-next` | What to do next, from the record |
 
 <details>
-<summary>The other ten</summary>
+<summary>The other eleven</summary>
 
 | Command | When |
 |---|---|
 | `/soul-discuss` | Test an idea against rivals and objections before building it |
+| `/soul-grill` | Let the AI question you about a plan until nothing is left open |
 | `/soul-explain` | Explain where things stand, without deciding anything |
 | `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
 | `/soul-debrief` | Tell the story of a stretch of work in plain language: one page with pictures, for a team update or after time away |

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 500" width="700" height="500" role="img" aria-labelledby="t d">
 <title id="t">The Soul session loop</title>
-<desc id="d">A ring: /soul-resume, /soul-next, the work (capture, discuss, explain, build), /soul-handoff, and back to /soul-resume in a new session. The work and the handoff write to the record in the middle (witness, ideas, plan). Outside tools such as /grilling plug into the work.</desc>
+<desc id="d">A ring: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back to /soul-resume in a new session. The work and the handoff write to the record in the middle (witness, ideas, plan). Your other tools and skills plug into the work.</desc>
 <style>
   .ink{fill:#16130f}.line{stroke:#16130f}.node{fill:#f6f4f0}.panel{fill:#ffffff}
   .ext{fill:#c8371e}.extl{stroke:#c8371e}
@@ -40,7 +40,7 @@
   <text class="b" x="300" y="420" font-size="15">/soul-handoff</text>
   <text class="b" x="465" y="236" font-size="15">the work</text>
   <text x="465" y="257" font-size="12.5">capture · discuss</text>
-  <text x="465" y="275" font-size="12.5">explain · build</text>
+  <text x="465" y="275" font-size="12.5">grill · build</text>
 </g>
 <g class="line panel" stroke-width="1.5">
   <path d="M238 225 v50 a62 12 0 0 0 124 0 v-50"/>
@@ -62,7 +62,7 @@
   <line x1="575" y1="304" x2="553" y2="280" marker-end="url(#ahx)"/>
 </g>
 <g class="ext" text-anchor="middle">
-  <text class="b" x="630" y="193" font-size="14">/grilling</text>
+  <text class="b" x="630" y="193" font-size="14">your skills</text>
   <text class="b" x="630" y="317" font-size="14">your tools</text>
   <text x="630" y="155" font-size="12">plugs in</text>
 </g>

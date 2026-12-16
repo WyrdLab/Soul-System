@@ -42,6 +42,7 @@ next session knows what this one learned.
 💡 **While you work**
 - `/soul-capture` keep an idea or a decision
 - `/soul-discuss` test an idea before building it
+- `/soul-grill` answer questions until the plan is clear
 - `/soul-explain` get a plain explanation
 - `/soul-restate` turn rough thoughts into clear ones
 - `/soul-prompt` turn a rough request into a good prompt

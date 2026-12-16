@@ -10,7 +10,7 @@ People type these names, and their projects hold these files. After the listing 
 is not changed or removed without keeping the old one working.
 
 **Commands:** `/soul-capture` `/soul-debrief` `/soul-discuss` `/soul-distill` `/soul-explain`
-`/soul-handoff` `/soul-help` `/soul-init` `/soul-move` `/soul-next` `/soul-prompt`
+`/soul-grill` `/soul-handoff` `/soul-help` `/soul-init` `/soul-move` `/soul-next` `/soul-prompt`
 `/soul-restate` `/soul-resume` `/soul-stage`
 
 **Files in a project's `.soul/`:** `witness.md` `ideas.md` `handoff.md` `plan.md` `mind.md`
