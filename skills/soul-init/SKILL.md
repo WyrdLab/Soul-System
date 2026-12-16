@@ -144,8 +144,8 @@ or to report a problem. The tool calls already show the work.
 
    **A `vault-link` repair comes before everything else.** The link is broken, so the saved
    answers and the record cannot be read: there is no table, no question and no plan. Re-link
-   (*How each answer is carried out*, `vault-link`), run `status` again, and go on from its
-   new output. Carry out nothing from the first one.
+   (*How each answer is carried out*, `vault-link`), repeat step 0 if this is a `revisit` (it
+   could not reach the answer), run `status` again, and go on from its new output. Carry out nothing from the first one.
 
 3. **Questions — hold every answer until the owner says go.** Nothing is recorded
    and nothing is written before that; the dialog's own words promise it. Show every

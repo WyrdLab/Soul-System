@@ -2080,7 +2080,7 @@ def settings_text(c, found, planned):
     if c["answers"].get("import", ("",))[0] == "leave" and not c.get("codex"):
         # Still loaded by an old line or a copy on disk: the answer alone does not stop them.
         left = (c["rules"]["state"] == "left"
-                and not os.path.lexists(os.path.join(c["project"], rulescopy.COPY)))
+                and not rulescopy._has_soul_copy(c["project"]))  # the owner's own is not Soul's
         rows.append(_row("`import`", "Soul's rules", "Left out of this project" if left else
                          "Still loaded; your saved answer is to leave them out",
                          "Loaded (default), Left out when you ask for it"))

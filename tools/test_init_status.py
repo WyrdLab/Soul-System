@@ -2480,9 +2480,12 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     p, st, r2 = state("rules-left", left,
                       lambda p: os.remove(os.path.join(p, ".claude", "rules", "soul.md")))
     cx = json.loads(run(env, "status", p, "--json", "--codex").stdout)["settings"]
+    write(os.path.join(p, ".claude", "rules", "soul.md"), "# My own notes on soul music\n")
+    r3 = table(env, p)[1]
     check("settings table: rules left out only when nothing loads them; no such row for Codex",
           r1["import"][1].startswith("Still loaded") and "`import`" not in cx
-          and r2["import"][1] == "Left out of this project", (r1, r2, cx))
+          and r2["import"][1] == r3["import"][1] == "Left out of this project",
+          (r1, r2, r3, cx))
     _, _, r1 = state("scan", up + "history-scan: findings abcdef123456 2026-11-01\n"
                      "public: yes 2026-11-01\n")
     _, _, r2 = state("private", up + "public: no 2026-11-01\n")
