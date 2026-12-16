@@ -137,10 +137,15 @@ or to report a problem. The tool calls already show the work.
    print it as it is, before any question and also when nothing is left to ask: Markdown,
    never inside a code block, no row dropped or reworded. It is how the owner sees what is
    set, what else they could choose and the default. *Why:* on a set-up project only the
-   unanswered settings were shown, and *Modify setup*, tried twice, opened one question; the
+   settings that needed an answer were shown, and *Modify setup*, tried twice, opened one question; the
    owner: "it never showed me all the options" (2026-12-16). When they then ask what the
    settings mean, print `init-status.py explain .`; to change one, go to step 0 with its
    name.
+
+   **A `vault-link` repair comes before everything else.** The link is broken, so the saved
+   answers and the record cannot be read: there is no table, no question and no plan. Re-link
+   (*How each answer is carried out*, `vault-link`), run `status` again, and go on from its
+   new output. Carry out nothing from the first one.
 
 3. **Questions — hold every answer until the owner says go.** Nothing is recorded
    and nothing is written before that; the dialog's own words promise it. Show every

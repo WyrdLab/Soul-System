@@ -32,15 +32,16 @@ decisions that hang off it.
 
 4. **After each round,** say in one line what an answer changed, if it changed the plan, then ask the next round. A
    question back from the user gets an answer first, inside the plan already on the table. When the rounds run long,
-   keep the settled answers in the handoff note as you go: a summary of the conversation can lose them.
+   list the settled answers again every few rounds: a summary of the conversation can lose the early ones. Where the
+   project uses Soul and the session has to stop before you are done, `/soul-handoff` keeps them.
 
 5. **You are done when no question is left** and nothing is silently assumed. Say what was agreed in a few lines and
    ask whether that is right. Build nothing before the yes.
 
 6. **Keep the answers.** On the yes, read [the entry format](../../operations/witness-log-format.md) and write one
-   entry in `witness.md`: what was decided, and the user's reasons in their own words. Never add a reason they did not give. Change the plan if
-   there is one. Say so in one line; a no marks it declined. In a project without Soul, leave the summary in the
-   chat.
+   entry in `witness.md`: what was decided, and the user's reasons in their own words. Never add a reason they did
+   not give. Change Soul's `plan.md` if there is one; never edit a plan kept elsewhere, say what should change in
+   it. Say so in one line; a no marks it declined. In a project without Soul, leave the summary in the chat.
 
 `/soul-discuss` asks whether an idea is worth doing. This settles how, once it is.
 

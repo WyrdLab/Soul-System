@@ -7,7 +7,7 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
 ## How it goes
 
 1. Soul looks at the project and works out what is already in place. Your answers are kept in `.soul/settings.md` inside the project, so a setting you answered before is not asked again. (In older versions the file was `.soul/init.md`; Soul still reads that name and renames the file the next time you run `/soul-init`.)
-2. In a project already set up, it first shows a table of every setting: its value now, its choices and the default. Nothing more is asked when every setting has an answer.
+2. In a project already set up, it first shows a table of every setting: its value now, its choices and the default. Then it asks only what needs an answer.
 3. A few projects get a short question next: for example, whether to use a log of decisions you already keep in another folder.
 4. Then one dialog shows the plan: a line for each setting never answered, saying what it is and what Soul would do. When where Soul's log lives is not settled, that question is in the same dialog.
 5. The dialog asks: "Here is the rest of the setup I'd make. Nothing is written until you say go. What next?"
@@ -15,7 +15,7 @@ When you run `/soul-init` in a project, Soul shows the whole setup it would make
    - **Modify setup**: Opens stage, private names, upkeep and the safety checks, then shows the plan again.
    - **Explain a line**: What every line means, with its choices; then this plan again.
    - **Not now**: Nothing is written. Run /soul-init again when you are ready.
-6. After **Modify setup** the plan is shown again with your changes, and the first choice reads **Use this setup**. In a project already set up it opens only the settings without an answer; `/soul-init revisit <setting>` changes any other.
+6. After **Modify setup** the plan is shown again with your changes, and the first choice reads **Use this setup**. In a project already set up it opens only the settings that need an answer; `/soul-init revisit <setting>` changes any other.
 
 Nothing is written until you choose that first option. The setup then ends, with three exceptions: a private vault adds two steps (see below); typing private names or choosing Released adds one.
 
@@ -122,8 +122,9 @@ Some things need no question: they follow from answers already given, or from wh
 - **The project-notes import**: Claude reads the project notes (mind.md) through Soul's rules file. A line an older Soul put in CLAUDE.md to load them is taken out.
 - **The record's git state**: The log is committed, or kept out of git, as your answer says.
 - **Line endings**: Files whose copy here has Windows line endings are rewritten; no commit.
-- **The link to the vault**: A broken link to this project's log in your vault is made again.
 - **The pointer to your existing record**: A one-line note tells Soul to add to the log you already keep.
+
+One repair comes before all of this: a broken link to this project's log in your vault is made again first, because your saved answers are behind it.
 
 ## A private vault
 

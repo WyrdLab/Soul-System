@@ -28,7 +28,7 @@ explained in [Setup choices](setup-choices.md). On go, it puts a copy of the rul
 `.claude/rules/soul.md` (your `CLAUDE.md` is left alone), creates two empty record files, `.soul/ideas.md` and
 `.soul/witness.md`, and keeps your answers in `.soul/settings.md`.
 Running it again shows a table of every setting, with its value now, its choices and the
-default, and asks only what has no answer yet. To change one, name it:
+default, and asks only what needs an answer. To change one, name it:
 `/soul-init revisit record` (or `stage`, `names`, …) asks that question again. If your project already keeps its record at its root, it stays there; both
 layouts work.
 
