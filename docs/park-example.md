@@ -23,10 +23,22 @@ The place of the tree was measured in the saved 3D file.
 Of the five runs without notes that missed, three said they could not find a tree, and two planted it about 2 m off the
 middle.
 
+**On two local models.** The short test was also run on two models on our own computer, through Ollama, again with three
+runs a side.
+
+| | Gemma 4 (31B), with Soul | without | Qwen 3.8 (27B), with Soul | without |
+|---|---|---|---|---|
+| Middle still clear after adding the table | 3 of 3 | 0 of 3 | 3 of 3 | 3 of 3 |
+| Tree planted in the middle | 3 of 3 | 0 of 3 | 3 of 3 | 3 of 3 |
+
+Qwen did not need Soul here: on the first day it wrote the reason into its own script, and read it there later. Gemma
+wrote nothing down, and put the table where the tree had to go. Soul did not fix everything: when asked to take the
+tree out, most Gemma runs on both sides changed the script but not the saved park, and still said the tree was gone.
+
 **What to keep in mind**
 
-- It is a few runs on one model, and one wording. "The big tree is here" can also be read as "there is a file for it".
-- Runs with Soul used more than twice as much, because the AI also reads and writes the notes.
+- It is a few runs on three models, and one wording. "The big tree is here" can also be read as "there is a file for it".
+- Runs with Soul used about two to three times as much, because the AI also reads and writes the notes.
 - No run had a short notes file written by hand. In earlier tests, such a file kept the decisions just as well as Soul.
 - In those earlier tests (May and June 2026), five of five sessions without a written record undid an earlier
   decision, and none of five with one did. The quality of the work was the same either way.
