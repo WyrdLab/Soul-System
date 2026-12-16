@@ -28,7 +28,7 @@ day, in a new session, you add a picnic table. On the third day you say: "The bi
   <img src="docs/media/tree.png" alt="Day 1: build a small park, keep the middle clear, a big tree goes there later. Day 2, a new session: add a picnic table. Day 3, a new session: the big tree is here, plant it. Without notes, the AI answers that it can't find the big tree. With Soul's notes, the tree stands in the middle of the park." width="100%">
 </p>
 
-Nothing in the park says why the middle is empty. You said it once, in a chat the new session never sees. With
+The reason the middle is empty is often written nowhere. You said it once, in a chat the new session never sees. With
 Soul's notes, the AI put the tree in the middle every time we tried it. Without notes, it usually didn't.
 ([How we tested this](docs/park-example.md))
 

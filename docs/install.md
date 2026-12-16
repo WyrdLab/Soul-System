@@ -28,16 +28,23 @@ were not checked; everything else works.
 
 "Your choice" is one answer for all of them: the project's git, a private vault, or only on your computer.
 
+These are the main files. Setup also adds lines to `.gitignore`, and can add a `.gitattributes` file and fix line endings
+in one commit; its plan shows this first. If you list private names, they go in `.soul/private-names.txt`, which the
+project's git ignores and a private vault keeps. Soul's own event log, `.soul/events.jsonl`, is ignored too.
+
 Put your own rules in `CLAUDE.md`, not in Soul's rules file: Soul never overwrites a copy you changed, so an
-edited one stops updating. In Claude Code, Soul adds nothing to your `CLAUDE.md` unless you ask `/soul-stage` for
-its block. Each setup choice is explained in [Setup choices](setup-choices.md).
+edited one stops updating. In Claude Code, Soul adds nothing to your `CLAUDE.md` unless you pick a stage, with
+`/soul-stage` or during setup. Each setup choice is explained in [Setup choices](setup-choices.md).
 
-**What the AI reads each session:** about a thousand words of rules, one short description per command, and
-`mind.md` if there is one. The other notes are opened when they are needed.
+**What the AI reads each session:** about a thousand words of rules, a short description of the commands it may start
+itself, and `mind.md` if there is one. The other notes are opened when they are needed.
 
-**What goes over the network:** Soul has no server and collects nothing. Two things use the network: if you have
-GitHub's `gh` tool, Soul asks it whether your repo is private; and if you keep your notes in a private vault that
-has a remote, Soul syncs it there. The AI reads your notes the way it reads any other file in the project.
+**What goes over the network:** Soul has no server and collects nothing. By itself it uses the network for two things:
+if you have GitHub's `gh` tool, Soul asks it about your repo (whether it is private, and whether GitHub's own password
+check is on); and if you keep your notes in a private vault that has a remote, Soul syncs it there. Two commands reach
+further when they are run: `/soul-workflow` sends work to the other models you use it with (Codex too, when it is
+installed), and `/soul-discuss` may search the web. The AI reads your notes the way it reads any other file in the
+project.
 
 ## The secret guard
 
