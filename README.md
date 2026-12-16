@@ -83,18 +83,23 @@ These five are enough to start:
 
 | Command | When |
 |---|---|
-| `/soul-init` | Once per project; again any time to check and repair |
+| `/soul-init` | Once per project; again any time to see the settings, or to repair |
 | `/soul-resume` | Starting a session: pick up where the last one stopped |
 | `/soul-handoff` | Ending a session: leave the next one a note |
 | `/soul-capture` | Keep an idea, or a record of what happened |
 | `/soul-next` | What to do next, from the record |
 
+<p align="center">
+  <img src="docs/media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); your other tools and skills plug into the work." width="70%">
+</p>
+
 <details>
-<summary>The other ten</summary>
+<summary>The other eleven</summary>
 
 | Command | When |
 |---|---|
 | `/soul-discuss` | Test an idea against rivals and objections before building it |
+| `/soul-grill` | Let the AI question you about a plan until nothing is left open |
 | `/soul-explain` | Explain where things stand, without deciding anything |
 | `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
 | `/soul-debrief` | Tell the story of a stretch of work in plain language: one page with pictures, for a team update or after time away |

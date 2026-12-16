@@ -5,11 +5,10 @@ plus a notebook your project keeps. This page is the whole lifecycle; every link
 goes deeper.
 
 <p align="center">
-  <img src="media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, explain, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); outside tools such as grilling plug into the work." width="70%">
+  <img src="media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); your other tools and skills plug into the work." width="70%">
 </p>
 
-A session's loop. Outside tools plug into the work: `grilling`, from
-[Matt Pocock's skills](https://github.com/mattpocock/skills) (installed separately), is one example.
+A session's loop. Other tools and skills you use plug into the work.
 
 The walkthrough below describes Claude Code. For the experimental Codex path,
 see [the Codex preview](install.md#codex-preview) and
@@ -28,7 +27,8 @@ upkeep on and fix line endings; *Modify setup* changes any of them. Each choice 
 explained in [Setup choices](setup-choices.md). On go, it puts a copy of the rules at
 `.claude/rules/soul.md` (your `CLAUDE.md` is left alone), creates two empty record files, `.soul/ideas.md` and
 `.soul/witness.md`, and keeps your answers in `.soul/settings.md`.
-Running it again asks only what is new. To change an answer, name it:
+Running it again shows a table of every setting, with its value now, its choices and the
+default, and asks only what needs an answer. To change one, name it:
 `/soul-init revisit record` (or `stage`, `names`, …) asks that question again. If your project already keeps its record at its root, it stays there; both
 layouts work.
 
@@ -111,6 +111,9 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   yes, keeps the result in the idea's entry. `/soul-next` reminds you when an idea is still
   undiscussed. Each idea carries one state — Raw, Maturing, Parked, Built or
   Declined — and `/soul-next` lists the open ones.
+- Settle a plan before building it: `/soul-grill` — the AI asks you numbered questions in rounds, each with the
+  answer it recommends, so "yes" is enough. Nothing is built until you agree on the whole, and your answers go into
+  the notes.
 - Capture directly when you want to: `/soul-capture idea` (a forward thought,
   near-zero ceremony) · `/soul-capture witness` (something that happened) ·
   `/soul-capture finding` (a lesson about Soul itself, kept in `upstream.md` — this one

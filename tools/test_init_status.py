@@ -2153,11 +2153,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     pe = fixture("fix-eol", {"CLAUDE.md": IMPORT, ".gitattributes": RULES, "a.txt": "one\n"})
     write(os.path.join(pe, "a.txt"), b"one\r\n", mode="wb")
     fx.append(("line endings", env, pe))
-    write(os.path.join(vroot, "projects", "fix-link", "soul", "witness.md"), "# W\n")
-    pl = fixture("fix-link", {"README.md": "x\n"})
-    os.symlink(os.path.join(tmp, "old-vault2", "projects", "fix-link", "soul"),
-               os.path.join(pl, ".soul"))
-    fx.append(("the link to the vault", envv, pl))
+    # A broken vault link has no line here: it is repaired before any plan (4.1.0).
     pst = fixture("fix-store", {"CLAUDE.md": IMPORT, "docs/ideas.md": "# I\n"})
     run(env, "record", pst, "existing-store", "use")
     fx.append(("the pointer to your existing record", env, pst))
@@ -2355,6 +2351,172 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
               "answers Soul reads from the project's files stay" in page
           and "`/soul-init revisit plan` forgets it" in page
           and "every answer is asked again" not in page, page[-900:])
+
+
+    # The settings table: a project already set up sees every setting, its value and its choices, on every
+    # run. Until 4.1.0 only the unanswered ones were shown (the owner, 2026-12-15/16: "it
+    # never showed me all the options").
+    keys = ["record", "stage", "names", "upkeep", "guard", "line-endings", "hand-hooks",
+            "history-scan"]
+
+    def table(env_, p, *extra):
+        st = json.loads(run(env_, "status", p, "--json", *extra).stdout)
+        rows = {}
+        for ln in (st["settings"] or "").splitlines():
+            if ln.startswith("| ") and not ln.startswith("| Setting"):
+                cells = [x.strip() for x in ln.strip("| ").split(" | ")]
+                rows[cells[0].partition(":")[0].strip("`")] = cells
+        return st, rows
+    ps = set_up(tmp, "table-done")
+    st, rows = table(env, ps)
+    now = {k: v[1] for k, v in rows.items()}
+    check("settings table: nothing left to ask: every setting is in the table, with its value",
+          st["plan"] is None and st["rounds"] == [] and [k for k in rows if k != "GitHub"] == keys
+          and now["record"] == "In this repo's git" and now["stage"] == "Prototype"
+          and now["names"] == "Listed in .soul/private-names.txt" and now["upkeep"] == "On"
+          and now["guard"].startswith("On for private names; passwords are not checked")
+          and table(envl, ps)[1]["guard"][1] == "On" and now["line-endings"] == "Fixed"
+          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown"
+          and now["history-scan"] == "Scanned 2026-10-23: nothing found", st["settings"])
+    check("settings table: every row has its choices, and the default wherever there is one",
+          all(len(v) == 3 for v in rows.values())
+          and [k for k in keys if "(default)" not in rows[k][2]] == ["record"]
+          and rows["stage"][2] == "Not now (default), Prototype, Pre-release, Released"
+          and rows["record"][2].endswith("(no default)")
+          and rows["upkeep"][2] == "On (default), Off", rows)
+    check("settings table: it says how to change one, and no plan is promised",
+          "`/soul-init revisit <setting>`" in st["settings"]
+          and "The plan below" not in st["settings"], st["settings"])
+    # The owner's case: every answer given but upkeep.
+    run(env, "revisit", ps, "upkeep")
+    st, rows = table(env, ps)
+    mod = [o for o in st["plan"]["screen"][-1]["options"] if o["value"] == "modify"][0]
+    check("settings table: one setting unanswered: the same full table, that one marked, the plan after it",
+          [k for k in rows if k != "GitHub"] == keys
+          and [k for k in rows if "needs an answer" in rows[k][1]] == ["upkeep"]
+          and [ln["key"] for ln in st["plan"]["lines"]] == ["upkeep"]
+          and "The plan below" in st["settings"], st["settings"])
+    check("settings table: Modify setup names only what it opens, and the way to the rest",
+          mod["description"] == "Opens what needs an answer (upkeep), then shows the plan "
+          "again. Any other setting: /soul-init revisit <setting>.", mod)
+    pr = json.loads(run(env, "status", ps, "--json", "--codex").stdout)
+    check("settings table: Codex: its one message carries the table, without Claude's guard row",
+          pr["plan"]["prompt"].startswith("| Setting |") and "`guard`" not in pr["settings"],
+          pr["plan"]["prompt"])
+    check("settings table: no table for a setting asked by name, or on a new project",
+          table(env, ps, "--ask", "stage")[0]["settings"] is None
+          and table(env, pf)[0]["settings"] is None)
+    # Values other than the ones above, and text that would break a table.
+    sf = os.path.join(ps, ".soul", "settings.md")
+    write(sf, "upkeep: off 2026-11-12\nguard: off 2026-11-12\nplan: docs/a|b.md 2026-11-12\n"
+              "lead: off 2026-11-12\nhistory-scan: triaged abcdef123456 2026-11-12\n")
+    st, rows = table(env, ps)
+    check("settings table: off, a checked scan, and the settings the setup never asks",
+          rows["upkeep"][1] == "Off" and rows["guard"][1] == "Off"
+          and rows["history-scan"][1] == "Scanned 2026-11-12: hits checked, none real"
+          and rows["plan"][1] == "docs/a\\|b.md (not found)"
+          and rows["lead"][1] == "Kept in this repo", st["settings"])
+    write(sf, "history-scan: declined 2026-11-12\nhand-hooks: no 2026-11-12\n")
+    for h in ("pre-commit", "commit-msg", "pre-push"):
+        os.remove(os.path.join(ps, ".git", "hooks", h))
+    write(os.path.join(ps, "README.md"), b"x\r\n", "wb")
+    _, rows = table(env, ps)
+    _, rows_l = table(envl, ps)
+    check("settings table: declined, and a file that needs a repair",
+          rows["history-scan"][1] == "Not run (gitleaks is not installed)"
+          and rows_l["history-scan"][1] == "Not run" and rows["hand-hooks"][1] == "Not set up"
+          and rows["line-endings"][1].endswith("(needs a repair)"), rows)
+    r = run(env, "explain", set_up(tmp, "table-explain"))
+    check("settings table: explain with nothing left to ask explains every setting",
+          all("**{}**".format(n) in r.stdout for n in (
+              "Record", "Stage", "Private names", "Upkeep", "Secret guard", "Line endings", "Hand-commit hooks",
+              "History scan")), r.stdout[:300])
+
+    # The states where the saved answer and the project disagree: the table says what is
+    # there (review of 4.1.0, 2026-12-16: it showed "Set up" with no Soul hook installed).
+    def state(name, settings="", change=None, env_=env, *extra):
+        p = set_up(tmp, "table-" + name)
+        f = os.path.join(p, ".soul", "settings.md")
+        write(f, settings or read(f))
+        if change:
+            change(p)
+        return (p,) + table(env_, p, *extra)
+
+    def foreign(p):
+        for h in ("pre-commit", "commit-msg", "pre-push"):
+            write(os.path.join(p, ".git", "hooks", h), "#!/bin/sh\nother\n")
+    up = "upkeep: on 2026-11-12\n"
+    _, _, r1 = state("hooks-foreign", up + "hand-hooks: yes 2026-11-01\n", foreign)
+    _, _, r2 = state("hooks-no", up + "hand-hooks: no 2026-11-01\n")
+    _, _, r3 = state("hooks-guard", up + "guard: off 2026-11-01\n")
+    _, _, r4 = state("hooks-one", up, lambda p: [foreign(p), install_hooks(p, ("pre-push",))])
+    check("settings table: hand hooks are what is installed, whatever was answered",
+          r1["hand-hooks"][1] == "Not set up here; your saved answer is Set them up"
+          and r2["hand-hooks"][1] == "Set up; your saved answer is Not set up"
+          and r3["hand-hooks"][1] == "Set up; off while `guard` is off"
+          and r4["hand-hooks"][1] == "Only pre-push set up", (r1, r2, r3, r4))
+    _, st, r1 = state("stage-gone", up + "stage: prototype 2026-11-01\n",
+                      lambda p: write(os.path.join(p, "CLAUDE.md"), "# Notes\n"))
+    _, _, r2 = state("names-gone", up + "names: listed 2026-11-01\n",
+                     lambda p: os.remove(os.path.join(p, ".soul", "private-names.txt")))
+    check("settings table: an answer the files no longer fit needs an answer; never 'not "
+          "answered yet'", r1["stage"][1] == "Not declared, so treated as released; your saved "
+          "answer is Prototype (needs an answer)"
+          and r2["names"][1] == "Listed, but the list is not on this computer (needs an answer)"
+          and "not answered" not in json.dumps(st), (r1, r2))
+    p, _, r1 = state("rec-git", up + "record: local 2026-11-01\n")
+    shutil.rmtree(os.path.join(p, ".git"))
+    write(os.path.join(p, ".soul", "settings.md"), up + "record: git 2026-11-01\n")
+    _, r2 = table(env, p)
+    _, _, r3 = state("rec-vault", up + "record: vault 2026-11-01\n")
+    check("settings table: the record row is where the record is",
+          r1["record"][1] == "In this repo's git; your saved answer is Only on this machine "
+          "(needs a repair)"
+          and r2["record"][1] == "Only on this machine; your saved answer is In this repo's git"
+          and r3["record"][1].startswith("In this repo's git; your saved answer is In a private "
+                                         "vault"), (r1, r2, r3))
+    left = up + "import: leave 2026-11-01\n"
+    _, _, r1 = state("rules-there", left)
+    p, st, r2 = state("rules-left", left,
+                      lambda p: os.remove(os.path.join(p, ".claude", "rules", "soul.md")))
+    cx = json.loads(run(env, "status", p, "--json", "--codex").stdout)["settings"]
+    write(os.path.join(p, ".claude", "rules", "soul.md"), "# My own notes on soul music\n")
+    r3 = table(env, p)[1]
+    check("settings table: rules left out only when nothing loads them; no such row for Codex",
+          r1["import"][1].startswith("Still loaded") and "`import`" not in cx
+          and r2["import"][1] == r3["import"][1] == "Left out of this project",
+          (r1, r2, r3, cx))
+    _, _, r1 = state("scan", up + "history-scan: findings abcdef123456 2026-11-01\n"
+                     "public: yes 2026-11-01\n")
+    _, _, r2 = state("private", up + "public: no 2026-11-01\n")
+    check("settings table: possible secrets found, public and private",
+          r1["history-scan"][1] == "Scanned 2026-11-01: possible secrets found"
+          and r1["GitHub"][1] == "Public (your earlier answer)"
+          and r2["GitHub"][1] == "Private (your earlier answer)", (r1, r2))
+    # The vault holds the saved answers: none of them shows until the link is there.
+    store = os.path.join(vroot, "projects", "tlink", "soul")
+    write(os.path.join(store, "witness.md"), "# W\n")
+    write(os.path.join(store, "settings.md"), "upkeep: off 2026-11-01\n")
+    write(os.path.join(store, "private-names.txt"), "Acme\n")
+    pl = repo(tmp, "tlink", {"CLAUDE.md": "**Stage: prototype**\n", "README.md": "x\n"})
+    rules_copy(pl)
+    unlinked, _ = table(envv, pl)
+    os.symlink(os.path.join(tmp, "old-vault", "projects", "tlink", "soul"),
+               os.path.join(pl, ".soul"))
+    broken, _ = table(envv, pl)
+    stopped, _ = table(env, pl)  # no vault on this machine: a stop
+    os.remove(os.path.join(pl, ".soul"))
+    os.symlink(store, os.path.join(pl, ".soul"))
+    _, rows = table(envv, pl)
+    acts = {i["key"]: i["action"] for i in broken["items"]}
+    check("settings table: none while the vault's record is unlinked, its link broken, or a stop",
+          unlinked["settings"] is None and unlinked["rounds"] == [["vault-link"]]
+          and broken["settings"] is None and stopped["settings"] is None
+          and rows["upkeep"][1] == "Off" and rows["names"][1].startswith("Listed in")
+          and rows["record"][1] == "In a private vault", (unlinked, broken, stopped, rows))
+    check("a broken link: the repair alone, no plan whose defaults could replace the answers "
+          "in the vault", acts["vault-link"] == "repair" and broken["plan"] is None
+          and broken["rounds"] == [], broken)
 
 
 if __name__ == "__main__":
