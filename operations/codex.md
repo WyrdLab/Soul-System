@@ -69,6 +69,7 @@ that workflow; they do not change the contract's obligations.
    Honor stop items and resolve duplicate records before writing. Show each
    preliminary round in order. When `plan` is present, send its complete
    `plan.prompt` field verbatim as one message, then end your turn. It includes
+   the settings table (in a project already set up; do not print `settings` apart then),
    the plan, any record question, and the final decision including **Not now**.
    Treat a record choice alone as an answer about storage. Wait for explicit
    **Use default setup** or **Use this setup** before applying the plan.

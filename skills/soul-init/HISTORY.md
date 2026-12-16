@@ -61,3 +61,9 @@ go, then `init-status.py end-notes` takes the line out.
 **Amended:** 2026-12-14 (for 4.0.0) — says when a Stage block has the rules from before 4.0.0, as an offer.
 **Amended:** 2026-12-15 (for 4.0.0, the owner's ruling Q49) — a root `witness.md` alone no longer turns the
 hooks on; the rules copy does.
+**Amended:** 2026-12-16 (v4.1.0) — in a project already set up, every run first prints `settings`, a table the
+tool words: each setting, its value now, its choices and the default. The owner ran `/soul-init` in several
+set-up projects, saw only the unanswered setting, and picked *Modify setup* twice to see the rest: "it never
+showed me all the options and so I was left with like not knowing what the default options were ... I need this
+consistent." *Modify setup* now names what it opens. No table on a new project (the plan has every line) or
+after `revisit <setting>` (its question has the choices).

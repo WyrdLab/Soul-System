@@ -2357,5 +2357,83 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           and "every answer is asked again" not in page, page[-900:])
 
 
+    # The settings table: a project already set up sees every setting, its value and its choices, on every
+    # run. Until 4.1.0 only the unanswered ones were shown (the owner, 2026-12-15/16: "it
+    # never showed me all the options").
+    keys = ["record", "stage", "names", "upkeep", "guard", "line-endings", "hand-hooks",
+            "history-scan"]
+
+    def table(env_, p, *extra):
+        st = json.loads(run(env_, "status", p, "--json", *extra).stdout)
+        rows = {}
+        for ln in (st["settings"] or "").splitlines():
+            if ln.startswith("| ") and not ln.startswith("| Setting"):
+                cells = [x.strip() for x in ln.strip("| ").split(" | ")]
+                rows[cells[0].partition(":")[0].strip("`")] = cells
+        return st, rows
+    ps = set_up(tmp, "table-done")
+    st, rows = table(env, ps)
+    now = {k: v[1] for k, v in rows.items()}
+    check("settings table: nothing left to ask: every setting is in the table, with its value",
+          st["plan"] is None and st["rounds"] == [] and [k for k in rows if k != "GitHub"] == keys
+          and now["record"] == "In this repo's git" and now["stage"] == "Prototype"
+          and now["names"] == "Listed in .soul/private-names.txt" and now["upkeep"] == "On"
+          and now["guard"] == "On" and now["line-endings"] == "Fixed"
+          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown"
+          and now["history-scan"] == "Scanned 2026-10-23: nothing found", st["settings"])
+    check("settings table: every row has its choices, and the default wherever there is one",
+          all(len(v) == 3 for v in rows.values())
+          and [k for k in keys if "(default)" not in rows[k][2]] == ["record"]
+          and rows["stage"][2] == "Not now (default), Prototype, Pre-release, Released"
+          and rows["upkeep"][2] == "On (default), Off", rows)
+    check("settings table: it says how to change one, and no plan is promised",
+          "`/soul-init revisit <setting>`" in st["settings"]
+          and "The plan below" not in st["settings"], st["settings"])
+    # The owner's case: every answer given but upkeep.
+    run(env, "revisit", ps, "upkeep")
+    st, rows = table(env, ps)
+    mod = [o for o in st["plan"]["screen"][-1]["options"] if o["value"] == "modify"][0]
+    check("settings table: one setting unanswered: the same full table, that one marked, the plan after it",
+          [k for k in rows if k != "GitHub"] == keys
+          and [k for k in rows if "not answered yet" in rows[k][1]] == ["upkeep"]
+          and [ln["key"] for ln in st["plan"]["lines"]] == ["upkeep"]
+          and "The plan below" in st["settings"], st["settings"])
+    check("settings table: Modify setup names only what it opens, and the way to the rest",
+          mod["description"] == "Opens what has no answer yet (upkeep), then shows the plan "
+          "again. Any other setting: /soul-init revisit <setting>.", mod)
+    pr = json.loads(run(env, "status", ps, "--json", "--codex").stdout)
+    check("settings table: Codex: its one message carries the table, without Claude's guard row",
+          pr["plan"]["prompt"].startswith("| Setting |") and "`guard`" not in pr["settings"],
+          pr["plan"]["prompt"])
+    check("settings table: no table for a setting asked by name, or on a new project",
+          table(env, ps, "--ask", "stage")[0]["settings"] is None
+          and table(env, pf)[0]["settings"] is None)
+    # Values other than the ones above, and text that would break a table.
+    sf = os.path.join(ps, ".soul", "settings.md")
+    write(sf, "upkeep: off 2026-11-12\nguard: off 2026-11-12\nplan: docs/a|b.md 2026-11-12\n"
+              "lead: off 2026-11-12\nhistory-scan: triaged abcdef123456 2026-11-12\n")
+    st, rows = table(env, ps)
+    check("settings table: off, a checked scan, and the settings the setup never asks",
+          rows["upkeep"][1] == "Off" and rows["guard"][1] == "Off"
+          and rows["history-scan"][1] == "Scanned 2026-11-12: hits checked, none real"
+          and rows["plan"][1] == "docs/a\\|b.md (not found)"
+          and rows["lead"][1] == "Kept in this repo", st["settings"])
+    write(sf, "history-scan: declined 2026-11-12\nhand-hooks: no 2026-11-12\n")
+    for h in ("pre-commit", "commit-msg", "pre-push"):
+        os.remove(os.path.join(ps, ".git", "hooks", h))
+    write(os.path.join(ps, "README.md"), b"x\r\n", "wb")
+    _, rows = table(env, ps)
+    _, rows_l = table(envl, ps)
+    check("settings table: declined, and a file that needs a repair",
+          rows["history-scan"][1] == "Not run (gitleaks is not installed)"
+          and rows_l["history-scan"][1] == "Not run" and rows["hand-hooks"][1] == "Not set up"
+          and rows["line-endings"][1].endswith("(needs a repair)"), rows)
+    r = run(env, "explain", set_up(tmp, "table-explain"))
+    check("settings table: explain with nothing left to ask explains every setting",
+          all("**{}**".format(n) in r.stdout for n in (
+              "Record", "Stage", "Private names", "Upkeep", "Line endings", "Hand-commit hooks",
+              "History scan")), r.stdout[:300])
+
+
 if __name__ == "__main__":
     sys.exit(main())

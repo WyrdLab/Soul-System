@@ -1,13 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 500" width="700" height="500" role="img" aria-labelledby="t d">
+  <!-- The colours follow the computer's theme, not GitHub's: this keeps the lines readable when the two differ. -->
+  <rect class="paper" x="0" y="0" width="700" height="500" rx="14"/>
 <title id="t">The Soul session loop</title>
 <desc id="d">A ring: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back to /soul-resume in a new session. The work and the handoff write to the record in the middle (witness, ideas, plan). Your other tools and skills plug into the work.</desc>
 <style>
-  .ink{fill:#16130f}.line{stroke:#16130f}.node{fill:#f6f4f0}.panel{fill:#ffffff}
+  .ink{fill:#16130f}.line{stroke:#16130f}.node{fill:#f6f4f0}.panel{fill:#ffffff}.paper{fill:#ffffff}
   .ext{fill:#c8371e}.extl{stroke:#c8371e}
   text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
   .b{font-weight:700}
   @media (prefers-color-scheme: dark){
-    .ink{fill:#ece8e2}.line{stroke:#ece8e2}.node{fill:#2d2925}.panel{fill:#23201d}
+    .ink{fill:#ece8e2}.line{stroke:#ece8e2}.node{fill:#2d2925}.panel{fill:#23201d}.paper{fill:#0d1117}
     .ext{fill:#ff6a4d}.extl{stroke:#ff6a4d}
   }
 </style>
