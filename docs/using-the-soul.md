@@ -184,6 +184,13 @@ would move it to the next stage. It writes a short block into your `CLAUDE.md` s
 broken, what must be kept and which tests are worth keeping, and records the change as one entry. Undeclared
 projects are treated as released: nothing is broken without asking you.
 
+**A quick try inside a careful project.** Call a branch or a task a prototype — or
+throwaway, try, experiment — in your words or in the branch name (`prototype/new-chart`).
+The AI runs it once to see it work and skips the tests, changelog and review until you
+merge it; before the merge it brings the work up to the project's stage. This needs a
+pre-release or released stage block; for a block written before 4.2.0, re-run
+`/soul-stage` on its stage once.
+
 **Where AI working files go.** Plans, drafts, review output, eval results and
 scratch go in `.ai/` at the project root — created when first needed and safe to
 delete or archive at a milestone. `.soul/` holds the small permanent record; your

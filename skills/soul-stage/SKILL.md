@@ -157,6 +157,11 @@ under about fifteen lines; it is always-on text for every session in the project
 - Rules:
   - Build fast. Test what someone using the code would notice, ...
   - <the rest of the preset's lines, verbatim>
+- A branch or task the owner calls a prototype (or throwaway, try, experiment), or whose
+  branch name says so, is worked as a prototype: run it once to see it work, and stop there.
+  The rules above (tests, changelog, upgrade notes), the full test run and the review wait
+  until it merges; if it keeps growing, add a few tests that run the main thing. Say in one
+  line that you are treating it this way. Before it merges, it meets this project's stage in full.
 - Next stage when: a consumer beyond the viewer appears.
 - Owner's additions: none.
 - Propose `/soul-stage` if something outside this project starts relying on it,
@@ -174,8 +179,21 @@ still works. In three pre-release projects, whose only rule was "Build fast, wit
 about as much test code as code was added, and about 3% of it was ever removed (lines in
 commits since each stage was declared, tests told by file name; measured 2026-12-14).
 
+*Why the branch line:* a stage covers the whole project, so a quick try on a branch carried
+every rule of a released one. Soul's owner: "some experimetnal/prototype/throwaway branch for
+example doesn't get all the weeight of a higher testing thign like release" (2026-12-17,
+SOUL-I115). The word is the stages' own, "prototype"; no fourth stage and no rules for naming
+branches: "i'm concerned with us overstepping soul-systems intent". Tested before release in
+33 headless runs on Sonnet 5.5, one small project marked released: on a prototype branch or a
+task called throwaway, no tests, changelog or test run 6 of 6; ordinary work, a branch named
+`retry-chart` included, still got its tests 6 of 6; a prototype brought up to the stage before
+its merge 3 of 3. A first wording that listed only what to skip saved nothing when only the
+branch name said prototype. Not shown: that the line causes the catch-up before a merge (no
+merge was run without it), a saving on reviews (no run started one), work under a pre-release
+block, a long session, other models.
+
 For `prototype` the "Relied on from outside" line reads `nothing — nothing is
-promised`. For `released` the "Next stage when" line reads `none — released is the
+promised`, and the branch line is left out: the whole project already works that way. For `released` the "Next stage when" line reads `none — released is the
 last stage`, and the trigger line leaves out "the first release is cut" (a version tag
 in a released project fired it, mining pass 3, SOUL-234). The block holds no version
 numbers: "already released (v1.0)" goes stale at the next release. The "Propose" bullet is where the model's proposal triggers live: this skill

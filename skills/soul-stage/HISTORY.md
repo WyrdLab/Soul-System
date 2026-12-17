@@ -34,3 +34,10 @@ tell Soul's old lines from the owner's (they are listed now), setup gave two opp
 instructions, the block argued with the contract's rule 1, and the prototype lines could be
 read as leave to delete an existing test suite. Then one live refresh on an old block, headless:
 it showed the change, waited, kept the owner's own rule, and left six tests alone.
+**Amended:** 2026-12-17 (4.2.0, SOUL-I115) — pre-release and released blocks carry one line
+that lets a branch or a task be worked as a prototype until it merges, without changing the
+project's stage. The owner asked for a stage below prototype and for experimental branches
+that skip release-grade testing; we settled on one line using the existing word (Q81, Q82),
+tested headless before release (33 runs; the numbers are in the skill, the runs in the
+record's SOUL-I115). An existing block gets the line when `/soul-stage` is
+re-run on its stage.

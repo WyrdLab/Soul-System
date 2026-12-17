@@ -7,7 +7,9 @@ refuses and changes nothing (no .gitattributes, index untouched). A `-text` (Git
 file is outside both the fence's diff and the renormalize (v3.20.0, SITE-WATCH), by one
 `attr:-text` pathspec: neither call runs its filter, even on an index whose stat data
 another git wrote, and its edit is never staged; a `-text` .gitattributes is still
-fenced. With nothing committed CRLF the renormalize is skipped. It never touches an untracked, binary or `-text` file, stores a
+fenced. Where `git add` refuses the attr pathspec (git 2.43), it gets the same files by
+name (a stand-in git that refuses it, in German unless LC_ALL=C, cases 17-20). A `-crlf`
+file is text once the block is written. With nothing committed CRLF the renormalize is skipped. It never touches an untracked, binary or `-text` file, stores a
 `text eol=crlf` file LF but leaves its CRLF working copy, keeps an existing rule AFTER
 its block so that rule still wins, and a second run is a no-op. The rule counts only
 from the index. A failure partway exits 2 with what changed and how to undo it; a
@@ -490,10 +492,15 @@ def main():
     git(g, "commit", "-qm", "init")
     git(g, "config", "core.trustctime", "false")  # chmod must not make git re-read it
     put(os.path.join(g, "a.txt"), b"a\r\n")      # stored CRLF, bypassing the rule
-    git(g, "-c", "core.autocrlf=false", "update-index", "--add", "--cacheinfo",
-        "100644,{},a.txt".format(
-            subprocess.run(["git", "-C", g, "hash-object", "-w", "--no-filters", "a.txt"],
-                           capture_output=True, text=True, env=_GIT_ENV).stdout.strip()))
+    put(os.path.join(g, "z.txt"), b"z\r\n")    # both stored CRLF: the renormalize reads
+    for rel in ("a.txt", "z.txt"):               # only those (4.2.0), and stops at z.txt
+        git(g, "-c", "core.autocrlf=false", "update-index", "--add", "--cacheinfo",
+            "100644,{},{}".format(
+                subprocess.run(["git", "-C", g, "hash-object", "-w", "--no-filters", rel],
+                               capture_output=True, text=True, env=_GIT_ENV).stdout.strip(),
+                rel))
+    os.utime(os.path.join(g, "z.txt"), (1577836800, 1577836800))
+    git(g, "update-index", "--refresh")
     git(g, "commit", "-qm", "crlf stored")
     os.chmod(os.path.join(g, "z.txt"), 0)
     r = run("fix", g)
@@ -504,6 +511,100 @@ def main():
           and staged == ["a.txt"] and "a.txt" in r.stderr
           and "git restore --staged ." in r.stderr,
           "staged={} {}".format(staged, r.stdout + r.stderr))
+
+    # 17 — git 2.43 (Ubuntu's) refuses the attr pathspec in `git add`: fix wrote
+    #      .gitattributes, then stopped (an adopting project's note, 2026-12-15). A
+    #      stand-in git that refuses it the same way; fix finishes, the LFS file untouched.
+    fake = os.path.join(tmp, "git243")
+    put(os.path.join(fake, "git"), (
+        "#!/bin/sh\n"
+        "sub=; skip=0\n"
+        "for a in \"$@\"; do\n"
+        "  if [ $skip = 1 ]; then skip=0; continue; fi\n"
+        "  case \"$a\" in -C|-c) skip=1 ;; -*) ;; *) sub=$a; break ;; esac\n"
+        "done\n"
+        "if [ \"$sub\" = add ]; then for a in \"$@\"; do case \"$a\" in *attr:*)\n"
+        "  if [ \"$LC_ALL\" = C ]; then\n"
+        "    echo \"fatal: $a: pathspec magic not supported by this command: 'attr'\" >&2\n"
+        "  else echo \"Fehler: $a: Pfadspezifikationsangabe wird von diesem Befehl nicht "
+        "unterstützt: 'attr'\" >&2; fi\n"
+        "  exit 128 ;; esac; done; fi\n"
+        "exec {} \"$@\"\n").format(shutil.which("git")).encode())
+    os.chmod(os.path.join(fake, "git"), 0o755)
+    # The stand-in answers in German unless LC_ALL=C, as a translated git does.
+    env243 = dict(_GIT_ENV, PATH=fake + os.pathsep + _GIT_ENV.get("PATH", ""),
+                  LC_ALL="de_DE.UTF-8")
+    probe243 = subprocess.run(["git", "-C", tmp, "add", "--", ".", ":(exclude,attr:-text)"],
+                              capture_output=True, text=True, env=dict(env243, LC_ALL="C"))
+    check("the stand-in refuses the attr pathspec in git add, as git 2.43 does",
+          probe243.returncode == 128 and "magic not supported" in probe243.stderr,
+          probe243.stderr)
+    def fix_with(env, e):
+        return subprocess.run([sys.executable, _TOOL, "fix", e], capture_output=True,
+                              text=True, env=env)
+
+    for tag, env in (("git 2.53", _GIT_ENV), ("git 2.43", env243)):
+        e = repo(tmp, tag + "-basic", {".gitattributes": b"*.dat -text\n", "c.txt": b"c\r\n",
+                                       "d.dat": b"\x00d\r\n", "w.txt": b"w\n"})
+        put(os.path.join(e, "w.txt"), b"w\r\n")
+        r = fix_with(env, e)
+        check(tag + ": fix finishes, c.txt renormalized, the copy rewritten, the LFS file "
+              "untouched", r.returncode == 0 and eol_of(e, "c.txt")[0] == "i/lf"
+              and get(os.path.join(e, "w.txt")) == b"w\n"
+              and get(os.path.join(e, "d.dat")) == b"\x00d\r\n"
+              and git(e, "diff", "--cached", "--name-only").stdout.split()
+              == [".gitattributes", "c.txt"], r.stdout + r.stderr)
+        e = repo(tmp, tag + "-edit", {"c.txt": b"c\r\n", "e.txt": b"e\n"})
+        put(os.path.join(e, "e.txt"), b"e edited\n")
+        r = fix_with(env, e)
+        check(tag + ": a real edit is still refused, nothing written",
+              r.returncode == 2 and "e.txt" in r.stderr
+              and not os.path.exists(os.path.join(e, ".gitattributes")), r.stdout + r.stderr)
+        # 18 — the refresh: an unchanged PNG over stale stat data is not an edit (13c),
+        #      also where `git add --refresh` takes names; a `-crlf` PNG is in the scope
+        for ga in (b"", b"*.png -crlf\n"):
+            e = repo(tmp, tag + "-stale" + ("-crlf" if ga else ""),
+                     {".gitattributes": ga + b"*.dat filter=probe -text\n",
+                      "c.txt": b"c\r\n", "logo.png": png, "b.dat": b"\x00b"})
+            settle(e)
+            git(e, "config", "filter.probe.clean", probe)
+            if os.path.exists(mark):
+                os.remove(mark)
+            later = time.time() - 1800
+            for rel in ("c.txt", ".gitattributes", "logo.png", "b.dat"):
+                os.utime(os.path.join(e, rel), (later, later))
+            r = fix_with(env, e)
+            check(tag + ": stale stat data, unchanged PNG{}: fix goes ahead, the LFS filter "
+                  "never ran".format(" marked -crlf" if ga else ""), r.returncode == 0
+                  and not os.path.exists(mark)
+                  and git(e, "diff", "--cached", "--name-only").stdout.split()
+                  == [".gitattributes", "c.txt"], r.stdout + r.stderr)
+        # 19 — a `-crlf` file stored with CRLF counts as text once the block is written
+        #      (`text=auto` wins over `crlf`), with or without another CRLF file
+        for extra in ({}, {"c.txt": b"c\r\n"}):
+            e = repo(tmp, tag + "-minus-crlf" + ("-c" if extra else ""),
+                     dict({".gitattributes": b"*.bat -crlf\n", "run.bat": b"@echo\r\n"},
+                          **extra))
+            r = fix_with(env, e)
+            check(tag + ": a -crlf file stored CRLF{}: renormalized, exit 0".format(
+                  " beside another" if extra else " alone"), r.returncode == 0
+                  and eol_of(e, "run.bat")[0] == "i/lf", r.stdout + r.stderr)
+        # 20 — names are literal: a tracked file named `*.txt` never stages untracked u.txt
+        e = repo(tmp, tag + "-literal", {"*.txt": b"s\r\n", "a.txt": b"a\n"})
+        put(os.path.join(e, "a.txt"), b"a\r\n")
+        put(os.path.join(e, "u.txt"), b"u\n")
+        r = fix_with(env, e)
+        check(tag + ": a file named *.txt: renormalized, untracked u.txt left alone",
+              r.returncode == 0 and eol_of(e, "*.txt")[0] == "i/lf"
+              and "?? u.txt" in git(e, "status", "--porcelain").stdout, r.stdout + r.stderr)
+        e = repo(tmp, tag + "-star", {".gitattributes": b"*.dat -text\n", "*": b"s\r\n",
+                                      "d.dat": b"\x00d"})
+        put(os.path.join(e, "d.dat"), b"\x00d edited")
+        r = fix_with(env, e)
+        check(tag + ": a file named * renormalized; the edited -text file not staged",
+              r.returncode == 0 and eol_of(e, "*")[0] == "i/lf"
+              and "d.dat" not in git(e, "diff", "--cached", "--name-only").stdout,
+              r.stdout + r.stderr)
 
     if keep:
         print("fixtures kept at " + tmp)
