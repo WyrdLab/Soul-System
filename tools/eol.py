@@ -35,10 +35,19 @@ review of v3.20.0). Measured on five stand-in files with a probe filter (git 2.5
 5 filter runs before, 0 after. Not measured on a real LFS repo. Still read:
 `git ls-files --eol` reads every working file's bytes (no filter), and git re-hashes a
 racily clean entry (written in the same second as the index) through its filter on
-any index write. The attr magic was verified on git 2.53; a git that rejects it makes
-`fix` stop with exit 2, at the fence's diff before anything changes. When nothing is
+any index write. The attr magic was verified on git 2.53. `git add` refuses it on git
+2.43, Ubuntu's (an adopting project's note, 2026-12-15: `fix` wrote `.gitattributes`,
+then the renormalize failed), while `git diff` takes it there. So when `git add` refuses
+it, the refresh and the renormalize name their files instead, on stdin, from the same set:
+those whose `text` attribute is not unset, read by `git check-attr` at that moment (the
+renormalize only the ones stored with CRLF). Not the first
+choice, because `git add` matches a long list of names slowly (review of 4.2.0: 36 s
+instead of 0.03 s for a refresh of 100,000 files on git 2.53). When nothing is
 committed with CRLF, the renormalize has nothing to do and is skipped; only the
-working copies are rewritten.
+working copies are rewritten. When `fix` writes the block, it reads the files' endings once
+more before that choice: the block makes a `-crlf` file text, which the first read counted
+as `-text` (review of 4.2.0; until then such a file was left when no other file was stored
+with CRLF, and fix ended with exit 1).
 
 The rule counts as in effect only when the INDEX carries it (the commit must hold it):
 `check-attr --cached`, with no global or system attributes file. Known limit:
@@ -201,6 +210,42 @@ def _scope(top):
     return list(SCOPE)
 
 
+def _in_scope(top, paths=None):
+    """The tracked files SCOPE matches, by name: `text` not unset (`-text`), as
+    `git check-attr` reads it now. `paths` narrows the list."""
+    if paths is None:
+        r = _git(top, "ls-files", "-z")
+        if r.returncode != 0:
+            raise EolError("git ls-files failed: " + r.stderr.strip())
+        paths = [p for p in r.stdout.split("\0") if p]
+    if not paths:
+        return []
+    r = subprocess.run(["git", "-C", top, "check-attr", "-z", "--stdin", "text"],
+                       input="\0".join(paths) + "\0", capture_output=True,
+                       encoding="utf-8", errors="surrogateescape")
+    if r.returncode != 0:
+        raise EolError("git check-attr failed: " + r.stderr.strip())
+    f = r.stdout.split("\0")
+    return [f[i] for i in range(0, len(f) - 2, 3) if f[i + 2] != "unset"]
+
+
+def _add_scope(top, flags, scope, names):
+    """`git add <flags>` on `scope`; where git refuses its attr magic (git 2.43, see
+    FENCE), on the same files by name, `names()`, on stdin."""
+    # LC_ALL=C: git translates the message (git 2.43's de.po and fr.po say it in their
+    # own words), and the test below reads the English one (review of 4.2.0).
+    r = _git(top, "add", *flags, *scope, env=dict(os.environ, LC_ALL="C"))
+    if r.returncode == 0 or "magic not supported" not in r.stderr:
+        return r
+    paths = names()
+    if not paths:
+        return subprocess.CompletedProcess(r.args, 0, "", "")
+    return subprocess.run(["git", "-C", top, "--literal-pathspecs", "add", *flags,
+                           "--pathspec-from-file=-", "--pathspec-file-nul"],
+                          input="\0".join(paths), capture_output=True,
+                          encoding="utf-8", errors="surrogateescape")
+
+
 def _numstat(top, flags, scope):
     # No automatic index refresh: it would re-read every stat-dirty file, the excluded
     # LFS files included, through its filter (see FENCE).
@@ -229,7 +274,7 @@ def _real_changes(top, scope=None):
     # Stat data only; stages nothing. Best effort: a refresh that cannot run (the index
     # locked) leaves stale stat data, which can only make an unchanged binary read as an
     # edit, a false refusal, never a missed edit.
-    _git(top, "add", "--refresh", *scope)
+    _add_scope(top, ["--refresh"], scope, lambda: _in_scope(top))
     return _numstat(top, ["--ignore-cr-at-eol"], scope)
 
 
@@ -324,7 +369,7 @@ def _write_atomic(path, data):
 def _apply(top, f, done, scope):
     """The changes, in order. `done` records each one as it lands, so a failure
     partway can say exactly what had changed. The renormalize runs on `scope`, the
-    pathspec the fence checked."""
+    pathspec the fence checked, or on its files stored with CRLF, by name (git 2.43)."""
     if f["rule"]:
         print("rule: already in effect, .gitattributes not changed")
     else:
@@ -347,12 +392,19 @@ def _apply(top, f, done, scope):
         print("rule: written at the top of .gitattributes{}".format(
             " (existing rules kept after it)" if existing else ""))
 
-    if not f["committed"]:
+    committed = f["committed"]
+    if not f["rule"]:
+        # Read again after the block: it can turn a `-crlf` file into text, which the
+        # first read counted as `-text` (review of 4.2.0).
+        committed = [p for i, w, a, p in _entries(top)
+                     if i in ("crlf", "mixed") and not _not_text(a)]
+    if not committed:
         # Nothing stored CRLF or mixed: the renormalize would change nothing, and on a
         # large tree it still reads every file (SITE-WATCH). The re-check below confirms.
         print("renormalized in the index: skipped (nothing is committed with CRLF)")
     else:
-        r = _git(top, "add", "--renormalize", *scope)
+        # By name, only the files stored with CRLF: the rest have nothing to change.
+        r = _add_scope(top, ["--renormalize"], scope, lambda: _in_scope(top, committed))
         # Read what is staged even on failure: git stages every file it could read
         # before exiting 1, and the partial report must name those (scoped review).
         done["renormalized"] = [
