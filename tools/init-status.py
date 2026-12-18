@@ -86,6 +86,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -2036,60 +2037,173 @@ def _now(c, key, item):
     return "Not run" + ("" if shutil.which("gitleaks") else " (gitleaks is not installed)")
 
 
-def _row(name, what, now, choices):
-    return "| {} |".format(" | ".join(
-        " ".join(x.split()).replace("|", "\\|")
-        for x in ("{}: {}".format(name, what), now, choices)))
+# The table's look (the owner, 2026-12-18, Q88: "look A"): an emoji per setting, the value
+# now, the other choices; a star on the default, a warning sign on anything to look at.
+STAR, WARN = "\u2b50", "\u26a0\ufe0f"
+ROW_ICON = {"public": "\U0001F310", "plan": "\U0001F5FA\ufe0f", "lead": "\U0001F9ED",
+            "import": "\U0001F4DC"}
 
 
-def settings_text(c, found, planned):
-    """Every setting with its value now and all its choices, as a Markdown table. `planned`:
-    a plan follows, which holds the settings that need an answer."""
+def _current(c, key, item):
+    """The value key the setting has now, or None when it has none of its choices."""
+    v, asked = item["value"], item["action"] == "ask"
+    if key == "record":
+        return {"linked": "vault", "tracked": "git", "ignored": "local",
+                "nogit": "local"}.get(_record_state(c))
+    if key == "stage":
+        return v.lower() if v and not asked and v.lower() in PLAN["stage"]["values"] else None
+    if key == "names":
+        return "listed" if v == "listed" else "none"
+    if key in ("upkeep", "guard"):
+        return "off" if v == "off" else "on"
+    if key == "line-endings":
+        return {"no": "no", "ok": "yes"}.get(v)
+    if key == "hand-hooks":
+        soul = c.get("soul_hooks", [])
+        if not soul:
+            return "no"
+        return "yes" if len(soul) == len(HOOKS) else None  # some set up: neither choice
+    word = (v or "").partition(" ")[0]  # history-scan
+    return "yes" if word in SCANNED and not asked else "declined"
+
+
+def _cell(x):
+    return " ".join(x.split()).replace("|", "\\|")
+
+
+def _render(rows, plain):
+    """rows: (icon, name, key, what, now, others). Markdown, or plain lines for the prompt
+    hook, whose message Claude Code shows as plain text (a Markdown table stays raw)."""
+    if plain:
+        return "\n".join("{} {}{}: {}{}".format(
+            icon, name, " ({})".format(key) if key else "", " ".join(now.split()),
+            "  \u00b7  other choices: {}".format(" ".join(others.split())) if others else "")
+            for icon, name, key, what, now, others in rows)
+    out = ["| | Setting | Now | Other choices |", "|---|---|---|---|"]
+    for icon, name, key, what, now, others in rows:
+        out.append("| {} | {} |".format(icon, " | ".join(_cell(x) for x in (
+            "**{}**{}: {}".format(name, " `{}`".format(key) if key else "", what), now,
+            others or "\u2014"))))
+    return "\n".join(out)
+
+
+def settings_text(c, found, planned, plain=False):
+    """Every setting with its value now and its other choices: a Markdown table, or plain
+    lines (`plain`). `planned`: a plan follows, which holds the settings that need an
+    answer."""
     c["guard"] = found["guard"]
-    rows, open_ = ["| Setting | Now | Choices |", "|---|---|---|"], False
+    rows, open_ = [], False
     for key in TABLE_KEYS:
         item = found.get(key)
         # Nothing to set here: no git repo, or the guard under Codex, where it is an opt-in.
         if item is None or (key == "guard" and c.get("codex")):
             continue
+        p, cur = PLAN[key], _current(c, key, item)
         now = _now(c, key, item)
+        if cur is not None and cur == p["default"]:
+            now += " " + STAR
         if item["action"] == "ask":
-            now, open_ = "{} ({})".format(now, ASKED), True
+            now, open_ = "{} {} ({})".format(WARN, now, ASKED), True
         elif item["action"] == "repair":
-            now = "{} ({})".format(now, NEEDS_REPAIR)
-        p = PLAN[key]
-        choices = ", ".join(label + (" (default)" if v == p["default"] else "")
-                            for v, (label, _, _) in p["values"].items())
-        rows.append(_row("`{}`".format(key), p["short"], now,
-                         choices + ("" if p["default"] else " (no default)")))
+            now = "{} {} ({})".format(WARN, now, NEEDS_REPAIR)
+        elif key == "history-scan" and (item["value"] or "").startswith("findings"):
+            now = WARN + " " + now
+        if key == "history-scan":
+            others = "Run it again" if cur == "yes" else "Run it now"
+        else:
+            others = " \u00b7 ".join(label + (" " + STAR if v == p["default"] else "")
+                                     for v, (label, _, _) in p["values"].items() if v != cur)
+        rows.append((p["icon"], p["name"], key, p["short"], now, others))
         if key == "record" and c["git"]:
             pub = found["public"]
             seen = {"yes": "Public", "no": "Private"}.get(pub["value"], "Unknown")
-            rows.append(_row("GitHub", "who can see this repo", seen + (
-                " (your earlier answer)" if pub["source"] == "recorded" else ""),
-                "Read from GitHub, nothing to set"))
+            rows.append((ROW_ICON["public"], "GitHub", None, "who can see this repo",
+                         seen + (" (your earlier answer)" if pub["source"] == "recorded"
+                                 else " (read from GitHub)"), None))
     # Three that the setup never asks: shown once they have an answer.
-    for key, what, off, choices in (
-            ("plan", "where the plan is kept", "No plan.md", "Asked by `/soul-handoff`"),
-            ("lead", "the repo that keeps this repo's plan and handoff note",
-             "Kept in this repo", "Asked once, in a repo inside another Soul project")):
+    for key, name, what, off, others in (
+            ("plan", "Plan", "where the plan is kept", "No plan.md", "asked by /soul-handoff"),
+            ("lead", "Lead repo", "the repo that keeps this repo's plan and handoff note",
+             "Kept in this repo", "asked once, in a repo inside another Soul project")):
         item = found.get(key)
         if item:
-            rows.append(_row("`{}`".format(key), what, off if item["value"] == "off" else item["value"] + (
-                " (not found)" if item["missing"] else ""), choices))
+            rows.append((ROW_ICON[key], name, key, what, off if item["value"] == "off" else
+                         item["value"] + (" (not found)" if item["missing"] else ""), others))
     if c["answers"].get("import", ("",))[0] == "leave" and not c.get("codex"):
         # Still loaded by an old line or a copy on disk: the answer alone does not stop them.
         left = (c["rules"]["state"] == "left"
                 and not rulescopy._has_soul_copy(c["project"]))  # the owner's own is not Soul's
-        rows.append(_row("`import`", "Soul's rules", "Left out of this project" if left else
-                         "Still loaded; your saved answer is to leave them out",
-                         "Loaded (default), Left out when you ask for it"))
-    out = ["\n".join(rows),
-           "To change one, run `/soul-init revisit <setting>`, for example "
-           "`/soul-init revisit stage`. What each choice does: " + _more()["url"]]
+        rows.append((ROW_ICON["import"], "Rules", "import", "Soul's rules",
+                     "Left out of this project" if left else
+                     "Still loaded; your saved answer is to leave them out",
+                     "Loaded " + STAR))
+    key_line = "{} the default \u00b7 {} needs a look".format(STAR, WARN)
+    change = ("To change one, run `/soul-init revisit <setting>`, for example "
+              "`/soul-init revisit stage`. What each choice does: " + _more()["url"])
+    if plain:
+        name = os.path.basename(c["project"].rstrip("/\\")) or c["project"]
+        head = "Soul settings for {} ({})".format(name, key_line)
+        if c["fresh"]:
+            head += "\nSoul is not set up here yet: /soul-init asks what it needs."
+        return "\n".join([head, "",
+                          _render(rows, True), "",
+                          change.replace("`", "")])
+    out = [_render(rows, False), key_line + ". " + change]
+    if c["fresh"]:
+        out.insert(0, "Soul is not set up here yet: /soul-init asks what it needs.")
     if open_ and planned:
         out.append("The plan below has what {}.".format(ASKED))
     return "\n\n".join(out)
+
+
+# ---------------------------------------------------------------- the table, on its own
+
+def settings_table(project, *, plain=False, fast=False, codex=False):
+    """(exit code, text): the settings table on any project, set up or new; where the saved
+    answers cannot be read (a broken vault link, a stop), why not."""
+    st = status(project, codex=codex, fast=fast)
+    if st["table"]:
+        return 0, st["table"]["plain" if plain else "markdown"]
+    why = [i["detail"] for i in st["items"] if i["action"] == "stop"
+           or (i["key"] == "vault-link" and i["action"] != "none")]
+    return 1, "Soul's settings cannot be read here yet: {} Run /soul-init.".format(
+        " ".join(why) or "the record is not reachable.")
+
+
+# The prompt hook (UserPromptSubmit): the table on screen before Claude answers, when the
+# owner types /soul-init or asks about Soul's settings in plain words. Written because a
+# session given the table skipped it and went straight to the setup question (a website
+# project, 2026-12-17, Opus 5.5); the owner: "no scenarios in which the settings ... are not
+# shown" (2026-12-18, Q87). Claude Code shows `systemMessage` to the owner as plain text and
+# gives Claude none of it (tried 2026-12-18), so the table also goes in as context.
+INIT_RE = re.compile(r"(?:^|\s)/(?:soul-system:)?soul-init(?:\s|$)")
+ASK_RE = re.compile(r"\bsoul\b.{0,40}\bsettings?\b|\bsettings?\b.{0,40}\bsoul\b",
+                    re.IGNORECASE | re.DOTALL)
+
+
+def prompt_hook(data):
+    """The hook's JSON output for one prompt, or None to stay silent. Fails open."""
+    prompt = data.get("prompt") or ""
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    if not os.path.isdir(project):
+        return None
+    typed = bool(INIT_RE.search(prompt))
+    if not typed:
+        if prompt.lstrip().startswith("/") or len(prompt) > 600 or not ASK_RE.search(prompt):
+            return None
+        gate = rulescopy._load("hooks/pre-completion-verify.py")
+        if not gate._is_soul_project(project):  # a plain question: Soul projects only
+            return None
+    _, text = settings_table(os.path.realpath(project), plain=True, fast=True)
+    cmd = "python3 {} settings {}".format(os.path.join(ROOT, "tools", "init-status.py"),
+                                           shlex.quote(project))
+    context = ("Soul's prompt hook has already shown the owner this project's settings, as "
+               "the list below; do not print them again unless the owner asks. The same "
+               "settings as a Markdown table: `{}`. Line endings are left to /soul-init's own "
+               "check.\n\n{}".format(cmd, text))
+    return {"systemMessage": text,
+            "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                   "additionalContext": context}}
 
 
 # ---------------------------------------------------------------- explanations
@@ -2278,7 +2392,19 @@ def doc(check):
     return 0
 
 
-def status(project, force=(), choose=None, *, codex=False):
+def _fast_line_endings(c):
+    """The line-endings row without its check: the check reads every file and took 19.5 s
+    of a 21 s status on a large repo on /mnt/d (2026-12-18), too slow for the prompt hook."""
+    if not ((c["git"] and c["top"]) or _vault_top(c)):
+        return None
+    rec = c["answers"].get("line-endings")
+    if rec and rec[0] == "no":
+        return _recorded("line-endings", rec, detail="You chose not to add the rule.")
+    return _item("line-endings", detail="Not read for this list (it reads every file); the setup checks it")
+
+
+def status(project, force=(), choose=None, *, codex=False, fast=False):
+    """`fast`: no line-endings check (see _fast_line_endings); for the settings table only."""
     choose = dict(choose or {})
     c = gather(project)
     c["codex"] = codex
@@ -2291,7 +2417,8 @@ def status(project, force=(), choose=None, *, codex=False):
         "record": check_record(c, vault_item, public["value"]), "public": public,
         "names": check_names(c), "hand-hooks": check_hand_hooks(c),
         "history-scan": check_history_scan(c), "stage": check_stage(c, codex=codex),
-        "layout": check_layout(c), "line-endings": check_line_endings(c),
+        "layout": check_layout(c),
+        "line-endings": _fast_line_endings(c) if fast else check_line_endings(c),
         "mind": None if codex else check_mind(c), "existing-store": check_existing_store(c),
         "upkeep": check_upkeep(c), "guard": check_guard(c), "plan": check_plan(c),
         "lead": check_lead(c),
@@ -2365,14 +2492,18 @@ def status(project, force=(), choose=None, *, codex=False):
                           extras=bool(plan_members and not forced_members))
     # Not on a fresh project (the plan shows every line there), not while a stop or an
     # unlinked vault record hides the real answers, and not for a setting asked by name.
-    settings = None
-    if not (c["fresh"] or force or relink or rounds[:1] == [["vault-link"]]
-            or any(i["action"] == "stop" for i in items)):
-        settings = settings_text(c, found, bool(plan))
+    settings = table = None
+    hidden = relink or rounds[:1] == [["vault-link"]] or any(
+        i["action"] == "stop" for i in items)
+    if not hidden:  # the `settings` command and the prompt hook show it on every project
+        table = {"markdown": settings_text(c, found, bool(plan)),
+                 "plain": settings_text(c, found, bool(plan), plain=True)}
+    if not (c["fresh"] or force or hidden):
+        settings = table["markdown"]
         if plan and codex:  # Codex sends plan.prompt as its one message: the table too
             plan["prompt"] = settings + "\n\n" + plan["prompt"]
     return {"project": project, "fresh": c["fresh"], "items": items, "rounds": rounds,
-            "settings": settings, "plan": plan}
+            "settings": settings, "plan": plan, "table": table}
 
 
 def print_text(st):
@@ -2447,6 +2578,13 @@ def main():
                    help="ask this key's question this run even when it is answered")
     s.add_argument("--choose", action="append", default=[], metavar="KEY=VALUE",
                    help="show the plan with this value in place of the default (no write)")
+    t = sub.add_parser("settings", help="every setting, its value and its other choices "
+                       "(no writes)")
+    t.add_argument("project")
+    t.add_argument("--plain", action="store_true", help="plain lines, not a Markdown table")
+    t.add_argument("--fast", action="store_true",
+                   help="skip the line-endings check, which reads every file")
+    sub.add_parser("prompt-hook", help="the UserPromptSubmit hook (reads its JSON on stdin)")
     e = sub.add_parser("explain", help="a short paragraph on each line of the plan")
     e.add_argument("project")
     d = sub.add_parser("doc", help="print docs/setup-choices.md from the same texts")
@@ -2466,7 +2604,7 @@ def main():
     x = sub.add_parser("end-notes", help="take mode: notes out, for the full setup")
     x.add_argument("project")
     x.add_argument("where", choices=("git", "local", "vault"))
-    for command in (s, e, v):
+    for command in (s, e, v, t):
         command.add_argument("--codex", action="store_true",
                              help="leave Claude's rules copy (it imports the Mind) to Claude Code")
     try:
@@ -2475,6 +2613,14 @@ def main():
         return 2 if exc.code else 0
     if args.cmd == "doc":
         return doc(args.check)
+    if args.cmd == "prompt-hook":
+        try:
+            out = prompt_hook(json.load(sys.stdin))
+        except Exception:  # fail open: a prompt is never held up by this table
+            return 0
+        if out:
+            print(json.dumps(out))
+        return 0
     project = os.path.realpath(args.project)
     if not os.path.isdir(project):
         print("init-status: no project directory at {}".format(args.project), file=sys.stderr)
@@ -2490,6 +2636,11 @@ def main():
             return keep_notes(project)
         if args.cmd == "end-notes":
             return end_notes(project, args.where)
+        if args.cmd == "settings":
+            code, text = settings_table(project, plain=args.plain, fast=args.fast,
+                                        codex=args.codex)
+            print(text)
+            return code
         if args.cmd == "explain":
             sys.stdout.write(explain_text(status(project, codex=args.codex), codex=args.codex))
             return 0

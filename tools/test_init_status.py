@@ -2360,12 +2360,16 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
             "history-scan"]
 
     def table(env_, p, *extra):
+        """rows: key -> [key, the value now (star and warning sign taken off), other choices,
+        the value now as shown]. 4.3.0's look (Q88): icon | setting | now | other choices."""
         st = json.loads(run(env_, "status", p, "--json", *extra).stdout)
         rows = {}
         for ln in (st["settings"] or "").splitlines():
-            if ln.startswith("| ") and not ln.startswith("| Setting"):
+            if ln.startswith("| ") and not ln.startswith("| | Setting"):
                 cells = [x.strip() for x in ln.strip("| ").split(" | ")]
-                rows[cells[0].partition(":")[0].strip("`")] = cells
+                m = re.search(r"`([^`]+)`", cells[1]) or re.search(r"\*\*(\w+)\*\*", cells[1])
+                now = cells[2].replace(" \u2b50", "").replace("\u26a0\ufe0f ", "")
+                rows[m.group(1)] = [m.group(1), now, cells[3], cells[2]]
         return st, rows
     ps = set_up(tmp, "table-done")
     st, rows = table(env, ps)
@@ -2376,14 +2380,18 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           and now["names"] == "Listed in .soul/private-names.txt" and now["upkeep"] == "On"
           and now["guard"].startswith("On for private names; passwords are not checked")
           and table(envl, ps)[1]["guard"][1] == "On" and now["line-endings"] == "Fixed"
-          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown"
+          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown (read from GitHub)"
           and now["history-scan"] == "Scanned 2026-10-23: nothing found", st["settings"])
-    check("settings table: every row has its choices, and the default wherever there is one",
-          all(len(v) == 3 for v in rows.values())
-          and [k for k in keys if "(default)" not in rows[k][2]] == ["record"]
-          and rows["stage"][2] == "Not now (default), Prototype, Pre-release, Released"
-          and rows["record"][2].endswith("(no default)")
-          and rows["upkeep"][2] == "On (default), Off", rows)
+    star = "\u2b50"
+    check("settings table: every row has its other choices, and a star on the default "
+          "wherever there is one", all(len(v) == 4 for v in rows.values())
+          # record has no default; a scan that has run offers only to run it again
+          and [k for k in keys if star not in rows[k][2] + rows[k][3]] == ["record", "history-scan"]
+          and rows["stage"][2] == "Not now \u2b50 \u00b7 Pre-release \u00b7 Released"
+          and rows["record"][2] == "In a private vault \u00b7 Only on this machine"
+          and rows["upkeep"][3] == "On \u2b50" and rows["upkeep"][2] == "Off"
+          and rows["history-scan"][2] == "Run it again" and rows["GitHub"][2] == "\u2014"
+          and "\u2b50 the default" in st["settings"], rows)
     check("settings table: it says how to change one, and no plan is promised",
           "`/soul-init revisit <setting>`" in st["settings"]
           and "The plan below" not in st["settings"], st["settings"])
@@ -2401,11 +2409,21 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           "again. Any other setting: /soul-init revisit <setting>.", mod)
     pr = json.loads(run(env, "status", ps, "--json", "--codex").stdout)
     check("settings table: Codex: its one message carries the table, without Claude's guard row",
-          pr["plan"]["prompt"].startswith("| Setting |") and "`guard`" not in pr["settings"],
+          pr["plan"]["prompt"].startswith("| | Setting |") and "`guard`" not in pr["settings"],
           pr["plan"]["prompt"])
     check("settings table: no table for a setting asked by name, or on a new project",
           table(env, ps, "--ask", "stage")[0]["settings"] is None
           and table(env, pf)[0]["settings"] is None)
+    # 4.3.0 (Q87): the `settings` command and the prompt hook show it on any project.
+    r = run(env, "settings", pf)
+    check("settings command: a new project gets the table too, and says it is not set up",
+          r.returncode == 0 and r.stdout.startswith("Soul is not set up here yet")
+          and "| | Setting | Now | Other choices |" in r.stdout and "`stage`" in r.stdout, r.stdout)
+    r = run(env, "settings", ps, "--plain", "--fast")
+    check("settings --plain --fast: plain lines, no table syntax, line endings left to /soul-init",
+          r.returncode == 0 and "|" not in r.stdout.split("To change one")[0]
+          and "\U0001F6A6 Stage (stage): Prototype" in r.stdout
+          and "Line endings (line-endings): Not read for this list" in r.stdout, r.stdout)
     # Values other than the ones above, and text that would break a table.
     sf = os.path.join(ps, ".soul", "settings.md")
     write(sf, "upkeep: off 2026-11-12\nguard: off 2026-11-12\nplan: docs/a|b.md 2026-11-12\n"
@@ -2517,6 +2535,44 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     check("a broken link: the repair alone, no plan whose defaults could replace the answers "
           "in the vault", acts["vault-link"] == "repair" and broken["plan"] is None
           and broken["rounds"] == [], broken)
+    os.remove(os.path.join(pl, ".soul"))
+    os.symlink(os.path.join(tmp, "old-vault", "projects", "tlink", "soul"),
+               os.path.join(pl, ".soul"))
+    r = run(envv, "settings", pl)
+    check("settings command over a broken link: exit 1, why, and no saved answer shown",
+          r.returncode == 1 and r.stdout.startswith("Soul's settings cannot be read here yet")
+          and "Off" not in r.stdout, r.stdout)
+
+    # The prompt hook (4.3.0, Q87): /soul-init typed, or a plain question in a Soul project.
+    def hook(env_, prompt, project):
+        r = subprocess.run([sys.executable, _TOOL, "prompt-hook"], capture_output=True,
+                           text=True, input=json.dumps({"prompt": prompt, "cwd": project}),
+                           env=dict(env_, CLAUDE_PROJECT_DIR=project))
+        return r.returncode, (json.loads(r.stdout) if r.stdout.strip() else None)
+    ph = set_up(tmp, "prompt-hook")
+    plain_p = repo(tmp, "prompt-hook-plain", {"README.md": "x\n"})
+    rc1, o1 = hook(env, "/soul-system:soul-init", ph)
+    rc2, o2 = hook(env, "  /soul-init revisit stage", ph)
+    rc3, o3 = hook(env, "what are my Soul settings here?", ph)
+    rc4, o4 = hook(env, "fix the settings page", ph)
+    rc5, o5 = hook(env, "what are my soul settings?", plain_p)
+    rc6, o6 = hook(env, "/soul-init", plain_p)
+    rc7, o7 = hook(env, "/soul-initial-thing", ph)
+    ctx = (o1 or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    check("prompt hook: /soul-init (both spellings) and a plain question show the list; the "
+          "context says so; silent otherwise",
+          {rc1, rc2, rc3, rc4, rc5, rc6, rc7} == {0}
+          and o1 and o1["systemMessage"].startswith("Soul settings for prompt-hook")
+          and "|" not in o1["systemMessage"].split("To change one")[0]
+          and o2 and o3 and o4 is None and o5 is None and o6 and o7 is None
+          and ctx.startswith("Soul's prompt hook has already shown the owner")
+          and o1["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit",
+          (o1, o3, o4, o5, o6, o7))
+    rc, o = hook(env, "/soul-init", os.path.join(tmp, "no-such-dir"))
+    r = subprocess.run([sys.executable, _TOOL, "prompt-hook"], capture_output=True, text=True,
+                       input="not json", env=env)
+    check("prompt hook fails open: a missing folder or bad input prints nothing, exit 0",
+          rc == 0 and o is None and r.returncode == 0 and r.stdout == "", (o, r.stdout, r.stderr))
 
 
 if __name__ == "__main__":

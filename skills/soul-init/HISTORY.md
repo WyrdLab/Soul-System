@@ -67,3 +67,11 @@ set-up projects, saw only the unanswered setting, and picked *Modify setup* twic
 showed me all the options and so I was left with like not knowing what the default options were ... I need this
 consistent." *Modify setup* now names what it opens. No table on a new project (the plan has every line) or
 after `revisit <setting>` (its question has the choices).
+**Amended:** 2026-12-18 (4.3.0, the owner's Q87-Q90) — a prompt hook shows every setting when the
+owner types `/soul-init` (or asks about Soul's settings in plain words), before the session
+answers: a session given the table went straight to the setup question without it (a website
+project, 2026-12-17, Opus 5.5). The owner: "no scenarios in which the settings ... are not shown".
+Claude Code shows a hook's message as plain text, so the hook's list is plain lines; the Markdown
+table is look A (Q88): an emoji per setting, the other choices, ⭐ the default, ⚠️ what needs a look.
+The hook skips the line-endings check (19.5 s of a 21 s status on a large repo on /mnt/d): 1.8 s.
+Tested in an interactive session (Claude Code 2.1.352, Opus 5.5): the list showed before the dialog.
