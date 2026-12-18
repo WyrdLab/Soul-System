@@ -2380,7 +2380,7 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           and now["names"] == "Listed in .soul/private-names.txt" and now["upkeep"] == "On"
           and now["guard"].startswith("On for private names; passwords are not checked")
           and table(envl, ps)[1]["guard"][1] == "On" and now["line-endings"] == "Fixed"
-          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown (read from GitHub)"
+          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown"
           and now["history-scan"] == "Scanned 2026-10-23: nothing found", st["settings"])
     star = "\u2b50"
     check("settings table: every row has its other choices, and a star on the default "
@@ -2416,8 +2416,9 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
           and table(env, pf)[0]["settings"] is None)
     # 4.3.0 (Q87): the `settings` command and the prompt hook show it on any project.
     r = run(env, "settings", pf)
-    check("settings command: a new project gets the table too, and says it is not set up",
-          r.returncode == 0 and r.stdout.startswith("Soul is not set up here yet")
+    check("settings command: a new project gets the table too, says it is not set up, and "
+          "promises no plan", r.returncode == 0 and r.stdout.startswith("Soul is not set up here yet")
+          and "The plan below" not in r.stdout
           and "| | Setting | Now | Other choices |" in r.stdout and "`stage`" in r.stdout, r.stdout)
     r = run(env, "settings", ps, "--plain", "--fast")
     check("settings --plain --fast: plain lines, no table syntax, line endings left to /soul-init",
@@ -2468,8 +2469,10 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     _, _, r2 = state("hooks-no", up + "hand-hooks: no 2026-11-01\n")
     _, _, r3 = state("hooks-guard", up + "guard: off 2026-11-01\n")
     _, _, r4 = state("hooks-one", up, lambda p: [foreign(p), install_hooks(p, ("pre-push",))])
-    check("settings table: hand hooks are what is installed, whatever was answered",
+    check("settings table: hand hooks are what is installed, whatever was answered; the star "
+          "on the value now, never on a saved answer",
           r1["hand-hooks"][1] == "Not set up here; your saved answer is Set them up"
+          and r1["hand-hooks"][3].startswith("Not set up here \u2b50; your saved answer")
           and r2["hand-hooks"][1] == "Set up; your saved answer is Not set up"
           and r3["hand-hooks"][1] == "Set up; off while `guard` is off"
           and r4["hand-hooks"][1] == "Only pre-push set up", (r1, r2, r3, r4))
@@ -2558,14 +2561,22 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     rc5, o5 = hook(env, "what are my soul settings?", plain_p)
     rc6, o6 = hook(env, "/soul-init", plain_p)
     rc7, o7 = hook(env, "/soul-initial-thing", ph)
+    quiet = [hook(env, q, ph)[1] for q in (
+        "I ran /soul-init on X and did not get the table",       # a mention, not a command
+        "add upkeep: off to .soul/settings.md, soul settings",  # names the file
+        "change the settings table look in soul-init",           # not a question
+        "what are my soul settings? " + "x" * 600,               # too long to be a question
+        "/soul-next what are my soul settings?")]                # another command
+    _, o8 = hook(env, "<ide_opened_file>a.py</ide_opened_file> /soul-init", ph)
     ctx = (o1 or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     check("prompt hook: /soul-init (both spellings) and a plain question show the list; the "
           "context says so; silent otherwise",
           {rc1, rc2, rc3, rc4, rc5, rc6, rc7} == {0}
           and o1 and o1["systemMessage"].startswith("Soul settings for prompt-hook")
           and "|" not in o1["systemMessage"].split("To change one")[0]
-          and o2 and o3 and o4 is None and o5 is None and o6 and o7 is None
-          and ctx.startswith("Soul's prompt hook has already shown the owner")
+          and o2 and o3 and o4 is None and o5 is None and o6 and o7 is None and o8
+          and quiet == [None] * 5
+          and ctx.startswith("Soul's prompt hook has already shown the owner, for this prompt")
           and o1["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit",
           (o1, o3, o4, o5, o6, o7))
     rc, o = hook(env, "/soul-init", os.path.join(tmp, "no-such-dir"))

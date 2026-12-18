@@ -134,9 +134,10 @@ or to report a problem. The tool calls already show the work.
    record the vault then refuses).
 
    **Then the settings table.** Soul's prompt hook shows every setting to the owner when
-   they type `/soul-init`, before you answer, and your context then holds the line "Soul's
-   prompt hook has already shown the owner this project's settings": do not print them
-   again. Without that line (Codex, or the hook did not run), print `settings` when it is
+   they type `/soul-init`, before you answer, and the hook's note on THAT prompt (the one that
+   started this run) says "Soul's prompt hook has already shown the owner, for this prompt":
+   then do not print them again. A note on an earlier prompt does not count. Without one
+   (Codex, a run you started yourself, or the hook did not run), print `settings` when it is
    not null, before any question and also when nothing is left to ask: Markdown, never
    inside a code block, no row dropped or reworded. It is how the owner sees what is set,
    what else they could choose and the default. *Why:* on a set-up project only the

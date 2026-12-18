@@ -2100,8 +2100,9 @@ def settings_text(c, found, planned, plain=False):
             continue
         p, cur = PLAN[key], _current(c, key, item)
         now = _now(c, key, item)
-        if cur is not None and cur == p["default"]:
-            now += " " + STAR
+        if cur is not None and cur == p["default"]:  # on the value now, never on a saved answer
+            head, sep, tail = now.partition("; your saved answer is ")
+            now = head + " " + STAR + sep + tail
         if item["action"] == "ask":
             now, open_ = "{} {} ({})".format(WARN, now, ASKED), True
         elif item["action"] == "repair":
@@ -2118,8 +2119,9 @@ def settings_text(c, found, planned, plain=False):
             pub = found["public"]
             seen = {"yes": "Public", "no": "Private"}.get(pub["value"], "Unknown")
             rows.append((ROW_ICON["public"], "GitHub", None, "who can see this repo",
-                         seen + (" (your earlier answer)" if pub["source"] == "recorded"
-                                 else " (read from GitHub)"), None))
+                         seen + {"recorded": " (your earlier answer)",
+                                 "inferred": " (read from GitHub)"}.get(pub["source"], ""),
+                         None))
     # Three that the setup never asks: shown once they have an answer.
     for key, name, what, off, others in (
             ("plan", "Plan", "where the plan is kept", "No plan.md", "asked by /soul-handoff"),
@@ -2176,9 +2178,11 @@ def settings_table(project, *, plain=False, fast=False, codex=False):
 # project, 2026-12-17, Opus 5.5); the owner: "no scenarios in which the settings ... are not
 # shown" (2026-12-18, Q87). Claude Code shows `systemMessage` to the owner as plain text and
 # gives Claude none of it (tried 2026-12-18), so the table also goes in as context.
-INIT_RE = re.compile(r"(?:^|\s)/(?:soul-system:)?soul-init(?:\s|$)")
+INIT_RE = re.compile(r"^\s*(?:<[^>]*>[^<]*</[^>]*>\s*|<[^>]*>\s*)*"
+                     r"/(?:soul-system:)?soul-init(?:\s|$)", re.DOTALL)
 ASK_RE = re.compile(r"\bsoul\b.{0,40}\bsettings?\b|\bsettings?\b.{0,40}\bsoul\b",
                     re.IGNORECASE | re.DOTALL)
+QUESTION_RE = re.compile(r"\?|^\s*(?:what|which|show|list|how|tell)\b", re.IGNORECASE)
 
 
 def prompt_hook(data):
@@ -2189,16 +2193,20 @@ def prompt_hook(data):
         return None
     typed = bool(INIT_RE.search(prompt))
     if not typed:
-        if prompt.lstrip().startswith("/") or len(prompt) > 600 or not ASK_RE.search(prompt):
+        if (prompt.lstrip().startswith("/") or len(prompt) > 600 or "settings.md" in prompt
+                or not ASK_RE.search(prompt) or not QUESTION_RE.search(prompt)):
             return None
         gate = rulescopy._load("hooks/pre-completion-verify.py")
         if not gate._is_soul_project(project):  # a plain question: Soul projects only
             return None
-    _, text = settings_table(os.path.realpath(project), plain=True, fast=True)
+    code, text = settings_table(os.path.realpath(project), plain=True, fast=True)
     cmd = "python3 {} settings {}".format(os.path.join(ROOT, "tools", "init-status.py"),
                                            shlex.quote(project))
-    context = ("Soul's prompt hook has already shown the owner this project's settings, as "
-               "the list below; do not print them again unless the owner asks. The same "
+    context = ("Soul's prompt hook has already shown the owner, for this prompt, why this "
+               "project's settings cannot be read yet (below).\n\n" + text) if code else (
+               "Soul's prompt hook has already shown the owner, for this prompt, this "
+               "project's settings as the list below; do not print them again unless the "
+               "owner asks. The same "
                "settings as a Markdown table: `{}`. Line endings are left to /soul-init's own "
                "check.\n\n{}".format(cmd, text))
     return {"systemMessage": text,
@@ -2496,10 +2504,10 @@ def status(project, force=(), choose=None, *, codex=False, fast=False):
     hidden = relink or rounds[:1] == [["vault-link"]] or any(
         i["action"] == "stop" for i in items)
     if not hidden:  # the `settings` command and the prompt hook show it on every project
-        table = {"markdown": settings_text(c, found, bool(plan)),
-                 "plain": settings_text(c, found, bool(plan), plain=True)}
+        table = {"markdown": settings_text(c, found, False),  # shown alone: no plan follows
+                 "plain": settings_text(c, found, False, plain=True)}
     if not (c["fresh"] or force or hidden):
-        settings = table["markdown"]
+        settings = settings_text(c, found, bool(plan))  # in /soul-init a plan may follow
         if plan and codex:  # Codex sends plan.prompt as its one message: the table too
             plan["prompt"] = settings + "\n\n" + plan["prompt"]
     return {"project": project, "fresh": c["fresh"], "items": items, "rounds": rounds,
