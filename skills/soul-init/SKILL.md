@@ -133,14 +133,21 @@ or to report a problem. The tool calls already show the work.
    at a missing folder (clone the vault there first — scaffolding would make a second
    record the vault then refuses).
 
-   **Then the settings table.** When `settings` is not null (a project already set up),
-   print it as it is, before any question and also when nothing is left to ask: Markdown,
-   never inside a code block, no row dropped or reworded. It is how the owner sees what is
-   set, what else they could choose and the default. *Why:* on a set-up project only the
-   settings that needed an answer were shown, and *Modify setup*, tried twice, opened one question; the
-   owner: "it never showed me all the options" (2026-12-16). When they then ask what the
+   **Then the settings table.** Soul's prompt hook shows every setting to the owner when
+   they type `/soul-init`, before you answer, and the hook's note on THAT prompt (the one that
+   started this run) says "Soul's prompt hook has already shown the owner, for this prompt":
+   then do not print them again. A note on an earlier prompt does not count. Without one
+   (Codex, a run you started yourself, or the hook did not run), print `settings` when it is
+   not null, before any question and also when nothing is left to ask: Markdown, never
+   inside a code block, no row dropped or reworded. It is how the owner sees what is set,
+   what else they could choose and the default. *Why:* on a set-up project only the
+   settings that needed an answer were shown, and *Modify setup*, tried twice, opened one
+   question; the owner: "it never showed me all the options" (2026-12-16). Then a session
+   given the table went straight to the setup question without it (a website project,
+   2026-12-17), so the hook shows it now, not the session. When they then ask what the
    settings mean, print `init-status.py explain .`; to change one, go to step 0 with its
-   name.
+   name. Asked for the settings at any other time: `init-status.py settings .` prints the
+   same table on any project, set up or not.
 
    **A `vault-link` repair comes before everything else.** The link is broken, so the saved
    answers and the record cannot be read: there is no table, no question and no plan. Re-link

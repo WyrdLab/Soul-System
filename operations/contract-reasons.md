@@ -138,7 +138,12 @@ case is known; none is claimed.
     named verdict** rather than one woven narrative, since a reader cannot
     separate two subjects mid-flow and will carry away whichever impression
     landed last; and a report of reviewed work says **what reached the
-    artifact**, not what review caught in drafts.
+    artifact**, not what review caught in drafts. Since 4.3.0 the line starts
+    `📌 Bottom line:`, and a reply with sections marks them 🔍 found · 🛠️ changed ·
+    📌 bottom line · ❓ questions (➡️ the recommendation): look only. The owner,
+    2026-12-18: emojis are "kind of a standard in all of the Soul system", they help
+    "draw distinctions between different sections", and the change is to "not
+    [change] the behavior of responses, only the look" (Q89).
 
 **Stores** — THIS project's, never the Soul System source repo. In `.soul/`, or at
 the project root if that is where they already live (both valid; detect, never
