@@ -187,7 +187,8 @@ projects are treated as released: nothing is broken without asking you.
 **A quick try inside a careful project.** Call a branch or a task a prototype — or
 throwaway, try, experiment — in your words or in the branch name (`prototype/new-chart`).
 The AI runs it once to see it work and skips the tests, changelog and review until you
-merge it; before the merge it brings the work up to the project's stage. This needs a
+merge it; before the merge, or a commit on the main branch, it brings the work up to the
+project's stage. This needs a
 pre-release or released stage block; for a block written before 4.2.0, re-run
 `/soul-stage` on its stage once.
 

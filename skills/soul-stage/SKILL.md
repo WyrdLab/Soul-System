@@ -161,7 +161,8 @@ under about fifteen lines; it is always-on text for every session in the project
   branch name says so, is worked as a prototype: run it once to see it work, and stop there.
   The rules above (tests, changelog, upgrade notes), the full test run and the review wait
   until it merges; if it keeps growing, add a few tests that run the main thing. Say in one
-  line that you are treating it this way. Before it merges, it meets this project's stage in full.
+  line that you are treating it this way. Before it merges, or before it is committed on the
+  main branch, it meets this project's stage in full.
 - Next stage when: a consumer beyond the viewer appears.
 - Owner's additions: none.
 - Propose `/soul-stage` if something outside this project starts relying on it,
@@ -188,7 +189,10 @@ branches: "i'm concerned with us overstepping soul-systems intent". Tested befor
 task called throwaway, no tests, changelog or test run 6 of 6; ordinary work, a branch named
 `retry-chart` included, still got its tests 6 of 6; a prototype brought up to the stage before
 its merge 3 of 3. A first wording that listed only what to skip saved nothing when only the
-branch name said prototype. Not shown: that the line causes the catch-up before a merge (no
+branch name said prototype. "Or before it is committed on the main branch" came from review: a
+task on main never merges. With it, "Throwaway: try …" on main went to a new branch and left
+main as it was, 3 of 3; "Try fixing …" was read as the trigger once in 3, said so in its first
+line and offered the full steps. Not shown: that the line causes the catch-up before a merge (no
 merge was run without it), a saving on reviews (no run started one), work under a pre-release
 block, a long session, other models.
 
