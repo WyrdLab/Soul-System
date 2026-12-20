@@ -146,7 +146,7 @@ def main():
         fails.append("(f) soul-capture's description does not say what a typed capture does "
                      "in a project without Soul")
     if "keep-notes . (<root> is two levels above this skill's base directory) before writing "\
-            "any other file" not in _collapse(_read("skills/soul-capture/SKILL.md")).replace("`", ""):
+            "any other file" not in _collapse(_read("skills/soul-capture/details.md")).replace("`", ""):
         fails.append("(f) soul-capture does not run keep-notes before writing any other file")
 
     if fails:

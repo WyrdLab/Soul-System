@@ -114,7 +114,7 @@ def beside_request(project):
     tool = 'sh "{}/tools/py.sh" tools/promises.py'.format(ROOT)
     keep = ("If this message asks for something to stay true from now on (a place kept free, a "
             "limit, something never to do), record their exact words before you work: "
-            "`{} add . \"<their words>\"`.".format(tool))
+            "`{} add . \"<their words>\"`. That list is its home: no copy in CLAUDE.md.".format(tool))
     if not live:
         return "[Soul] " + keep
     shown, size = [], 0

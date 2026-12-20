@@ -248,5 +248,72 @@ class Home(Case):
         self.assertEqual(page.count("&lt;script&gt;alert"), 4)
 
 
+class Note(Case):
+    def note(self, mode, text, *more):
+        return run("note.py", self.d, mode, *more, stdin=text)
+
+    def test_next_id_date_and_layout(self):
+        r = self.note("witness", "WHAT: The bridge is in. The owner: \"good\".\nTYPE: Decision\nFILES: a.py\n")
+        self.assertIn("Added T-002 to .soul/witness.md", r.stdout)
+        text = self.get(".soul/witness.md")
+        self.assertIn("ID:          T-002\nWHEN:        20", text)
+        self.assertIn("The park has a path.", text)
+        self.assertIn("Added T-I001 to .soul/ideas.md", self.note("idea", "A pump\nquiet\n").stdout)
+        self.assertIn("Added T-I002", self.note("idea", "Another\n").stdout)
+        ok = run("witness-status.py", self.d)
+        self.assertIn("T-002", ok.stdout + self.get(".soul/witness.md"))
+        self.assertIn("2 open", run("ideas-status.py", self.d).stdout)
+
+    def test_keeps_each_layout_and_line_ending(self):
+        for old, want in (("- **T-I004** \u2014 x\n  STATUS:    Raw\n", "- **T-I005** \u2014 new"),
+                          ("```\nID:        T-I004\nSTATUS:    Raw\nIDEA:      x\n```\n", "ID:        T-I005"),
+                          ("## T-I004 \u2014 x\nSTATUS:    Raw\n", "## T-I005 \u2014 new")):
+            self.put(".soul/ideas.md", "# Ideas\n\n" + old)
+            self.note("idea", "new\n")
+            self.assertIn(want, self.get(".soul/ideas.md"))
+            self.assertIn("2 open", run("ideas-status.py", self.d).stdout)
+        p = os.path.join(self.d, ".soul", "ideas.md")
+        with open(p, "wb") as f:
+            f.write(b"# Ideas\r\n\r\n## T-I001 x\r\nSTATUS:    Raw")
+        self.note("idea", "new\nmore\n")
+        with open(p, "rb") as f:
+            self.assertNotRegex(f.read(), rb"(?<!\r)\n")
+
+    def test_refusals_write_nothing(self):
+        before = self.get(".soul/witness.md")
+        for bad in ("", "WHAT: x\n", "WHAT: x\nTYPE: Idea\n", "TYPE: Work\n", "WHAT: x\nTYPE: Result\n",
+                    "WHAT: " + "long " * 40 + "\nTYPE: Work\n", "WHAT: a\nWHAT: b\nTYPE: Work\n"):
+            self.assertEqual(self.note("witness", bad).returncode, 1, bad[:30])
+        self.assertEqual(self.note("idea", "  \n").returncode, 1)
+        self.assertEqual(self.get(".soul/witness.md"), before)
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".soul/ideas.md")))
+
+    def test_never_starts_a_record_or_touches_the_owners_file(self):
+        with tempfile.TemporaryDirectory() as other:
+            self.assertEqual(run("note.py", other, "idea", stdin="x\n").returncode, 3)
+            with open(os.path.join(other, "ideas.md"), "w") as f:
+                f.write("my own ideas\n")
+            self.assertEqual(run("note.py", other, "idea", stdin="x\n").returncode, 3)
+            self.assertEqual(os.listdir(other), ["ideas.md"])
+
+    def test_a_new_project_needs_a_code_once(self):
+        self.put(".soul/witness.md", "# Witness log\n")
+        self.assertEqual(self.note("idea", "x\n").returncode, 3)
+        self.assertEqual(self.note("idea", "x\n", "--code", "SOUL").returncode, 2)
+        self.assertIn("PARK-I001", self.note("idea", "x\n", "--code", "PARK").stdout)
+        self.assertIn("PARK-001", self.note("witness", "WHAT: y.\nTYPE: Work\n").stdout)
+
+    def test_many_sessions_at_once_lose_nothing(self):
+        ps = [subprocess.Popen([sys.executable, os.path.join(TOOLS, "note.py"), self.d, "idea"], stdin=subprocess.PIPE,
+                               stdout=subprocess.DEVNULL, text=True) for _ in range(6)]
+        for i, p in enumerate(ps):
+            p.stdin.write("idea {}\n".format(i)); p.stdin.close()
+        self.assertEqual([p.wait() for p in ps], [0] * 6)
+        text = self.get(".soul/ideas.md")
+        for i in range(6):
+            self.assertIn("idea {}\n".format(i), text)
+            self.assertEqual(text.count("## T-I00{} ".format(i + 1)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
