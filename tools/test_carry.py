@@ -575,29 +575,6 @@ class LongProject(Case):
         self.assertEqual(note("WHAT: x.\nTYPE: Decision\nREPLACES: T-099\n").returncode, 1)
         self.assertEqual(self.get(".soul/witness.md"), before)
 
-    def test_dropping_one_shows_what_rested_on_it(self):
-        note = lambda text: run("note.py", self.d, "witness", stdin=text)
-        note("WHAT: The pipe takes 40 litres.\nTYPE: Decision\n")  # T-002
-        note("WHAT: At most 10 beds.\nTYPE: Decision\nRESTS ON: T-002, the pipe\n")  # T-003
-        note("WHAT: The report has one page.\nTYPE: Decision\nRESTS ON: T-003\n")  # T-004
-        note("WHAT: Beds in number order.\nTYPE: Decision\nRESTS ON: XT-002\n")  # T-005
-        run("promises.py", "add", self.d, stdin=TREE)
-        run("promises.py", "add", self.d, stdin="Never more than ten beds\nRESTS ON: T-003\n")
-        note("WHAT: The bench faces the middle.\nTYPE: Decision\nRESTS ON: the big tree in the middle\n")  # T-006
-        self.assertIn("  rests on: T-003\n", self.get(".soul/promises.md"))
-        self.assertIn("already on the list", run("promises.py", "add", self.d, stdin="Never more than ten beds").stdout)
-        r = note("WHAT: The new pipe takes 80.\nTYPE: Decision\nREPLACES: T-002\n").stdout
-        self.assertIn("rested on it", r)
-        for want in ("  T-003  At most", "  T-004  The report", "  promise 2  "):
-            self.assertIn(want, r)
-        self.assertNotIn("  T-005 ", r)
-        self.assertNotIn("  T-006 ", r)
-        r = run("promises.py", "drop", self.d, "1", stdin="no tree after all").stdout
-        self.assertIn("  T-006  The bench", r)
-        self.assertNotIn("T-003", r)
-        self.assertEqual(run("promises.py", "drop", self.d, "1", stdin="fine").stdout.count("rested on it"), 0)
-        self.assertNotIn("rests on", run("promises.py", "list", self.d).stdout)
-
     def test_status_in_every_layout_and_never_a_bad_word(self):
         self.put(".soul/ideas.md", "# Ideas\r\n\r\n- **T-I001** \u2014 One\r\n  STATUS:    Raw\r\n- **T-I002** \u2014 Two\r\n\r\n## T-I0010 \u2014 x\r\nSTATUS:    Raw\r\n")
         with open(os.path.join(self.d, ".soul/ideas.md"), "w", encoding="utf-8", newline="") as f:

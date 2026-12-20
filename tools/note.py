@@ -4,7 +4,6 @@
     note.py [<project>] idea    < text      first line the title, the rest optional
     note.py [<project>] witness < fields    WHAT: and TYPE:, then any of WHERE: FILES:
                                             MATTERS: CONSEQUENCE: STATUS: REPLACES:
-                                            RESTS ON:
     note.py [<project>] status <id> < words the new STATUS of an entry that is there
     --code THERMAL   the short code for the ids, only when the project has none yet
 
@@ -13,8 +12,7 @@ keeps the file's own layout and line endings, checks what a reporting pipeline r
 TYPE word, the headline's length), and reads the entry back. It refuses rather than writes a
 bad entry. REPLACES: <id>, or <id> (<the part>), marks the older entry as replaced and lists
 the files that still cite it; a Decision without it is shown the older decisions it looks
-like. RESTS ON: <id>, or a few words, names what the entry holds only as long as; when that is
-replaced or let go, the entry is listed as open again. In the long-project test the shortened skill marked the replaced decision in 0 of 3
+like. In the long-project test the shortened skill marked the replaced decision in 0 of 3
 runs, the old 4,900 words in 3 of 3 (2026-12-20). It never starts a record in a project that has none (exit 3: what to do then
 is in skills/soul-capture/details.md).
 """
@@ -29,7 +27,7 @@ from record import Refuse  # noqa: E402
 
 TYPES = ("Result", "Milestone", "Outside", "Decision", "Finding", "Problem", "Concern", "Work")
 HIGHLIGHT = TYPES[:3]
-FIELDS = ("WHERE", "WHAT", "TYPE", "FILES", "MATTERS", "CONSEQUENCE", "STATUS", "REPLACES", "RESTS ON")
+FIELDS = ("WHERE", "WHAT", "TYPE", "FILES", "MATTERS", "CONSEQUENCE", "STATUS", "REPLACES")
 HEADLINE = 150
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
 
@@ -229,9 +227,7 @@ def set_status(project, eid, value):
         record.write(path, restate(text, eid, value))
         if state(record.exact(path), eid) != value:
             raise Refuse(1, "{} did not read back; look at {}".format(eid, path))
-    return ["{}: {} (was: {})".format(eid, value, was or "none")] + (
-        cites(project, eid) if named else []) + (
-        record.resting(project, eid) if re.match(r"(?i)superseded|declined", value) else [])
+    return ["{}: {} (was: {})".format(eid, value, was or "none")] + (cites(project, eid) if named else [])
 
 
 def cites(project, eid):
@@ -294,7 +290,7 @@ def add(project, mode, text, code=None):
     inside = os.path.relpath(path, os.path.realpath(project)).replace(os.sep, "/")
     after = []
     for old, value in marks:
-        after += ["{} is now: {}".format(old, value)] + cites(project, old) + record.resting(project, old)
+        after += ["{} is now: {}".format(old, value)] + cites(project, old)
     f = fields(text) if mode == "witness" else {}
     if f.get("TYPE", "").startswith("Decision") and not marks:
         near = alike(mine, f["WHAT"], eid)

@@ -35,11 +35,6 @@ a story a rule "deserves".
   NOTE
   ```
 
-  `RESTS ON: PARK-012` (an id, or a few words) goes on a decision that holds only as long as
-  something else does: "at most 10 beds" rests on the 40-litre pipe. Once that is replaced or let
-  go, Soul lists what may be open again. Write it only when the owner or the record says so. A
-  promise takes the same line, last, under its words.
-
   `REPLACES` only when this decision takes an older one's place: an id, or an id and the part in
   brackets, `PARK-012 (the bench)`. The old entry is marked and what still cites it is listed: look
   at each. You only infer it: ask. A routine merge is Work, not a Milestone. If a picture of a
