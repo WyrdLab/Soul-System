@@ -115,7 +115,7 @@ def entries(text):
     """[{id, when, what, status, statuses, ...}] in file order; status is the last
     STATUS value, statuses how many STATUS lines the entry has. when, what, type and
     matters are each field's first line; what_full and matters_full add its wrapped
-    lines. heading is True for an entry in the older heading shape; in a log that also
+    lines. line and status_line are 0-based positions in text.splitlines(). heading is True for an entry in the older heading shape; in a log that also
     holds ID: blocks, only a heading whose WHEN holds a YYYY-MM-DD date counts."""
     out = _parse(text, True)
     if any(not e["heading"] for e in out):
@@ -127,12 +127,12 @@ def _parse(text, headings):
     out, cur, fenced = [], None, False
 
     def start(eid, in_fence, heading):
-        return {"id": eid, "when": None, "what": None, "type": None, "matters": None,
+        return {"line": n, "status_line": None, "id": eid, "when": None, "what": None, "type": None, "matters": None,
                 "status": None, "statuses": 0, "fenced": in_fence, "heading": heading,
                 "status_full": "", "what_full": "", "matters_full": "", "_in": None,
                 "_fields": 0}
 
-    for ln in text.splitlines():
+    for n, ln in enumerate(text.splitlines()):
         if FENCE_RE.match(ln):
             fenced = not fenced
             if not fenced and cur is not None and cur["fenced"]:
@@ -168,7 +168,7 @@ def _parse(text, headings):
                 continue
         s = STATUS_RE.match(ln)
         if s:
-            cur["status"] = s.group(1).strip()
+            cur["status"], cur["status_line"] = s.group(1).strip(), n
             cur["status_full"] = cur["status"]
             cur["statuses"] += 1
             cur["_in"] = "status_full"
@@ -225,6 +225,7 @@ def bad_superseded(found):
     bad, form = [], []
     for e in found:
         st = e.get("status_full") or ""
+        st = re.split(r";\s*before:", st)[0]   # what the line said before note.py changed it
         if not SUPERSEDED_RE.search(st):
             continue
         if not FORM_RE.search(st):

@@ -97,74 +97,108 @@ def _field_style(store):
 
 # ---------------------------------------------------------------- an entry that is there
 
-_ID = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[A-Z]?\d+"
-_STARTS = re.compile(r"(?:ID:\s+|#{1,6}\s+|[-*]\s+\*\*)(" + _ID + r")(?![\w-])")
-_STATUS = re.compile(r"^(\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*)(.*)$")
+_ID = record.load("tools/witness-status.py").ID  # SOUL-123, T-I004, HL-W123
 
 
-def _lines_of(text, eid):
-    """(first, last + 1) of the entry's lines, None when it is not there."""
-    lines = text.split("\n")
-    starts = [(i, m[1]) for i, m in ((i, _STARTS.match(ln)) for i, ln in enumerate(lines)) if m]
-    for n, (i, found) in enumerate(starts):
-        if found == eid:
-            end = starts[n + 1][0] if n + 1 < len(starts) else len(lines)
-            fence = next((j for j in range(i, end) if lines[j].lstrip().startswith("```")), end)
-            return i, fence if lines[i].startswith("ID:") else end
-    return None
+def _entries(mode, text):
+    """The store's entries as its own status tool reads them, so an edit lands on the line that
+    tool counts: id, the first line, the STATUS line and how many there are, its whole text."""
+    if mode == "witness":
+        return [dict(id=e["id"], line=e["line"], at=e["status_line"], count=e["statuses"], says=e["status_full"],
+                     shape="heading" if e["heading"] else "field", rest=(e["when"], e["what_full"], e["matters_full"]))
+                for e in record.load("tools/witness-status.py").entries(text)]
+    return [dict(id=i["id"], line=i["line"], at=i["state_line"], count=len(i["states"]), says="".join(i["states"][:1]),
+                 shape=i["shape"], rest=i["title"]) for i in record.load("tools/ideas-status.py").ideas(text)]
 
 
-def state(text, eid):
-    """The entry's STATUS as one line; '' when it has none; None when the entry is not there."""
-    at = _lines_of(text, eid)
-    if not at:
-        return None
-    lines = text.replace("\r", "").split("\n")
-    for i in range(*at):
-        m = _STATUS.match(lines[i])
-        if m:
-            more = []
-            for ln in lines[i + 1:at[1]]:
-                if not (ln[:1].isspace() and ln.strip()):
-                    break
-                more.append(ln.strip())
-            return " ".join([m[2].strip()] + more)
-    return ""
+def _one(mode, text, eid):
+    """That entry. Refuse when it is not there, or when it is unclear which line counts."""
+    got = [e for e in _entries(mode, text) if e["id"] == eid]
+    if not got:
+        raise Refuse(1, "{} is not an entry in {}.md".format(eid, "ideas" if mode == "idea" else mode))
+    if len(got) > 1:
+        raise Refuse(1, "{} entries have the id {} (lines {}): change the right one by hand".format(
+            len(got), eid, ", ".join(str(e["line"] + 1) for e in got)))
+    if got[0]["count"] > 1:
+        raise Refuse(1, "{} has {} lines that read as STATUS (a quoted one counts too): change the right "
+                        "one by hand, near line {}".format(eid, got[0]["count"], got[0]["at"] + 1))
+    return got[0]
 
 
-def restate(text, eid, value):
-    """The store's text with that entry's STATUS now `value`, on one line."""
-    at = _lines_of(text, eid)
+def restate(mode, text, eid, value):
+    """The text with that entry's STATUS now `value`: one line changed or one line added, every
+    other line as it was. The result is read back by the status tool before anyone writes it.
+    (The first version found the line by itself; a review had it delete an idea's body, a quoted
+    line and 86 lines of an old STATUS, 2026-12-20.)"""
+    e = _one(mode, text, eid)
+    lines = text.splitlines(keepends=True)
     eol = record.eol_of(text)
-    lines = text.replace("\r\n", "\n").split("\n")
-    for i in range(*at):
-        m = _STATUS.match(lines[i])
-        if m:
-            end = i + 1
-            while end < at[1] and lines[end][:1].isspace() and lines[end].strip():
-                end += 1
-            lines[i:end] = [m[1] + value]
-            return eol.join(lines)
-    style = "- **STATUS:** " if re.match(r"#", lines[at[0]]) and re.search(
-        r"(?m)^- \*\*WHEN:\*\*", "\n".join(lines[slice(*at)])) else "STATUS:    "
-    lines.insert(at[0] + 1, ("  " if lines[at[0]].startswith("- ") else "") + style + value)
-    return eol.join(lines)
+    if e["at"] is not None:
+        old = lines[e["at"]]
+        end = old[len(old.rstrip("\r\n")):]
+        lines[e["at"]] = re.match(r"\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*", old)[0].rstrip("\r\n") + value + end
+    elif mode == "witness":
+        raise Refuse(1, "{} has no STATUS line: add one by hand as its last field, then this works".format(eid))
+    else:
+        at = e["line"] + 1
+        if e["shape"] == "list":  # after the item's own lines: its title may wrap
+            tool = record.load("tools/ideas-status.py")
+            while at < len(lines) and lines[at].strip() and not any(r.match(lines[at]) for r in (
+                    tool.LIST_ITEM_RE, tool.HEADING_RE, tool.FENCE_RE, tool.FIELD_START_RE)):
+                at += 1
+        if not lines[at - 1].endswith("\n"):
+            lines[at - 1] += eol
+        lines.insert(at, ("  " if e["shape"] == "list" else "") + "STATUS:    " + value + eol)
+    new = "".join(lines)
+    _same_but(mode, text, new, {eid: value})
+    return new
+
+
+def _same_but(mode, old, new, changed, added=None):
+    """Refuse unless `new` reads as `old` with only these STATUS values changed and `added` last."""
+    was, now = _entries(mode, old), _entries(mode, new)
+    if added:
+        if [e["id"] for e in now[len(was):]] != [added]:
+            raise Refuse(1, "the new entry would not read back: is a ``` fence left open in {}.md?".format(
+                "ideas" if mode == "idea" else mode))
+        now.pop()
+    good = len(was) == len(now) and all(
+        a["id"] == b["id"] and a["rest"] == b["rest"] and
+        (b["says"].startswith(changed[a["id"]]) if a["id"] in changed else a["says"] == b["says"])
+        for a, b in zip(was, now))
+    if not good:
+        raise Refuse(1, "that would change how another entry reads; make the change by hand")
+
+
+def keeping(mode, text, eid, value):
+    """(the STATUS to write, what it said). A record entry's old note stays behind the new word;
+    an idea's line is replaced, as its own rule says (soul-capture), and is printed."""
+    e = _one(mode, text, eid)
+    said = e["says"]
+    first = text.splitlines()[e["at"]] if e["at"] is not None else ""
+    first = re.sub(r"^\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*", "", first).strip()
+    if mode == "witness" and not re.fullmatch(r"\w*", said) and not said.startswith(value):
+        value += "; before: " + first
+    return value, said
 
 
 def replaced(text, old, part, new):
     """The old entry's STATUS once `new` replaced it, in the log's two forms
     (operations/witness-log-format.md). What the line said before is kept."""
-    now = state(text, old)
-    if now is None:
-        raise Refuse(1, "REPLACES names {}, which is not in this log".format(old))
-    if re.search(r"\bby\b[^;]*\b" + re.escape(new) + r"\b", now):
+    now = _one("witness", text, old)["says"]
+    done = (re.escape(part) + r"\s+by\b[^;]*" if part else r"(?i)^superseded by\b[^;]*") + r"(?<![\w-])" + re.escape(new) + r"(?!\d)"
+    if re.search(done, now):
         return now
-    if part:
-        if re.search(r"(?i);\s*superseded in part:", now):
-            return "{}; {} by {}".format(now, part, new)
-        return "{}; superseded in part: {} by {}".format(now or "Resolved", part, new)
-    said = "" if re.fullmatch(r"\w*", now) else "; before: " + re.sub(r"\bby\b", "from", now)
-    return "Superseded by {}{}".format(new, said)
+    if not part:
+        return keeping("witness", text, old, "Superseded by " + new)[0]
+    e = _one("witness", text, old)
+    line = re.sub(r"^\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*", "", text.splitlines()[e["at"]]).strip() if e["at"] is not None else ""
+    if line != now:  # the mark goes at the end of a wrapped line only by hand
+        raise Refuse(1, "{}'s STATUS runs over several lines: add `; superseded in part: {} by {}` at its end "
+                        "by hand, then save this entry without REPLACES".format(old, part, new))
+    if re.search(r"(?i);\s*superseded in part:[^;]*(?:;[^;]*\bby\b[^;]*)*$", now):
+        return "{}; {} by {}".format(now, part, new)
+    return "{}; superseded in part: {} by {}".format(now or "Resolved", part, new)
 
 
 def citing(project, eid):
@@ -207,27 +241,31 @@ def set_status(project, eid, value):
     path = record.store(project, mode + ".md")
     if not value:
         raise Refuse(1, "give the new STATUS on stdin")
-    tool = record.load("tools/{}-status.py".format(mode))
-    word = re.match(r"\w*", value)[0]
-    good = tool.WORDS if mode == "ideas" else ("Open", "Resolved", "Superseded", "Declined", "Escalated", "Closed")
-    if word not in good or (mode == "ideas" and not re.match(r"\w+( — .*)?$", value)):
+    good = record.load("tools/ideas-status.py").WORDS if mode == "ideas" else (
+        "Open", "Resolved", "Superseded", "Declined", "Escalated", "Closed")
+    if re.match(r"\w*", value)[0] not in good or (mode == "ideas" and not re.match(r"\w+( \u2014 .*)?$", value)):
         raise Refuse(1, "the STATUS starts with one of: {}{}".format(
-            ", ".join(good), "; a note goes after ` — `" if mode == "ideas" else ""))
+            ", ".join(good), "; a note goes after ` \u2014 `" if mode == "ideas" else ""))
     if not path:
         raise Refuse(1, "there is no {}.md here".format(mode))
     path = os.path.realpath(path)
+    gone = mode == "witness" and re.search(r"(?i)superseded", value)
     with record.lock(path):
         text = record.exact(path)
-        was = state(text, eid)
-        if was is None:
-            raise Refuse(1, "{} is not in {}.md".format(eid, mode))
-        named = re.match(r"(?i)superseded by (" + _ID + r")", value)
-        if named and state(text, named[1]) is None:
-            raise Refuse(1, "{} is not in {}.md".format(named[1], mode))
-        record.write(path, restate(text, eid, value))
-        if state(record.exact(path), eid) != value:
-            raise Refuse(1, "{} did not read back; look at {}".format(eid, path))
-    return ["{}: {} (was: {})".format(eid, value, was or "none")] + (cites(project, eid) if named else [])
+        if gone:
+            by = [i for c in re.findall(r"(?i)\bby\s+([^;]*)", value) for i in re.findall(_ID, c)]
+            there = {e["id"] for e in _entries(mode, text)}
+            if not by or not set(by) <= there or eid in by:
+                raise Refuse(1, "name the entry that replaced it: `Superseded by <id>`, an id in this log{}".format(
+                    "; not there: " + ", ".join(sorted(set(by) - there)) if set(by) - there else ""))
+        value, was = keeping(mode, text, eid, value)
+        kept = _one(mode, text, eid)
+        record.write(path, restate(mode, text, eid, value))
+    out = ["{}: {}{}".format(eid, value, " (was: {})".format(was) if mode == "ideas" or len(was) < 200 else "")]
+    under = text.splitlines()[kept["at"] + 1:kept["at"] + 2] if kept["at"] is not None else []
+    if mode == "ideas" and kept["shape"] == "field" and under and under[0][:1].isspace() and under[0].strip():
+        out.append("the lines under the old STATUS were kept: look whether they still fit")
+    return out + (cites(project, eid) if gone else [])
 
 
 def cites(project, eid):
@@ -260,17 +298,22 @@ def add(project, mode, text, code=None):
                             "folder name (never SOUL), and pass --code")
         # any mention counts, so a struck or moved id is never reused; the header's examples do not
         said = re.sub(r"(?m)^#.*\bIDs:? .*$", "", mine)
+        # nor is one that left the file for an archive: the handoff and the archives remember it
+        folder = os.path.join(os.path.dirname(path), name)
+        said += record.text_of(os.path.join(os.path.dirname(path), "handoff.md")) + "".join(
+            record.text_of(os.path.join(folder, n)) for n in (os.listdir(folder) if os.path.isdir(folder) else [])
+            if n.endswith(".md"))
         used = [int(n) for n in re.findall(r"\b{}(\d+)\b".format(re.escape(start)), said)]
         eid = "{}{:03d}".format(start, max(used, default=0) + 1)
         entry = witness_entry(eid, text) if mode == "witness" else idea_entry(eid, text, mine)
         marks = []
         if mode == "witness" and "REPLACES" in fields(text):
             for one in re.split(r"[,;]\s*(?=" + _ID + r")", fields(text)["REPLACES"]):
-                m = re.fullmatch(r"(" + _ID + r")(?:\s*[(:\u2014-]\s*(.+?)\)?)?", one.strip().rstrip("."))
+                m = re.fullmatch(r"(" + _ID + r")(?:\s*\(([^()]+(?:\([^()]*\)[^()]*)*)\))?", one.strip().rstrip("."))
                 if not m:
                     raise Refuse(1, "REPLACES is an entry's id, or an id and the part in brackets: "
                                     "REPLACES: {}012 (the start time)".format(start))
-                marks.append((m[1], replaced(mine, m[1], m[2], eid)))
+                marks.append((m[1], m[2]))
         if not mine:
             mine = "# {} \u2014 {} \u00b7 IDs {}001, {}002, \u2026\n".format(
                 "Ideas" if mode == "idea" else "Witness log",
@@ -280,16 +323,16 @@ def add(project, mode, text, code=None):
             eol = "\r\n" if "\r\n" in mine else "\n"
             gap = "" if mine.endswith(("\n\n", "\r\n\r\n")) else eol if mine.endswith("\n") else eol * 2
             new = mine + (gap + entry.replace("\n", eol) if eol == "\r\n" else gap + entry)
-        for old, value in marks:
-            new = restate(new, old, value)
+        _same_but(name, mine if record.exact(path) else "", new, {}, eid)  # checked before the write, so
+        done = []                                                          # "nothing written" is true
+        for old, part in marks:
+            value = replaced(new, old, part, eid)
+            new = restate("witness", new, old, value)
+            done.append((old, value))
         record.write(path, new)
-        back = record.exact(path)
-        if state(back, eid) is None or len(back) < len(mine) or not (marks or back.startswith(mine)) or any(
-                state(back, o) != v for o, v in marks):
-            raise Refuse(1, "{} did not read back; look at {}".format(eid, path))
     inside = os.path.relpath(path, os.path.realpath(project)).replace(os.sep, "/")
     after = []
-    for old, value in marks:
+    for old, value in done:
         after += ["{} is now: {}".format(old, value)] + cites(project, old)
     f = fields(text) if mode == "witness" else {}
     if f.get("TYPE", "").startswith("Decision") and not marks:

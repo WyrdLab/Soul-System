@@ -199,6 +199,18 @@ def same_session(hand):
     return not saved_by(hand) and (written(hand) or "")[:10] == time.strftime("%Y-%m-%d")
 
 
+def struck(project):
+    """Ids the owner struck (STATUS Declined): never announced as new again."""
+    out = set()
+    for name, tool in (("witness", "witness-status"), ("ideas", "ideas-status")):
+        text = text_of(store(project, name + ".md") or "")
+        if name == "witness":
+            out |= {e["id"] for e in load("tools/" + tool + ".py").entries(text) if (e["status"] or "").startswith("Declined")}
+        else:
+            out |= {i["id"] for i in load("tools/" + tool + ".py").ideas(text) if any(s.startswith("Declined") for s in i["states"])}
+    return out
+
+
 def later_entries(project, hand, repo=""):
     """Entries added since the handoff was written. The file holds the last ids it knew, per
     repo; an older file holds only a date, so there only witness entries surely later count."""
@@ -206,9 +218,16 @@ def later_entries(project, hand, repo=""):
     for name, tag, body in parts(hand):
         if name == "RECORD UP TO" and tag.strip("[]") == repo:
             marks = dict(re.findall(r"(witness|ideas) (\S+?)(?:,|$)", body))
-            return [i for n in ("witness", "ideas") for i in
-                    (got[n][len(got[n]) - got[n][::-1].index(marks[n]):] if marks.get(n) in got[n] else
-                     got[n] if n not in marks else [])]
+
+            def after(n):
+                if n not in marks:
+                    return got[n]
+                if marks[n] in got[n]:
+                    return got[n][len(got[n]) - got[n][::-1].index(marks[n]):]
+                # the last one known left for an archive: those numbered higher are new
+                m = re.fullmatch(r"(.*?)(\d+)", marks[n])
+                return [i for i in got[n] if m and re.fullmatch(re.escape(m[1]) + r"\d+", i) and int(i[len(m[1]):]) > int(m[2])]
+            return [i for n in ("witness", "ideas") for i in after(n)]
     if not hand.strip():
         return got["witness"] + got["ideas"]
     if repo:

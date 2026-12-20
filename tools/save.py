@@ -39,7 +39,7 @@ MAX_LINES = 150
 KEEP = 5  # replaced files
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
 # Written anew each time, or found by code: the old text of these goes without a word.
-_SILENT = {"NOW", "WHERE WE ARE", "NEW ENTRIES", "RECORD UP TO", "PLAN", "UNCONFIRMED"}
+_SILENT = {"NOW", "WHERE WE ARE", "NEW ENTRIES", "RECORD UP TO"}
 ROOM = 8000  # characters of left-out text printed; the rest is named by its file
 
 
@@ -66,6 +66,8 @@ def parse(text):
 
 
 def _same(text):
+    """For telling whether a line is still there: wording aside, but "-5 K" is not "+5 K"."""
+    text = re.sub(r"(?<![\w.])([-+<>=~\u2212])(?=\s?\d)", lambda m: " sign{} ".format(ord(m[1])), text)
     return re.sub(r"\W+", " ", re.sub(r"\[(?:read|inherited|unchecked)[^\]]*\]", "", text)).strip().lower()
 
 
@@ -111,11 +113,12 @@ def new_entries(project, old, repo):
     """What this session added. A second save in one session keeps the first one's list: the
     owner is told of every entry once more at the next start, and may strike any (SOUL-A031)."""
     new = record.later_entries(project, old, repo)
+    gone = record.struck(project)
     if record.same_session(old):
         before = "".join(b for n, _, b in record.parts(old) if n == "NEW ENTRIES")
         listed = [] if record.is_empty(before) else [i for i in re.split(r",\s*", before) if i]
         new = listed + [i for i in new if i not in listed]
-    return new
+    return [i for i in new if i not in gone]
 
 
 _AGE = re.compile(r"\s*\[unchecked since (\d{4}-\d\d-\d\d), (\d+) saves?\]")
@@ -131,7 +134,7 @@ def aged(body, old):
 
     def mark(text):
         m = _AGE.search(text)
-        if m and same:
+        if same:  # this session wrote it, or looked at it: nothing is older
             return text
         since, n = (m[1], int(m[2]) + 1) if m else (today, 1)
         return "{} [unchecked since {}, {} save{}]".format(_AGE.sub("", text).rstrip(), since, n, "" if n == 1 else "s")
@@ -144,8 +147,9 @@ def aged(body, old):
     return "\n".join(mark(body[i:j]) if body[i:j].strip() else "" for i, j in zip(cuts, cuts[1:]))
 
 
-def overdue(body):
-    return [i for i in record.items(body) if _AGE.search(i) and int(_AGE.search(i)[2]) >= TOO_OLD]
+def overdue(text):
+    return [i for f in _CHECKED_EACH_TIME for i in record.items(record.part(text, f))
+            if _AGE.search(i) and int(_AGE.search(i)[2]) >= TOO_OLD]
 
 
 def build(project, notes, old, repo):
@@ -166,7 +170,7 @@ def build(project, notes, old, repo):
     return "\n".join(lines).rstrip() + "\n", kept, gone, new
 
 
-def ideas_to_settle(project, hand):
+def ideas_to_settle(project, hand, repo=""):
     """Ideas this session may have built: those being developed, and those its new record
     entries or the plan's current items name."""
     path = record.store(project, "ideas.md")
@@ -175,7 +179,7 @@ def ideas_to_settle(project, hand):
     status = record.load("tools/ideas-status.py")
     live = {i["id"]: i for i in status.report(path, record.text_of(path))["open"]}
     log, plan = record.store(project, "witness.md"), record.plan_of(project)
-    new = record.later_entries(project, hand)
+    new = record.later_entries(project, hand, repo)
     said = " ".join(e["what_full"] + " " + (e["status_full"] or "") for e in record.load("tools/witness-status.py")
                     .entries(record.text_of(log)) if e["id"] in new) if log else ""
     if plan:
@@ -187,7 +191,8 @@ def ideas_to_settle(project, hand):
         return []
     return ["- Ideas this session built, parked or declined? `note.py . status <id>` with Raw, Maturing, "
             "Parked, Built or Declined, then ` \u2014 <note>` (built in part stays `Maturing \u2014 built in part "
-            "(what is left)`):\n" + "\n".join("    {}  {}  {}".format(i, live[i]["state"], live[i]["title"]) for i in ids[:8])]
+            "(what is left)`):\n" + "\n".join("    {}  {}  {}".format(i, live[i]["state"], live[i]["title"]) for i in ids[:8]) + (
+                "\n    ... and {} more: tools/ideas-status.py".format(len(ids) - 8) if len(ids) > 8 else "")]
 
 
 def plan_lines(project, keeper):
@@ -232,14 +237,18 @@ def check(project):
     old = record.text_of(cursor)
     out.append("- A decision that replaced an earlier one: is the old entry marked? "
                "(`note.py . status <old id>`, `Superseded by <new id>`; ask when you only infer it)")
-    out += ideas_to_settle(project, old)
+    out += ideas_to_settle(project, old, "" if os.path.realpath(keeper) == os.path.realpath(project)
+                           else os.path.basename(os.path.realpath(project)))
     out += plan_lines(project, keeper)
     due = record.load("hooks/upkeep.py").mind_due(project)
     if due:
         out.append("- The Mind is due: {} record entries since {}. Run /soul-distill{}.".format(
             *due, " only if the owner wants it: upkeep is off here"
             if record.load("hooks/upkeep.py").upkeep_answer(project) == "off" else " now"))
-    live = record.load("tools/promises.py").read(project)
+    try:
+        live = record.load("tools/promises.py").read(project)
+    except Refuse as e:
+        live, _ = [], out.append("- The promises cannot be read: {}. Tell the owner.".format(e.args[1]))
     if live:
         out.append("- Promises kept ({}): did this session hear a new one, or end one?".format(len(live)))
     for name, _, body in record.parts(old):
@@ -288,11 +297,13 @@ def save(project, text):
         body, left, gone, new = build(project, notes, old, repo)
         n = len(body.splitlines())
         if n > MAX_LINES:
-            raise Refuse(1, "{} lines; the most is {}. Move what happened into the record (witness.md) "
-                            "and point at it".format(n, MAX_LINES))
+            raise Refuse(1, "{} lines; the most is {}{}. Move what happened into the record (witness.md) "
+                            "and point at it".format(n, MAX_LINES, "; {} of the lines carried over from the old file, "
+                                                     "because the notes left their part out".format(
+                                                         sum(len(i.split("\n")) for _, i in left)) if left else ""))
         where = keep_replaced(keeper, old)
         record.write(cursor, body)
-    out = ["saved {} ({} lines){}".format(shown if project == os.path.abspath(".") else cursor, n,
+    out = ["saved {} ({} lines){}".format(cursor, n,
                                           "; it replaced the one of " + record.written(old) if record.written(old) else "")]
     if old.strip() and not where:
         out.append("the replaced file was not kept: git does not ignore .ai/ here")
@@ -306,7 +317,7 @@ def save(project, text):
     late = overdue(body)
     if late:
         out.append("nobody has checked these for {} saves or more. Check each now, or drop it, and save again "
-                   "with OWED as it then stands:".format(TOO_OLD))
+                   "with OWED and RUNNING as they then stand:".format(TOO_OLD))
         out += ["  " + brief.cut(i, 200) for i in late]
     if not old.strip() and not record.vault().is_link(os.path.join(keeper, ".soul")) and record.vault()._git(
             keeper, "rev-parse", "--git-dir") and not record.vault()._git(keeper, "check-ignore", ".soul/handoff.md"):

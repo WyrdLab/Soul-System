@@ -40,7 +40,8 @@ a story a rule "deserves".
   at each. You only infer it: ask. A routine merge is Work, not a Milestone. If a picture of a
   Result costs little (a plot at hand, a screenshot), save it in the project and name it in `FILES`.
 
-- **A state that changed**: an entry settled, an idea built, parked or declined. Edit nothing by hand:
+- **A state that changed**: an entry settled, an idea built, parked or declined. Use the command, not
+  an edit: it changes the one line the status tools read, and refuses when that is unclear.
 
   ```
   sh <root>/tools/py.sh tools/note.py . status PARK-I006 <<'NOTE'
@@ -71,7 +72,7 @@ the owner typed no text.
 
 **It counts at once. Never ask first, never hold a draft.** Started by you: one line in your reply,
 *"☀  Added THERMAL-231 — say no to strike it."* Typed by the owner: show the entry it printed, with
-the same words. A correction to an entry from this session is an edit; an older one gets a new entry.
+the same words. To correct what an entry from this session says, edit it; an older one gets a new entry.
 On a no, the entry stays and its `STATUS` becomes `Declined by the owner <date>` (an idea:
 `Declined — by the owner <date>`). Do not commit.
 

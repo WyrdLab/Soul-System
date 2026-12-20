@@ -565,7 +565,7 @@ class LongProject(Case):
         r = note("WHAT: Reports go out daily.\nTYPE: Decision\nREPLACES: T-002, T-003 (the colour)\n")
         self.assertIn("T-003 is now: Resolved; superseded in part: the colour by T-005", r.stdout)
         text = self.get(".soul/witness.md")
-        self.assertIn("STATUS:      Superseded by T-005; before: Resolved \u2014 agreed from Ann, in March\n```", text)
+        self.assertIn("STATUS:      Superseded by T-005; before: Resolved \u2014 agreed by Ann,\n  in March\n```", text)
         self.assertNotIn("REPLACES", text)
         flags = run("witness-status.py", self.d).stdout
         self.assertNotIn("not in this log", flags)
@@ -623,6 +623,126 @@ class LongProject(Case):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("link here is broken", r.stdout)
         self.assertIn("T-002", self.get("witness.md"))
+
+
+class Layouts(Case):
+    """Every layout the record allows, and the cases a review broke on 2026-12-20: a status change
+    edits one line, the one the status tools read, or refuses and writes nothing."""
+
+    def status(self, eid, words):
+        return run("note.py", self.d, "status", eid, stdin=words)
+
+    def same_but(self, rel, before, *lines):
+        """The file is `before` with only these lines changed or added."""
+        import collections
+        after, was = collections.Counter(self.get(rel).split("\n")), collections.Counter(before.split("\n"))
+        self.assertEqual((sorted((after - was).elements()), sum((was - after).values()) <= len(lines)),
+                         (sorted(lines), True), self.get(rel))
+
+    def test_a_list_idea_whose_title_wraps_and_has_no_state(self):
+        text = ('# Ideas\n\n- **T-I001** \u2014 A quieter pump, so that the ducks\n  sleep. The owner: "rubber feet first".\n'
+                '- **T-I002** \u2014 Two\n  STATUS:    Raw\n  The owner: "later".\n  - a sub-point\n')
+        self.put(".soul/ideas.md", text)
+        self.assertEqual(self.status("T-I001", "Parked").returncode, 0)
+        self.same_but(".soul/ideas.md", text, "  STATUS:    Parked")
+        self.assertEqual(self.get(".soul/ideas.md").index("STATUS:    Parked") > self.get(".soul/ideas.md").index("rubber"), True)
+        self.assertEqual(self.status("T-I002", "Maturing").returncode, 0)
+        self.assertIn('  STATUS:    Maturing\n  The owner: "later".\n  - a sub-point\n', self.get(".soul/ideas.md"))
+        self.assertEqual(self.status("T-I001", "Built \u2014 T-001").returncode, 0)
+        self.assertEqual(run("ideas-status.py", self.d).stdout.count("Two STATUS"), 0)
+
+    def test_a_quoted_status_line_or_two_entries_with_one_id_are_refused(self):
+        text = ("# Witness log\n\n```\nID:          T-001\nWHEN:        2026-12-01\nWHAT:        It said\n"
+                "STATUS: Open, says the old tool\n  and more\nTYPE:        Work\nSTATUS:      Open\n```\n" + entry(2) + entry(2))
+        self.put(".soul/witness.md", text)
+        for eid in ("T-001", "T-002"):
+            r = self.status(eid, "Resolved")
+            self.assertEqual((r.returncode, "by hand" in r.stderr), (1, True), r.stderr)
+        self.assertEqual(self.get(".soul/witness.md"), text)
+
+    def test_never_a_line_outside_the_entry(self):
+        text = ("# Ideas\n\n## T-I001 \u2014 pump\nbody\n\n## Release notes\nSTATUS: shipping Friday, ask Ann\n\n"
+                "```\n- **T-I002** \u2014 quoted\n  STATUS:    Raw\n```\n- **T-I002..I004 \u2014 all shipped**\n\n## T-I002 \u2014 real\nSTATUS:    Raw\n")
+        self.put(".soul/ideas.md", text)
+        self.assertEqual(self.status("T-I001", "Parked").returncode, 0)
+        self.assertEqual(self.status("T-I002", "Built").returncode, 0)
+        self.same_but(".soul/ideas.md", text, "STATUS:    Parked", "STATUS:    Built")
+        out = self.get(".soul/ideas.md")
+        self.assertIn("## T-I001 \u2014 pump\nSTATUS:    Parked\nbody\n", out)
+        self.assertIn("STATUS: shipping Friday, ask Ann\n", out)
+        self.assertIn("## T-I002 \u2014 real\nSTATUS:    Built\n", out)
+
+    def test_a_long_wrapped_status_keeps_every_word(self):
+        long = "".join("\n  line {} of the old note".format(i) for i in range(24))
+        text = "# Witness log\n" + entry(1, "A.", "Resolved \u2014 run by Ann" + long) + entry(2, "B.")
+        self.put(".soul/witness.md", text)
+        r = self.status("T-001", "Superseded by T-002")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.same_but(".soul/witness.md", text, "STATUS:      Superseded by T-002; before: Resolved \u2014 run by Ann")
+        r = run("note.py", self.d, "witness", stdin="WHAT: C.\nTYPE: Decision\nREPLACES: T-002 (1), T-002 (3)\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("STATUS:      Open; superseded in part: 1 by T-003; 3 by T-003\n", self.get(".soul/witness.md"))
+        flags = run("witness-status.py", self.d).stdout
+        self.assertNotIn("neither form", flags)
+        self.assertNotIn("not in this log", flags)
+
+    def test_two_letter_ids_and_a_heading_log(self):
+        text = ("# Witness log\n\n## HL-WA001 \u2014 pump\n- **WHEN:** 2026-12-01\n- **WHAT:** It runs.\n"
+                "  - **HL-WA002** takes the pump\n- **STATUS:** Resolved\n\n## HL-WA002 \u2014 relay\n- **WHEN:** 2026-12-02\n"
+                "- **WHAT:** A relay.\n- **STATUS:** Open\n")
+        self.put(".soul/witness.md", text)
+        r = self.status("HL-WA002", "Resolved")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.same_but(".soul/witness.md", text, "- **STATUS:** Resolved")
+        self.assertIn("- **WHAT:** A relay.\n- **STATUS:** Resolved\n", self.get(".soul/witness.md"))
+        r = run("note.py", self.d, "witness", stdin="WHAT: x.\nTYPE: Work\n")
+        self.assertEqual((r.returncode, "HL-WA003" in r.stdout), (0, True), r.stderr)
+
+    def test_superseded_needs_an_entry_that_is_there(self):
+        self.put(".soul/witness.md", "# Witness log\n" + entry(1) + entry(2))
+        for bad in ("Superseded", "Superseded by T-099", "Resolved; superseded in part: x by T-001", "Superseded by T-001"):
+            self.assertEqual(self.status("T-001", bad).returncode, 1, bad)
+
+    def test_archived_ids_are_never_reused_and_still_count_as_new(self):
+        self.put(".soul/witness.md", "# Witness log\n" + entry(1) + entry(2))
+        run("save.py", self.d, stdin="NOW: a\n")
+        self.put(".soul/witness/2026.md", "# Archive\n" + entry(1) + entry(2))
+        self.put(".soul/witness.md", "# Witness log \u00b7 IDs T-001, T-002\n")
+        r = run("note.py", self.d, "witness", stdin="WHAT: y.\nTYPE: Work\n")
+        self.assertIn("T-003", r.stdout)
+        self.assertIn("Added T-003 ", run("save.py", self.d, stdin="NOW: b\n").stdout)
+
+    def test_a_struck_entry_is_not_announced_again(self):
+        run("save.py", self.d, stdin="NOW: a\n", env={"CLAUDE_CODE_SESSION_ID": "same0001"})
+        self.status("T-001", "Declined by the owner 2026-12-20")
+        r = run("save.py", self.d, stdin="NOW: b\n", env={"CLAUDE_CODE_SESSION_ID": "same0001"})
+        self.assertNotIn("Added", r.stdout)
+        self.assertNotIn("say no", run("brief.py", self.d).stdout.splitlines()[0])
+
+    def test_only_owed_and_running_come_due(self):
+        save = lambda n: run("save.py", self.d, stdin=n).stdout
+        save("NOW: a\nOWED: one thing\nRUNNING: a render\nWATCH OUT:\n- the pump\n")
+        for n in range(3):
+            said = save("NOW: b\nOWED: one thing, checked\n")
+        self.assertIn("nobody has checked", said)
+        self.assertIn("a render [unchecked since", said)
+        self.assertNotIn("the pump", said.split("nobody has checked")[1])
+
+    def test_a_save_of_another_project_does_not_count_here(self):
+        with tempfile.TemporaryDirectory() as other:
+            os.makedirs(os.path.join(other, ".soul"))
+            with open(os.path.join(other, ".soul", "witness.md"), "w") as f:
+                f.write("# Witness log\n" + entry(1))
+            r = run("save.py", other, stdin="NOW: x\n")
+            self.assertTrue(r.stdout.startswith("saved " + os.path.join(other, ".soul", "handoff.md")), r.stdout)
+
+    def test_the_start_names_settled_work(self):
+        self.put(".soul/ideas.md", "# Ideas\n\n## T-I001 \u2014 pump\nSTATUS:    Raw\n")
+        run("save.py", self.d, stdin="NOW: a\nNEXT: build T-I001\nDETAILS: $HOME/notes/road.md, my docs/plan two/x.md\n")
+        self.status("T-I001", "Declined \u2014 by the owner 2026-12-20")
+        said = run("brief.py", self.d).stdout
+        self.assertIn("settled now: T-I001 (Declined)", said)
+        self.assertNotIn("not found", said)
 
 
 class Home(Case):

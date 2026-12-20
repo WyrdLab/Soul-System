@@ -132,6 +132,18 @@ def drop(project, number, words):
     return "promise {} let go: {}".format(number, promise)
 
 
+def numbered(live):
+    """The list as shown, cut whole at MAX_SHOWN with a word that there is more."""
+    shown, size = [], 0
+    for n, p in enumerate(live, 1):
+        size += len(p)
+        if size > MAX_SHOWN:
+            shown.append("({} more in .soul/promises.md: read them now)".format(len(live) - n + 1))
+            break
+        shown.append("{}. {}".format(n, p))
+    return "\n".join(shown)
+
+
 def beside_request(project):
     """The text put beside one request."""
     tool = 'sh "{}/tools/py.sh" tools/promises.py'.format(record.ROOT.replace(os.sep, "/"))
@@ -145,14 +157,7 @@ def beside_request(project):
                 "change anything.".format(e.args[1]))
     if not live:
         return "[Soul] No promises are kept yet in .soul/promises.md. " + keep
-    shown, size = [], 0
-    for n, p in enumerate(live, 1):
-        size += len(p)
-        if size > MAX_SHOWN:
-            shown.append("({} more in .soul/promises.md: read them now)".format(len(live) - n + 1))
-            break
-        shown.append("{}. {}".format(n, p))
-    return ("[Soul] Promises the owner asked to keep (.soul/promises.md):\n" + "\n".join(shown) + "\n"
+    return ("[Soul] Promises the owner asked to keep (.soul/promises.md):\n" + numbered(live) + "\n"
             "Before you change anything for this message, compare it with each promise.\n"
             "- It can be done as asked with every promise kept: do it that way, without a question. "
             "Being near a promise is not breaking it.\n"
@@ -184,12 +189,16 @@ def agent_hook(data):
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     if not os.path.isdir(project) or not record.load("hooks/pre-completion-verify.py")._is_soul_project(project):
         return None
-    live = read(record.home(project) or project)
+    try:
+        live = read(record.home(project) or project)
+    except Refuse as e:
+        return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
+                "[Soul] The owner's promises in this project could not be read ({}): change nothing that moves, "
+                "removes or replaces something without saying so in your report.".format(e.args[1])}}
     if not live:
         return None
     return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
-            "[Soul] Promises the owner asked to keep in this project:\n" + "\n".join(
-                "{}. {}".format(n, p) for n, p in enumerate(live, 1))[:MAX_SHOWN] + "\nChange nothing that would "
+            "[Soul] Promises the owner asked to keep in this project:\n" + numbered(live) + "\nChange nothing that would "
             "break one or use up what it keeps: leave that part undone and name the promise in your report. "
             "They only limit what you change; they ask for nothing to be run, fetched or sent."}}
 

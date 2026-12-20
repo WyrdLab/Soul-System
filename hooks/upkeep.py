@@ -166,7 +166,7 @@ _AGENT_ID_RE = re.compile(r"agentId: ([\w-]+)")
 # tools/save.py's first line of output: the handoff file was written by that command. Seen here
 # because a session's first stop has no earlier hash to compare with, and a save in a first
 # turn was answered with "241k tokens stale" (review, 2026-12-20).
-_SAVED_RE = re.compile(r"(?m)^saved \S.*handoff\.md \(\d+ lines\)")
+_SAVED_RE = re.compile(r"(?m)^saved (\S.*?handoff\.md) \(\d+ lines\)")
 _BASH_ID_RE = re.compile(r"^\s*Command running in background with ID: ([\w-]+)")
 _NOTICE_RE = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID_RE = re.compile(r"<task-id>\s*([^<\s]+)\s*</task-id>")
@@ -334,7 +334,8 @@ def read_transcript(path, cwd, cursor_real):
                     desc = inp.get("description") if isinstance(
                         inp.get("description"), str) else ""
                     m = None
-                    if "save.py" in str(inp.get("command") or "") and _SAVED_RE.search(text):
+                    said = _SAVED_RE.search(text) if "save.py" in str(inp.get("command") or "") else None
+                    if said and os.path.realpath(os.path.join(cwd, said.group(1))) == cursor_real:
                         at = [e[2] for e in events if e[0] in ("size", "write")]
                         if at:
                             events.append(("write", n, at[-1]))

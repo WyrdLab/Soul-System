@@ -48,11 +48,29 @@ def missing(project, text):
     """Files the handoff names in backticks that are not there. Only a plain relative path with
     a folder in it counts: a bare `brief.py` may be short for tools/brief.py."""
     out = []
-    bare = re.findall(r"(?<![\w/~.`:-])([\w.-]+(?:/[\w.-]+)+\.[A-Za-z]\w{0,5})(?![\w/])", record.part(text, "DETAILS"))
+    # a bare path in DETAILS only when its first folder is there: "my docs/plan two/x.md" is one path
+    bare = [p for p in re.findall(r"(?<![\w/~.`:$-])([\w.-]+(?:/[\w.-]+)+\.[A-Za-z]\w{0,5})(?![\w/])",
+                                  record.part(text, "DETAILS")) if os.path.isdir(os.path.join(project, p.split("/")[0]))]
     for name in re.findall(r"`([^`\n]+)`", text) + bare:
         if (re.fullmatch(r"[\w.-]+(?:/[\w.-]+)+\.[A-Za-z][A-Za-z0-9]{0,5}", name) and name not in out
                 and not any(os.path.exists(os.path.join(project, d, name)) for d in ("", ".soul"))):
             out.append(name)
+    return out
+
+
+def closed(project, said):
+    """Ideas and entries the handoff names as work that are settled now: [(id, state)]."""
+    names = set(re.findall(record.load("tools/witness-status.py").ID, said))
+    if not names:
+        return []
+    out = []
+    for i in record.load("tools/ideas-status.py").ideas(record.text_of(record.store(project, "ideas.md") or "")):
+        word = (i["states"] or [""])[0].split(" \u2014 ")[0].strip()
+        if i["id"] in names and word in ("Built", "Declined", "Parked"):
+            out.append((i["id"], word))
+    for e in record.load("tools/witness-status.py").entries(record.text_of(record.store(project, "witness.md") or "")):
+        if e["id"] in names and re.match(r"(?i)(superseded by|declined)", e["status"] or ""):
+            out.append((e["id"], e["status"].split(";")[0][:40]))
     return out
 
 
@@ -99,8 +117,10 @@ def gather(project, at=None):
     f["open"], f["last"] = witness(project)
     repo = "" if os.path.realpath(keeper) == os.path.realpath(project) else os.path.basename(os.path.realpath(project))
     f["later"] = record.later_entries(project, hand, repo) if hand.strip() else []
+    gone = record.struck(project)
     f["new"] = [i.strip() for n, _, b in record.parts(hand) if n == "NEW ENTRIES" and not record.is_empty(b)
-                for i in b.split(",")]
+                for i in b.split(",") if i.strip() not in gone]
+    f["closed"] = closed(project, " ".join(record.part(hand, k) for k in ("NEXT", "ASK", "OWED")))
     f["running"] = bool(record.part(hand, "RUNNING"))
     mind = record.store(project, "mind.md")
     f["mind"] = mind and (os.path.relpath(mind, project).replace(os.sep, "/"),
@@ -137,6 +157,8 @@ def context(f):
     if f["later"]:
         out.append("The handoff does not know these record entries, added after it: " + ", ".join(
             f["later"][:12]) + (", ..." if len(f["later"]) > 12 else ""))
+    if f["closed"]:
+        out.append("The handoff names as work what is settled now: " + ", ".join("{} ({})".format(*c) for c in f["closed"][:8]))
     if f["running"]:
         out.append("Work was left RUNNING: look whether it ended. If a long unattended run has results, offer "
                    "/soul-debrief once, in one line.")

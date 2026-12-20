@@ -19,7 +19,7 @@ import record  # noqa: E402
 LINES = 40  # of one tool's answer
 OLDEST = 3
 NEWEST = 8  # of a long list: the newest are the likeliest next
-_ROW = re.compile(r"^  [A-Z][A-Z0-9_-]*-I?\d+\s")
+_ROW = re.compile(r"^  [A-Z][A-Z0-9_-]*-[A-Z]*\d+\s")
 
 
 def trim(text):

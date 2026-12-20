@@ -87,21 +87,24 @@ def _field_title(lines):
 
 
 def ideas(text):
-    """[{id, title, states}] in file order; states are the raw STATUS values."""
+    """[{id, title, states, line, state_line, shape}] in file order; states are the raw STATUS
+    values; line and state_line are 0-based positions in text.splitlines()."""
     out, cur, fenced = [], None, False
-    for ln in text.splitlines():
+    for n, ln in enumerate(text.splitlines()):
         if FENCE_RE.match(ln):
             fenced = not fenced
             continue
         start = FIELD_START_RE.match(ln)
         if start:
-            cur = {"id": start.group(1), "title": None, "states": [], "lines": []}
+            cur = {"id": start.group(1), "title": None, "states": [], "lines": [],
+                   "line": n, "state_line": None, "shape": "field"}
             out.append(cur)
             continue
         start = None if fenced else (LIST_START_RE.match(ln) or HEAD_START_RE.match(ln))
         if start:
             cur = {"id": start.group(1), "title": start.group(2), "states": [],
-                   "lines": [], "list": bool(LIST_START_RE.match(ln))}
+                   "lines": [], "list": bool(LIST_START_RE.match(ln)), "line": n, "state_line": None}
+            cur["shape"] = "list" if cur["list"] else "heading"
             out.append(cur)
             continue
         if not fenced and HEADING_RE.match(ln):
@@ -117,6 +120,7 @@ def ideas(text):
         m = STATUS_RE.match(ln)
         if m:
             cur["states"].append(m.group(1).strip())
+            cur["state_line"] = n
         else:
             cur["lines"].append(ln)
     for idea in out:

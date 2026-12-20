@@ -11,7 +11,7 @@ project stands` came with the session. **If you have it, read nothing more.** An
 
 - where things stand, and the next step, in two or three lines;
 - one line for anything it flags: commits or record entries after the handoff, files not found,
-  background work that was running (see whether it ended), an idea or question closed since;
+  background work that was running (see whether it ended), work it names that is settled now;
 - its `NEW ENTRIES`, if any, as *"☀  Last session added THERMAL-231 — say no to strike any."*
   (`☀  ` marks something Soul did on its own). A no is recorded on the entry (`/soul-capture`);
   silence keeps it.
