@@ -700,8 +700,56 @@ class Layouts(Case):
 
     def test_superseded_needs_an_entry_that_is_there(self):
         self.put(".soul/witness.md", "# Witness log\n" + entry(1) + entry(2))
-        for bad in ("Superseded", "Superseded by T-099", "Resolved; superseded in part: x by T-001", "Superseded by T-001"):
+        before = self.get(".soul/witness.md")
+        for bad in ("Superseded", "Superseded by T-099", "Resolved; superseded in part: x by T-001", "Superseded by T-001",
+                    "Superseded by docs/T-002.md", "Resolved, superseded by T-002", "Superseded by T-002 and notes.md",
+                    "Resolved; superseded in part: x by T-002 and -049"):
             self.assertEqual(self.status("T-001", bad).returncode, 1, bad)
+        self.assertEqual(self.get(".soul/witness.md"), before)
+
+    def test_the_same_word_keeps_the_note(self):
+        self.put(".soul/witness.md", "# Witness log\n" + entry(1, "A.", "Resolved \u2014 fixed in commit abc, see PR 12") +
+                 entry(2, "B.", "Open: waiting on the vendor\n  until Friday") + entry(3, "C.", "Open"))
+        for eid in ("T-001", "T-002"):
+            self.assertEqual(self.status(eid, eid == "T-001" and "Resolved" or "Open").returncode, 0)
+        text = self.get(".soul/witness.md")
+        self.assertIn("STATUS:      Resolved; before: Resolved \u2014 fixed in commit abc, see PR 12\n", text)
+        self.assertIn("STATUS:      Open; before: Open: waiting on the vendor\n  until Friday\n", text)
+        r = run("note.py", self.d, "witness", stdin="WHAT: D.\nTYPE: Decision\nREPLACES: T-002 (the colour)\n")
+        self.assertEqual(r.returncode, 1)  # a wrapped STATUS takes a part mark only by hand
+        self.status("T-001", "Resolved; superseded in part: the colour by -049")
+        self.put(".soul/witness.md", self.get(".soul/witness.md").replace(
+            "Resolved; before: Resolved \u2014 fixed", "Resolved; before: Open \u2014 x; superseded in part: c by -049; before: R"))
+        self.assertIn("-049", run("witness-status.py", self.d).stdout)
+
+    def test_a_bom_and_odd_line_breaks(self):
+        with open(os.path.join(self.d, ".soul/ideas.md"), "w", encoding="utf-8") as f:
+            f.write("\ufeff```\nID:        T-I001\nIDEA:      a\n```\n\n## T-I002 \u2014 b\nSTATUS: Raw\n")
+        self.assertEqual(self.status("T-I001", "Built").returncode, 0)
+        out = run("ideas-status.py", self.d).stdout
+        self.assertIn("1 open (Raw 1", out)
+        self.assertNotIn("No state", out)
+        self.put(".soul/witness.md", "# Witness log\n\nID:          T-001\nWHEN:        2026-12-20\nWHAT:        A.\n"
+                 "STATUS: Open\u2028more words\n\nID:          T-002\nWHEN:        2026-12-20\nWHAT:        B.\nSTATUS:\n")
+        self.assertEqual([self.status("T-001", "Resolved").returncode, self.status("T-002", "Resolved").returncode], [0, 0])
+        text = self.get(".soul/witness.md")
+        self.assertIn("STATUS: Resolved\u2028more words\n", text)  # the break stays where it was
+        self.assertIn("STATUS: Resolved\n", text)
+
+    def test_the_pre_write_check_catches_a_change_elsewhere(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("note_t", os.path.join(TOOLS, "note.py"))
+        note = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(note)
+        old = "# Witness log\n" + entry(1, "A.") + entry(2, "B.")
+        for new, changed in ((old.replace("WHAT:        B.", "WHAT:        X."), {}),
+                             (old.replace("STATUS:      Open", "STATUS:      Resolved"), {"T-001": "Resolved"})):
+            with self.assertRaises(note.Refuse):
+                note._same_but("witness", old, new, changed)
+        with open(os.path.join(self.d, ".soul/ideas.md"), "w", encoding="utf-8") as f:
+            f.write("# Ideas\n\n```\n## T-I001 \u2014 a\nSTATUS:    Raw\n")
+        r = run("note.py", self.d, "idea", stdin="b\n")
+        self.assertEqual((r.returncode, "fence" in r.stderr), (1, True))
 
     def test_archived_ids_are_never_reused_and_still_count_as_new(self):
         self.put(".soul/witness.md", "# Witness log\n" + entry(1) + entry(2))

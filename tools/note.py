@@ -103,6 +103,7 @@ _ID = record.load("tools/witness-status.py").ID  # SOUL-123, T-I004, HL-W123
 def _entries(mode, text):
     """The store's entries as its own status tool reads them, so an edit lands on the line that
     tool counts: id, the first line, the STATUS line and how many there are, its whole text."""
+    text = text[1:] if text.startswith("\ufeff") else text  # as the status tools read it
     if mode == "witness":
         return [dict(id=e["id"], line=e["line"], at=e["status_line"], count=e["statuses"], says=e["status_full"],
                      shape="heading" if e["heading"] else "field", rest=(e["when"], e["what_full"], e["matters_full"]))
@@ -135,8 +136,9 @@ def restate(mode, text, eid, value):
     eol = record.eol_of(text)
     if e["at"] is not None:
         old = lines[e["at"]]
-        end = old[len(old.rstrip("\r\n")):]
-        lines[e["at"]] = re.match(r"\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*", old)[0].rstrip("\r\n") + value + end
+        end = old[len(old.splitlines()[0]):]  # \n, \r\n or any other break splitlines knows
+        lines[e["at"]] = re.match(r"[ \t]*(?:[-*][ \t]+)?(?:\*\*STATUS:\*\*|STATUS:)[ \t]*", old.lstrip("\ufeff"))[0] + (
+            " " if old.rstrip().endswith(":") else "") + value + end
     elif mode == "witness":
         raise Refuse(1, "{} has no STATUS line: add one by hand as its last field, then this works".format(eid))
     else:
@@ -177,7 +179,7 @@ def keeping(mode, text, eid, value):
     said = e["says"]
     first = text.splitlines()[e["at"]] if e["at"] is not None else ""
     first = re.sub(r"^\s*(?:[-*]\s+)?(?:\*\*STATUS:\*\*|STATUS:)\s*", "", first).strip()
-    if mode == "witness" and not re.fullmatch(r"\w*", said) and not said.startswith(value):
+    if mode == "witness" and not re.fullmatch(r"\w*", said) and said != value:
         value += "; before: " + first
     return value, said
 
@@ -252,16 +254,22 @@ def set_status(project, eid, value):
     gone = mode == "witness" and re.search(r"(?i)superseded", value)
     with record.lock(path):
         text = record.exact(path)
-        if gone:
+        if gone:  # the mark is read by witness-status.py: write only one it reads as good
+            ws = record.load("tools/witness-status.py")
+            found = ws.entries(text[1:] if text.startswith("\ufeff") else text)
+            for f in found:
+                if f["id"] == eid:
+                    f["status_full"] = value
+            bad, form = ws.bad_superseded(found)
             by = [i for c in re.findall(r"(?i)\bby\s+([^;]*)", value) for i in re.findall(_ID, c)]
-            there = {e["id"] for e in _entries(mode, text)}
-            if not by or not set(by) <= there or eid in by:
-                raise Refuse(1, "name the entry that replaced it: `Superseded by <id>`, an id in this log{}".format(
-                    "; not there: " + ", ".join(sorted(set(by) - there)) if set(by) - there else ""))
+            if not by or eid in by or form.count(eid) or any(a == eid for a, _ in bad):
+                raise Refuse(1, "write `Superseded by <id>` or `<word>; superseded in part: <part> by <id>`, each id "
+                                "an entry in this log, never a file{}".format(
+                                    "; not entries here: " + ", ".join(b for a, b in bad if a == eid) if bad else ""))
         value, was = keeping(mode, text, eid, value)
         kept = _one(mode, text, eid)
         record.write(path, restate(mode, text, eid, value))
-    out = ["{}: {}{}".format(eid, value, " (was: {})".format(was) if mode == "ideas" or len(was) < 200 else "")]
+    out = ["{}: {}{}".format(eid, value, " (was: {})".format(was) if mode == "ideas" or len(was) < 300 else " (its old words stay in the file)")]
     under = text.splitlines()[kept["at"] + 1:kept["at"] + 2] if kept["at"] is not None else []
     if mode == "ideas" and kept["shape"] == "field" and under and under[0][:1].isspace() and under[0].strip():
         out.append("the lines under the old STATUS were kept: look whether they still fit")

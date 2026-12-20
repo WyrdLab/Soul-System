@@ -225,7 +225,8 @@ def bad_superseded(found):
     bad, form = [], []
     for e in found:
         st = e.get("status_full") or ""
-        st = re.split(r";\s*before:", st)[0]   # what the line said before note.py changed it
+        # what the line said before note.py changed it: up to the next part mark, which is checked
+        st = re.sub(r";\s*before:.*?(?=;\s*superseded in part:|$)", "", st, flags=re.I)
         if not SUPERSEDED_RE.search(st):
             continue
         if not FORM_RE.search(st):
