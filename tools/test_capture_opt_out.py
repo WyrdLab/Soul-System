@@ -17,7 +17,7 @@ are not rewritten to pass. The test fails if:
       "owner to ratify". The one allowed mention is /soul-resume's backward-compat
       unit (it contains "treated as accepted"), and that unit must not tell the
       session to write, add, remove or strip anything;
-  (b) /soul-handoff's cursor template has an `UNCONFIRMED:` field, or lacks the
+  (b) the handoff file tools/save.py writes has an UNCONFIRMED field, or lacks the
       `NEW ENTRIES:` field that replaced it;
   (c) /soul-capture, /soul-handoff or /soul-resume lacks the opt-out wording
       "say no to strike";
@@ -43,7 +43,9 @@ Run: python3 tools/test_capture_opt_out.py  (exit 0 = PASS)
 import glob
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _MARK = re.compile(r"unconfirmed\s*[—–\-,;:]*\s*owner\s+to\s+ratify", re.I)
@@ -105,17 +107,23 @@ def main():
             if _ASK_RATIFY.search(u):
                 fails.append(f"(d) {skill} asks for a ratify: {u[:110]}...")
 
-    # (b) the cursor template: the fenced block that starts "# Handoff cursor".
-    handoff = _read("skills/soul-handoff/SKILL.md")
-    m = re.search(r"```\n\s*# Handoff cursor.*?```", handoff, re.S)
-    if not m:
-        fails.append("(b) cursor template not found in skills/soul-handoff/SKILL.md")
-    else:
-        template = m.group(0)
-        if re.search(r"^\s*UNCONFIRMED:", template, re.M):
-            fails.append("(b) cursor template still has an `UNCONFIRMED:` field")
-        if not re.search(r"^\s*NEW ENTRIES:", template, re.M):
-            fails.append("(b) cursor template has no `NEW ENTRIES:` field")
+    # (b) the handoff file as tools/save.py writes it (the template lived in the skill
+    # until the one-step save): NEW ENTRIES is there, the old UNCONFIRMED field is not.
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, ".soul"))
+        with open(os.path.join(d, ".soul", "witness.md"), "w", encoding="utf-8") as f:
+            f.write("# Witness log\n\nID:          T-001\nWHAT:        x\n")
+        r = subprocess.run([sys.executable, os.path.join(_ROOT, "tools", "save.py"), d],
+                           input="NOW: a test.\n", capture_output=True, text=True, encoding="utf-8")
+        try:
+            with open(os.path.join(d, ".soul", "handoff.md"), encoding="utf-8") as f:
+                written = f.read()
+        except OSError:
+            written = ""
+    if not re.search(r"^NEW ENTRIES: T-001$", written, re.M):
+        fails.append("(b) the saved handoff does not list the new entry: " + (r.stderr or written)[:200])
+    if "UNCONFIRMED" in written:
+        fails.append("(b) the saved handoff has an UNCONFIRMED field")
 
     # (c) the opt-out wording, in each skill that names a new entry to the owner.
     for skill in _OPT_OUT_SKILLS:

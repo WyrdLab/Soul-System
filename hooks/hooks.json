@@ -28,6 +28,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook hooks/upkeep.py --start",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook tools/brief.py session-start",
+            "timeout": 20
           }
         ]
       },
@@ -38,6 +43,16 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook hooks/upkeep.py --compact",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook tools/brief.py session-start",
+            "timeout": 20
           }
         ]
       }
@@ -77,6 +92,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook tools/init-status.py prompt-hook",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/tools/py.sh\" --hook tools/promises.py prompt-hook",
+            "timeout": 10
           }
         ]
       }
