@@ -1459,6 +1459,7 @@ def notes_only(tmp, env):
     write(os.path.join(vault, "projects", "proj", "project.md"), "---\nname: proj\n---\n")
     write(os.path.join(tmp, "config", "soul", "vault"), vault + "\n")
     everything = {"SessionStart vault.py session-start", "SessionStart upkeep.py --start",
+                  "SessionStart brief.py session-start",
                   "SessionStart upkeep.py --compact", "PreToolUse secret-guard.py",
                   "Stop pre-completion-verify.py", "Stop upkeep.py", "SessionStart codex.py",
                   "PreToolUse codex.py", "armed"}
