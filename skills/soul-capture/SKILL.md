@@ -34,9 +34,14 @@ a story a rule "deserves".
   NOTE
   ```
 
-- **A promise**, something the owner asked to keep true from now on: `.soul/promises.md`, with
-  `sh <root>/tools/py.sh tools/promises.py add . "<their words>"`. That list is its home: do not
-  copy it into `CLAUDE.md` or ask to.
+- **A promise**, something the owner asked to keep true from now on: `.soul/promises.md`, in
+  their exact words. That list is its home: do not copy it into `CLAUDE.md` or ask to.
+
+  ```
+  sh <root>/tools/py.sh tools/promises.py add . <<'WORDS'
+  Keep the middle clear, a big tree goes there later.
+  WORDS
+  ```
 
 - **Finding**, a lesson about Soul itself: only when the owner types `finding`. Follow
   [details.md](details.md), *Mode finding*.

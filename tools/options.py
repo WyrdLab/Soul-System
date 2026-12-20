@@ -14,8 +14,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import brief  # noqa: E402
-import save  # noqa: E402
+import record  # noqa: E402
 
 LINES = 40  # of one tool's answer
 NEWEST = 8  # of a long list: the newest are the likeliest next
@@ -38,7 +37,7 @@ def trim(text):
 def tool(project, name, *args):
     """A tool's answer. None: it had nothing to read (exit 2 is every status tool's word for it)."""
     try:
-        r = subprocess.run([sys.executable, os.path.join(brief.ROOT, "tools", name), *args],
+        r = subprocess.run([sys.executable, os.path.join(record.ROOT, "tools", name), *args],
                            cwd=project, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", stdin=subprocess.DEVNULL, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -55,7 +54,7 @@ def tool(project, name, *args):
 
 def stage(project):
     for rel in ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md", "AGENTS.md"):
-        m = re.search(r"(?m)^\*\*Stage:.*(?:\n(?!\s*$|#).*)*", brief.text_of(os.path.join(project, rel)))
+        m = re.search(r"(?m)^\*\*Stage:.*(?:\n(?!\s*$|#).*)*", record.text_of(os.path.join(project, rel)))
         if m:
             return m[0]
     return None
@@ -64,24 +63,23 @@ def stage(project):
 def source_repo(project):
     """The Soul System's own repo: the only place a mining backlog can be acted on."""
     return (all(os.path.isfile(os.path.join(project, p)) for p in ("operations/CLAUDE.md", "SYSTEM-VERSION.md"))
-            and '"name": "soul-system"' in brief.text_of(os.path.join(project, ".claude-plugin", "plugin.json")))
+            and '"name": "soul-system"' in record.text_of(os.path.join(project, ".claude-plugin", "plugin.json")))
 
 
 def gather(project):
-    up = brief.load("hooks/upkeep.py")
-    cursor, _ = up.cursor_of(project)
-    lead = os.path.dirname(os.path.dirname(cursor))
-    plan = brief.store(lead, "plan.md")
+    up = record.load("hooks/upkeep.py")
+    cursor, _, lead = record.handoff_of(project)
+    plan = record.plan_of(lead)
     outside = up.upkeep_answer(project, "plan")
     jobs = [("PLAN (show this block as it is)", "plan-status.py", (lead, "--summary")) if plan else None,
             ("PLAN, what it flags", "plan-status.py", (lead,)) if plan else None,
-            ("IDEAS", "ideas-status.py", (project,)) if brief.store(project, "ideas.md") else None,
-            ("RECORD ENTRIES STILL OPEN", "witness-status.py", (project,)) if brief.store(project, "witness.md") else None,
+            ("IDEAS", "ideas-status.py", (project,)) if record.store(project, "ideas.md") else None,
+            ("RECORD ENTRIES STILL OPEN", "witness-status.py", (project,)) if record.store(project, "witness.md") else None,
             ("UPSTREAM NOTES NOT MINED", "upstream-status.py", ()) if source_repo(project) else None]
     jobs = [j for j in jobs if j]
     with ThreadPoolExecutor(5) as pool:
         said = list(pool.map(lambda j: tool(project, j[1], *j[2]), jobs))
-    out = [("WAITING FOR THE OWNER", save.old_field(brief.text_of(cursor), "OWED"))]
+    out = [("WAITING FOR THE OWNER", "" if record.steps_out(cursor) else record.part(record.text_of(cursor), "OWED"))]
     out += [(j[0], s) for j, s in zip(jobs, said)]
     if not plan and outside and outside != "off":
         out.append(("PLAN", "kept outside Soul at {} (not read here)".format(outside)))
@@ -95,10 +93,18 @@ def main(argv):
     if len(argv) > 1 or argv[:1] == ["-h"]:
         print(__doc__, file=sys.stderr)
         return 2
-    parts = gather(os.path.abspath(argv[0] if argv else "."))
+    try:
+        home = record.home(argv[0] if argv else ".")
+        parts = gather(home) if home else []
+    except record.Refuse as e:
+        print("options.py: {}".format(e.args[1]), file=sys.stderr)
+        return e.args[0]
     print("\n\n".join("== {}\n{}".format(*p) for p in parts) or "Nothing is recorded yet: ask the owner what they want next.")
     return 0
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main(sys.argv[1:]))

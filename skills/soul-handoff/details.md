@@ -234,7 +234,10 @@ own record, as always.
    changes go in OPEN GATES. No `mind.md` yet and about 15+ witness entries in all: run
    `/soul-distill` the same way to draft the first one, which is always held for the
    user's yes.
-2. **Update `.soul/handoff.md` in place — one cursor, never appended to** (create
+2. **Since `tools/save.py`, SKILL.md step 2 writes this file;** the template and the in-place
+   edits below are the older layout, kept for their reasons and for reading old files. What
+   the command carries over unasked it prints as "not checked again": check each, or save
+   without it. **Update `.soul/handoff.md` in place — one cursor, never appended to** (create
    `.soul/` if missing). Edit only the fields that changed (the Edit tool); rewrite the
    whole file with Write only when most of it changes or there is no cursor yet. Either
    way the result is one current cursor: a stale line is replaced or removed, never

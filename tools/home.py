@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brief  # noqa: E402
-import save  # noqa: E402
+import record  # noqa: E402
 
 STORY = 40  # newest record entries shown
 PAGE = """<!doctype html>
@@ -55,12 +55,7 @@ def clean(s):
 
 
 def items(text):
-    """A field as a list: its bullets, else (older files) its lines marked [read], else one."""
-    if re.search(r"(?m)^\s*(?:[-*]|\d+\.)\s", text):
-        parts = re.split(r"(?m)^\s*(?:[-*]|\d+\.)\s+", text)
-    else:
-        parts = re.split(r"(?<=\])\s*\n", text)
-    return [c for c in (clean(p) for p in parts) if c]
+    return [c for c in map(clean, record.items(text)) if c]
 
 
 def lst(rows, empty):
@@ -73,15 +68,12 @@ def section(title, inner, cls=""):
     return '<section{}><h2>{}</h2>{}</section>'.format(' class="{}"'.format(cls) if cls else "", esc(title), inner)
 
 
-def story(path):
+def story(project):
     """[(date, id, text)] newest first."""
-    out = []
-    for b in re.split(r"(?m)^(?=ID:\s)", brief.text_of(path) if path else "")[1:]:
-        what = re.search(r"(?ms)^WHAT:\s*(.*?)(?=^\S|\Z)", b)
-        day = re.search(r"(?m)^WHEN:\s*(\d{4}-\d\d-\d\d)", b)
-        if what:
-            out.append((day[1] if day else "", b.split("\n", 1)[0][3:].strip(), clean(what[1])))
-    return out[::-1]
+    path = record.store(project, "witness.md")
+    found = record.load("tools/witness-status.py").entries(record.text_of(path)) if path else []
+    return [((re.match(r"\d{4}-\d\d-\d\d", e["when"] or "") or [""])[0], e["id"],
+             clean(e["what_full"] or e["what"] or "")) for e in found[::-1]]
 
 
 def first_sentences(text, room=230):
@@ -98,9 +90,8 @@ def build(project):
     f = brief.gather(project)
     hand = f["handoff"]
     base = os.path.realpath(project)
-    get = lambda k: save.old_field(hand, k)
-    now = get("NOW") or save.old_field(hand, "WHERE WE ARE")
-    nxt = get("NEXT") or save.old_field(hand, "NEXT STEP")
+    get = lambda k: record.part(hand, k)
+    now, nxt = get("NOW"), get("NEXT")
     owed = items(get("OWED"))
     body = [section("Waiting for you" if owed else "Nothing is waiting for you",
                     lst([esc(x) for x in owed], "The last session left no open question."), "you" if owed else "")]
@@ -120,7 +111,7 @@ def build(project):
     if f["plan"]:
         body.append(section("In the plan now", lst([esc(re.sub(r"^\S+\s+(Doing|Todo|Blocked)\s+", r"\1: ", p)) for p in f["plan"]], "")))
     rows = []
-    tale = story(brief.store(base, "witness.md"))
+    tale = story(base)
     for day, eid, text in tale[:STORY]:
         a, b = first_sentences(text)
         rows.append("<small>{} \u00b7 {}</small><br>{}{}".format(
@@ -138,15 +129,22 @@ def build(project):
 
 
 def write(project):
+    """Never where git would pick it up: the page holds the record's words."""
+    if not record.private(project, "soul-home.html"):
+        raise record.Refuse(1, "git does not ignore .ai/soul-home.html here, and the page holds private notes")
     path = os.path.join(project, ".ai", "soul-home.html")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
-        f.write(build(project))
-    os.replace(path + ".tmp", path)
+    record.write(path, build(project))
     return path
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        import winutf8
+        winutf8.ensure()
     if len(sys.argv) > 2 or sys.argv[1:2] == ["-h"]:
         sys.exit(__doc__.split("\n\n")[1])
-    print(write(os.path.abspath(sys.argv[1] if sys.argv[1:] else ".")))
+    try:
+        print(write(record.need_home(sys.argv[1] if sys.argv[1:] else ".")))
+    except record.Refuse as e:
+        print("home.py: nothing written. {}".format(e.args[1]), file=sys.stderr)
+        sys.exit(e.args[0])

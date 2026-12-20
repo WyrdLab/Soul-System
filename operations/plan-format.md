@@ -97,7 +97,7 @@ A section may be empty. Next is in order: the first item is the one to do next.
 
 `/soul-handoff` updates the plan before it writes the cursor: status words, new
 follow-ups with their source, finished items out, replaced decisions marked. The
-cursor carries a `PLAN:` pointer to the file for as long as it exists.
+next session's start page (`tools/brief.py`) finds the file by itself and shows what is in hand.
 
 - **Done items leave the file** at the handoff that finishes them, once a witness
   entry records the result. There is no Done section: the witness log is the
@@ -140,7 +140,7 @@ about a plan. It takes three forms:
   never in an automatic refresh or a headless run.
 - **`plan: off`:** this project keeps no plan. No offer.
 - **`plan: <path or link>`:** the plan lives outside Soul (a `ROADMAP.md`, a tracker
-  link). The cursor's `PLAN:` points there. Soul never edits it, `plan-status.py`
+  link). The start page says where. Soul never edits it, `plan-status.py`
   cannot read it, and `/soul-next` cannot build its lists from it: it says where the
   plan is instead.
 
@@ -206,8 +206,7 @@ named three cases and not this one, and a literal reading would write the plan a
    The plan holds accepted work, so it is not final until they say yes. A **no**:
    delete the draft `plan.md` (an unaccepted plan left on disk would be read as
    accepted work), then ask once whether to record `plan: off`.
-5. **Keep it:** from the handoff that carries the accepted plan on, the cursor holds
-   `PLAN:` and each `/soul-handoff` keeps the plan current.
+5. **Keep it:** each `/soul-handoff` keeps the accepted plan current.
 
 ## Reading it
 

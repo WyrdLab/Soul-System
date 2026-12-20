@@ -16,37 +16,16 @@ import datetime
 import os
 import re
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import brief  # noqa: E402
+import record  # noqa: E402
+from record import Refuse  # noqa: E402
 
 TYPES = ("Result", "Milestone", "Outside", "Decision", "Finding", "Problem", "Concern", "Work")
 HIGHLIGHT = TYPES[:3]
 FIELDS = ("WHERE", "WHAT", "TYPE", "FILES", "MATTERS", "CONSEQUENCE", "STATUS")
 HEADLINE = 150
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
-
-
-class Refuse(Exception):
-    """(exit code, what to say)."""
-
-
-def raw(path):
-    with open(path, encoding="utf-8", newline="") as f:
-        return f.read()
-
-
-def code_of(project, texts):
-    for t in texts:
-        found = re.findall(r"(?m)^(?:ID:\s+|#{2,4} |\s*- \*\*)([A-Z][A-Z0-9_-]*?)-I?\d+\b", t)
-        if found:
-            return found[-1]
-    for t in texts:
-        m = re.search(r"\bIDs:? ([A-Z][A-Z0-9_-]*?)-I?\d+", t)
-        if m:
-            return m[1]
-    return None
 
 
 def fields(text):
@@ -110,50 +89,22 @@ def _field_style(store):
     return bool(starts) and starts[-1].startswith("ID:")
 
 
-class Lock:
-    """One writer at a time. A lock older than a minute is a crashed writer's."""
-
-    def __init__(self, path):
-        self.path = path + ".lock"
-
-    def __enter__(self):
-        for _ in range(100):
-            try:
-                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-                return self
-            except FileExistsError:
-                try:
-                    if time.time() - os.path.getmtime(self.path) > 60:
-                        os.remove(self.path)
-                        continue
-                except OSError:
-                    pass
-                time.sleep(0.1)
-        raise Refuse(1, "another session is writing this file; try again")
-
-    def __exit__(self, *_):
-        try:
-            os.remove(self.path)
-        except OSError:
-            pass
-
-
 def add(project, mode, text, code=None):
     name = {"idea": "ideas.md", "witness": "witness.md"}[mode]
     other = {"idea": "witness.md", "witness": "ideas.md"}[mode]
-    path, beside = brief.store(project, name), brief.store(project, other)
+    path, beside = record.store(project, name), record.store(project, other)
     if os.path.dirname(path or beside or "") == project and not (
             beside or path.endswith("witness.md")) and not re.search(
-            r"(?m)^(?:ID:\s+|- \*\*|#{2,4} )[A-Z][A-Z0-9_-]*-I\d+", raw(path)):
+            r"(?m)^(?:ID:\s+|- \*\*|#{2,4} )[A-Z][A-Z0-9_-]*-I\d+", record.exact(path)):
         path = None  # a root ideas.md with no Soul ids may be the owner's own file
     if not path and not beside:
         raise Refuse(3, "this project has no Soul record here; see skills/soul-capture/details.md, "
                         "Where it writes")
     if not path:
         path = os.path.join(os.path.dirname(beside), name)
-    with Lock(path):
-        mine = raw(path) if os.path.exists(path) else ""
-        code = code_of(project, [mine, raw(beside) if beside else ""]) or code
+    with record.lock(path):
+        mine = record.exact(path)
+        code = record.code_of([mine, record.exact(beside) if beside else ""]) or code
         if not code:
             raise Refuse(3, "no short code yet: ask the owner for one, suggesting one from the "
                             "folder name (never SOUL), and pass --code")
@@ -172,10 +123,8 @@ def add(project, mode, text, code=None):
             eol = "\r\n" if "\r\n" in mine else "\n"
             gap = "" if mine.endswith(("\n\n", "\r\n\r\n")) else eol if mine.endswith("\n") else eol * 2
             new = mine + (gap + entry.replace("\n", eol) if eol == "\r\n" else gap + entry)
-        with open(path + ".tmp", "w", encoding="utf-8", newline="") as f:
-            f.write(new)
-        os.replace(path + ".tmp", path)
-        if not raw(path).startswith(mine) or eid not in raw(path)[len(mine):]:
+        record.write(path, new)
+        if not record.exact(path).startswith(mine) or eid not in record.exact(path)[len(mine):]:
             raise Refuse(1, "{} did not read back; look at {}".format(eid, path))
     return eid, os.path.relpath(path, project).replace(os.sep, "/"), entry
 
@@ -192,13 +141,17 @@ def main(argv):
     if not argv or argv[-1] not in ("idea", "witness") or len(argv) > 2:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    project = os.path.abspath(argv[0] if len(argv) == 2 else ".")
+    here = os.path.abspath(argv[0] if len(argv) == 2 else ".")
     try:
+        project = record.need_home(here)
+        if os.path.realpath(project) != os.path.realpath(here) and record.vault().main_project(here) != project:
+            # the owner's rule: a capture from a subfolder is offered first, not written
+            raise Refuse(3, "the record is in {}; add it there on the owner's yes".format(project))
         eid, where, entry = add(project, argv[-1], sys.stdin.read(), code)
     except Refuse as e:
         print("note.py: nothing written. {}".format(e.args[1]), file=sys.stderr)
         return e.args[0]
-    except (OSError, UnicodeDecodeError) as e:
+    except OSError as e:
         print("note.py: nothing written. {}".format(e), file=sys.stderr)
         return 1
     print("Added {} to {}\n\n{}".format(eid, where, entry), end="")
@@ -206,4 +159,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        import winutf8
+        winutf8.ensure()
     sys.exit(main(sys.argv[1:]))

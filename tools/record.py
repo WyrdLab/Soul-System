@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Where a project's record is, and how Soul's tools read and write it without losing a line.
+
+Used by promises.py, brief.py, save.py, note.py, options.py and home.py; it has no command of
+its own. Each function answers a defect a fresh review reproduced on 2026-12-20, before any of
+this was released: a save from a subfolder made a second record there, two sessions writing at
+once lost one of them, private notes in .ai/ were staged by `git add -A`, and older handoff
+files were read as holding nothing.
+"""
+import contextlib
+import importlib.util
+import os
+import re
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_loaded = {}
+
+
+class Refuse(Exception):
+    """Refuse(exit code, what to say): nothing was written."""
+
+
+def load(rel):
+    if rel not in _loaded:
+        spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", rel), os.path.join(ROOT, rel))
+        _loaded[rel] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_loaded[rel])
+    return _loaded[rel]
+
+
+def vault():
+    return load("tools/vault.py")
+
+
+# ---------------------------------------------------------------- finding the record
+
+def has_record(folder):
+    soul = os.path.join(folder, ".soul")
+    return (any(os.path.isfile(os.path.join(soul, n)) for n in
+                ("witness.md", "ideas.md", "settings.md", "init.md", "handoff.md", "promises.md"))
+            or os.path.isfile(os.path.join(folder, "witness.md")))
+
+
+def home(folder):
+    """The project folder that holds the record for work done in `folder`: the folder itself,
+    else the top of its repo, else the main checkout of a linked worktree whose record git
+    ignores. None when there is no Soul here."""
+    folder = os.path.abspath(folder)
+    soul = os.path.join(folder, ".soul")
+    if vault().is_link(soul) and not os.path.isdir(soul):
+        raise Refuse(1, "the .soul link is broken: its folder is missing. /soul-init says how to repair it")
+    tries = [folder]
+    top = vault()._git(folder, "rev-parse", "--show-toplevel")
+    if top:
+        tries.append(os.path.abspath(top))
+    tries += [m for m in map(vault().main_project, list(tries)) if m]
+    for t in tries:
+        if has_record(t):
+            return t
+    return folder if load("hooks/pre-completion-verify.py")._is_soul_project(folder) else None
+
+
+def need_home(folder):
+    found = home(folder)
+    if not found:
+        raise Refuse(3, "this project has no Soul record here")
+    return found
+
+
+def store(project, name):
+    for p in (os.path.join(project, ".soul", name), os.path.join(project, name)):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def plan_of(project):
+    """Soul's own plan.md, beside witness.md; any other plan.md is the project's."""
+    w = store(project, "witness.md")
+    folder = os.path.dirname(w) if w else os.path.join(project, ".soul")
+    p = os.path.join(folder, "plan.md")
+    return p if os.path.isfile(p) else None
+
+
+def handoff_of(project):
+    """(path, the name to show, the project that keeps it): the lead repo's when one is named."""
+    path, shown = load("hooks/upkeep.py").cursor_of(project)
+    keeper = os.path.dirname(os.path.dirname(path))
+    if not os.path.isdir(keeper):
+        raise Refuse(1, "the lead repo named in .soul/settings.md is not there: {}".format(keeper))
+    return path, shown, keeper
+
+
+# ---------------------------------------------------------------- reading
+
+def text_of(path):
+    """A file's text for showing; '' when it is missing or unreadable."""
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def steps_out(path):
+    """True when the file itself is a link. The .soul folder may be one (the vault); a file in
+    it that points elsewhere could bring any file on the computer into a session."""
+    return os.path.islink(path)
+
+
+def exact(path):
+    """A file's text for changing: its own line endings, and never a guess at its bytes."""
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+    except UnicodeDecodeError:
+        raise Refuse(1, "{} is not UTF-8 text; save it as UTF-8 first".format(path))
+    except OSError as e:
+        raise Refuse(1, "{} cannot be read ({})".format(path, e.strerror))
+
+
+def eol_of(text):
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def code_of(texts):
+    """The project's short code, from its newest entry, else from a header's example."""
+    for t in texts:
+        found = re.findall(r"(?m)^(?:ID:\s+|#{2,4} |\s*- \*\*)([A-Z][A-Z0-9_-]*?)-I?\d{3,}\b", t)
+        if found:
+            return found[-1]
+    for t in texts:
+        m = re.search(r"\bIDs:? ([A-Z][A-Z0-9_-]*?)-I?\d{3,}", t)
+        if m:
+            return m[1]
+    return None
+
+
+def ids_of(project):
+    """{'witness': [ids in file order], 'ideas': [...]}: this project's own entries only."""
+    texts = {n: text_of(store(project, n + ".md") or "") for n in ("witness", "ideas")}
+    code = code_of([texts["witness"], texts["ideas"]])
+    out = {}
+    for name, mark in (("witness", "-"), ("ideas", "-I")):
+        out[name] = re.findall(r"(?m)^(?:ID:\s+|#{{2,4}} |\s*- \*\*)({}{}\d+)\b".format(
+            re.escape(code), mark), texts[name]) if code else []
+    return out
+
+
+# ---------------------------------------------------------------- the handoff file's parts
+
+FIELDS = ("NOW", "NEXT", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
+_MINE = FIELDS + ("NEW ENTRIES", "RECORD UP TO")
+_OLD = ("NEXT-SESSION FOCUS", "WHERE WE ARE", "LIVE AL", "OPEN GATES", "NEXT STEPS", "NEXT STEP",
+        "NEW ENTRIES", "SUGGESTED ROLES / SKILLS", "UNCONFIRMED", "POINTERS", "RUNNING", "PLAN",
+        "WATCH OUT", "DETAILS", "OWED", "NEXT", "NOW")
+ALIAS = {"NOW": ("WHERE WE ARE",), "NEXT": ("NEXT STEP", "NEXT STEPS"), "OWED": ("OPEN GATES",)}
+_TAG = r"(?P<tag>(?:[ \t]*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)"
+_NEW_HEAD = re.compile(r"(?P<name>{}){}:[ \t]*(?P<rest>.*)$".format("|".join(_MINE), _TAG))
+_OLD_HEAD = re.compile(r"(?P<sign>#{{1,4}}[ \t]+|\*\*)?(?P<name>{}){}[ \t]*(?P<end>:\*\*|\*\*:?|:)?[ \t]*(?P<rest>.*)$"
+                       .format("|".join(map(re.escape, _OLD)), _TAG), re.I)
+# Headings the old layout let a session add ("HELD BY THE OWNER:"). Two words or more: one word
+# in capitals and a colon ("API:", "TODO:") is far more often a line of the part it is in.
+_LOOSE = re.compile(r"(?P<name>[A-Z][A-Z/-]+(?: [A-Z/&-]+)+){}:[ \t]*(?P<rest>.*)$".format(_TAG))
+_ANY_HASH = re.compile(r"#{2,4}[ \t]+(?P<name>[^\n]+?)[ \t:]*$")
+
+
+def _head(line, mine, first):
+    """(name, tag, rest) when the line opens a part."""
+    if mine:
+        m = _NEW_HEAD.match(line)
+        return (m["name"], m["tag"].strip(), m["rest"]) if m else None
+    m = _OLD_HEAD.match(line)
+    if m:
+        name, styled = m["name"], bool(m["sign"])
+        if (m["end"] or (styled and not m["rest"].strip())) and (
+                styled or name.isupper() or (" " in name and m["end"])):
+            return name.upper(), m["tag"].strip(), m["rest"]
+    m = _LOOSE.match(line)
+    if m:
+        return m["name"], m["tag"].strip(), m["rest"]
+    m = None if first else _ANY_HASH.match(line)
+    return (m["name"].strip("* "), "", "") if m else None
+
+
+def parts(text):
+    """[(name, tag, body)] of a handoff file, in order. Text above the first heading, the title
+    aside, comes as the part ''. Nothing in the file is left out of some part."""
+    mine = bool(re.search(r"(?m)^RECORD UP TO", text))
+    out, name, tag, body = [], "", "", []
+    for i, line in enumerate(text.replace("\r\n", "\n").split("\n")):
+        if not out and not name and not body and line.startswith("# "):
+            continue
+        h = _head(line, mine, i == 0)
+        if h:
+            out.append((name, tag, "\n".join(body).strip()))
+            name, tag, body = h[0], h[1], [h[2]]
+        else:
+            body.append(line)
+    out.append((name, tag, "\n".join(body).strip()))
+    return [p for p in out if p[0] or p[2]]
+
+
+def is_empty(body):
+    return re.fullmatch(r"(?i)(?:none|nothing(?: owed)?|n/a|-)?[.]?(?:\s*\[\w+\])?", body.strip()) is not None
+
+
+def part(text, name):
+    """What the file says for one of FIELDS, in either layout; '' when it says nothing."""
+    names = (name,) + ALIAS.get(name, ())
+    return "\n".join(b for n, _, b in parts(text) if n in names and not is_empty(b))
+
+
+def items(body):
+    """A part as a list: its top-level bullets, else its lines marked [read], else the whole."""
+    if re.search(r"(?m)^\s*(?:[-*]|\d+[.)]|\(\d+\))\s", body):
+        depth = min(len(m) for m in re.findall(r"(?m)^([ \t]*)(?:[-*]|\d+[.)]|\(\d+\))\s", body))
+        got = re.split(r"(?m)^[ \t]{%d}(?:[-*]|\d+[.)]|\(\d+\))\s+" % depth, body)
+    else:
+        got = re.split(r"(?<=\])\s*\n", body)
+    return [re.sub(r"\s+", " ", g).strip() for g in got if g.strip()]
+
+
+# ---------------------------------------------------------------- writing
+
+@contextlib.contextmanager
+def lock(path):
+    """One writer at a time. A lock older than a minute is a crashed writer's."""
+    name = path + ".lock"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for _ in range(100):
+        try:
+            os.close(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):  # Windows answers the second while one closes
+            try:
+                if time.time() - os.path.getmtime(name) > 60:
+                    os.remove(name)
+                    continue
+            except OSError:
+                pass
+            time.sleep(0.1)
+    else:
+        raise Refuse(1, "another session is writing {}; try again".format(os.path.basename(path)))
+    try:
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(name)
+
+
+def write(path, text):
+    """Replace a file whole, through a name no other writer uses."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".soul-", suffix=".tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        if os.path.exists(path):
+            os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        else:
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(tmp, 0o666 & ~mask)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+
+
+def private(project, name):
+    """True when git will not pick up .ai/<name>: no repo, ignored already, or ignored now
+    through .git/info/exclude (never the project's own .gitignore)."""
+    v = vault()
+    if not v._git(project, "rev-parse", "--git-dir"):
+        return True
+    rel = ".ai/" + name
+    ignored = lambda: v._git(project, "check-ignore", rel)
+    if not ignored():
+        os.makedirs(os.path.join(project, ".ai"), exist_ok=True)
+        v._add_exclude(project, v.exclude_line(project, ".ai/"))
+    return bool(ignored())

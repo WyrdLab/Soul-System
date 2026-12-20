@@ -50,6 +50,11 @@ class Case(unittest.TestCase):
         with open(os.path.join(self.d, rel), encoding="utf-8") as f:
             return f.read()
 
+    def before(self):
+        """Every replaced handoff file, joined."""
+        folder = os.path.join(self.d, ".ai", "handoff-before")
+        return "".join(self.get(os.path.join(".ai", "handoff-before", n)) for n in sorted(os.listdir(folder)))
+
     def hook(self, tool, mode, **data):
         r = run(tool, mode, stdin=json.dumps(dict({"cwd": self.d}, **data)))
         self.assertEqual((r.returncode, r.stderr), (0, ""))
@@ -60,9 +65,81 @@ class Case(unittest.TestCase):
         return out and out["hookSpecificOutput"]["additionalContext"]
 
 
+    def git(self, *a, d=None, **env):
+        return subprocess.run(["git", "-C", d or self.d, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                               "-c", "core.hooksPath=/dev/null", *a], check=True, capture_output=True, text=True,
+                              env=dict(os.environ, **env)).stdout
+
+
 class Promises(Case):
+    def test_exact_words_and_a_near_match(self):
+        for words in ("Keep the price under $500 `date` \\n", "Never delete the logs on staging", "Never delete the logs"):
+            self.assertEqual(run("promises.py", "add", self.d, stdin=words).returncode, 0)
+            self.assertIn('"{}"'.format(words), self.get(".soul/promises.md"))
+
+    def test_a_hand_edited_file_keeps_every_line(self):
+        hand = ("\ufeff- first, after a byte-order mark\n1. numbered\n\n### my notes\nkeep this note\n\n- last\n  wrapped\n\n"
+                "## Let go\n- old one\n  wrapped reason\n")
+        self.put(".soul/promises.md", hand)
+        run("promises.py", "add", self.d, stdin="new one")
+        run("promises.py", "drop", self.d, "2", stdin="over")
+        text = self.get(".soul/promises.md")
+        for line in hand.splitlines():
+            if line and "numbered" not in line:
+                self.assertIn(line + "\n", text)
+        self.assertEqual(run("promises.py", "list", self.d).stdout.count("\n"), 3)
+        self.assertIn('- numbered Ended ', text)
+
+    def test_an_unreadable_list_is_said_and_never_replaced(self):
+        p = os.path.join(self.d, ".soul", "promises.md")
+        with open(p, "wb") as f:
+            f.write(b"- caf\xe9\n")
+        self.assertEqual(run("promises.py", "add", self.d, stdin="new").returncode, 1)
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), b"- caf\xe9\n")
+        self.assertIn("could not be read", self.beside())
+
+    def test_a_link_out_of_the_record_is_not_read(self):
+        with tempfile.TemporaryDirectory() as other:
+            secret = os.path.join(other, "x.md")
+            with open(secret, "w") as f:
+                f.write("- NOW: private words\n")
+            for name in ("promises.md", "handoff.md"):
+                os.symlink(secret, os.path.join(self.d, ".soul", name))
+            self.assertNotIn("private words", self.beside())
+            out = json.dumps(self.hook("brief.py", "session-start", source="startup"))
+            self.assertNotIn("private words", out)
+            self.assertEqual(run("save.py", self.d, stdin="NOW: x").returncode, 1)
+
+    def test_one_record_from_a_subfolder_and_a_worktree(self):
+        self.put(".gitignore", ".soul/\n")
+        self.put("CLAUDE.md", "uses /soul-resume\n")
+        self.put("src/a.py", "")
+        self.git("init", "-q"); self.git("add", "-A"); self.git("commit", "-qm", "x")
+        sub = os.path.join(self.d, "src")
+        self.assertEqual(run("promises.py", "add", stdin=TREE, cwd=sub).returncode, 0)
+        self.assertEqual(run("save.py", ".", stdin="NOW: x", cwd=sub).returncode, 0)
+        self.assertEqual(os.listdir(sub), ["a.py"])
+        self.assertIn(TREE, self.beside())
+        with tempfile.TemporaryDirectory() as w:
+            wt = os.path.join(w, "wt")
+            self.git("worktree", "add", "-q", wt)
+            out = self.hook("promises.py", "prompt-hook", prompt="hi", cwd=wt)
+            self.assertIn(TREE, json.dumps(out))
+            self.assertEqual(run("promises.py", "add", wt, stdin="No blue.").returncode, 0)
+            self.assertIn("No blue.", self.get(".soul/promises.md"))
+
+    def test_many_sessions_at_once_lose_nothing(self):
+        ps = [subprocess.Popen([sys.executable, os.path.join(TOOLS, "promises.py"), "add", self.d], stdin=subprocess.PIPE,
+                               stdout=subprocess.DEVNULL, text=True) for _ in range(8)]
+        for i, p in enumerate(ps):
+            p.stdin.write("promise {}\n".format(i)); p.stdin.close()
+        self.assertEqual([p.wait() for p in ps], [0] * 8)
+        self.assertEqual(run("promises.py", "list", self.d).stdout.count("\n"), 8)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.d, ".soul"))), ["promises.md", "witness.md"])
+
     def test_shown_beside_a_request_with_the_order(self):
-        run("promises.py", "add", self.d, TREE)
+        run("promises.py", "add", self.d, stdin=TREE)
         text = self.beside()
         self.assertIn(TREE, text)
         self.assertLess(text.index("Before you change anything"), text.index("change nothing yet"))
@@ -74,7 +151,7 @@ class Promises(Case):
         self.assertNotIn("Before you change anything", text)
 
     def test_silent_where_it_must_be(self):
-        run("promises.py", "add", self.d, TREE)
+        run("promises.py", "add", self.d, stdin=TREE)
         self.assertIsNone(self.beside("/soul-next"))
         self.assertIsNone(self.beside("<task-notification>done</task-notification>"))
         self.assertIsNone(self.beside("  "))
@@ -92,20 +169,21 @@ class Promises(Case):
         self.assertEqual(run("promises.py", "list", self.d).stdout, "1. never blue in the beds\n2. fenced\n")
 
     def test_let_go_leaves_the_list_and_stays_in_the_file(self):
-        run("promises.py", "add", self.d, TREE)
-        run("promises.py", "add", self.d, "No blue flowers.")
-        self.assertEqual(run("promises.py", "drop", self.d, "1", "forget the tree").returncode, 0)
+        run("promises.py", "add", self.d, stdin=TREE)
+        run("promises.py", "add", self.d, stdin="No blue flowers.")
+        self.assertEqual(run("promises.py", "drop", self.d, "1", stdin="forget the tree").returncode, 0)
         self.assertEqual(run("promises.py", "list", self.d).stdout.count("\n"), 1)
-        run("promises.py", "add", self.d, "Lamps beside paths.")  # a later write keeps it
+        run("promises.py", "add", self.d, stdin="Lamps beside paths.")  # a later write keeps it
         self.assertIn("forget the tree", self.get(".soul/promises.md"))
         self.assertNotIn(TREE, self.beside())
 
     def test_refusals_change_nothing(self):
-        run("promises.py", "add", self.d, TREE)
+        run("promises.py", "add", self.d, stdin=TREE)
         before = self.get(".soul/promises.md")
-        for args in (("drop", self.d, "2", "x"), ("drop", self.d, "1", " "), ("add", self.d, '""'), ("drop", self.d, "one", "x")):
-            self.assertEqual(run("promises.py", *args).returncode, 1, args)
-        self.assertEqual(run("promises.py", "add", self.d, TREE.upper()).stdout, "already on the list\n")
+        for args, words, code in ((("drop", self.d, "2"), "x", 1), (("drop", self.d, "1"), " ", 1), (("add", self.d), '""', 1),
+                                  (("drop", self.d, "one"), "x", 2), (("add", self.d, "words as an argument"), "", 2)):
+            self.assertEqual(run("promises.py", *args, stdin=words).returncode, code, args)
+        self.assertIn("already on the list", run("promises.py", "add", self.d, stdin=TREE.upper()).stdout)
         self.assertEqual(self.get(".soul/promises.md"), before)
 
     def test_a_very_long_list_says_what_it_left_out(self):
@@ -145,11 +223,11 @@ class Brief(Case):
     def test_missing_files_and_later_commits(self):
         git = lambda *a: subprocess.run(["git", "-C", self.d, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
                                          "-c", "core.hooksPath=/dev/null", *a], check=True, capture_output=True)
-        self.put(".soul/handoff.md", "# Handoff \u2014 2020-01-01 10:00\nNOW: see `gone.py`, `.soul/witness.md` and `*.md`\n")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2020-01-01 10:00\nNOW: see `src/gone.py`, `bare.py`, `.soul/witness.md` and `*.md`\n")
         git("init", "-q"); git("add", "-A"); git("commit", "-qm", "later work")
         self.put("new.txt", "x")
         text = self.text()
-        self.assertIn("not found: gone.py\n", text)
+        self.assertIn("not found: src/gone.py\n", text)
         self.assertIn("later work", text)
         self.assertIn("Uncommitted: 1 file ", text)
 
@@ -161,7 +239,124 @@ class Brief(Case):
         self.assertIn("cut here", text)
 
 
+    def test_commit_times_in_one_clock_and_an_honest_count(self):
+        self.git("init", "-q"); self.git("add", "-A")
+        at = lambda when, what: self.git("commit", "-q", "--allow-empty", "-m", what, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when)
+        at("2026-12-19T14:00:00 +0000", "an hour before")
+        at("2026-12-19T07:30:00 -0800", "half an hour after")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-19 10:00\nNOW: x\n")
+        out = subprocess.run([sys.executable, os.path.join(TOOLS, "brief.py"), self.d], capture_output=True, text=True,
+                             env=dict(os.environ, TZ="America/New_York")).stdout
+        self.assertIn("half an hour after", out)
+        self.assertNotIn("an hour before", out)
+        for i in range(40):
+            at("2026-12-19T20:00:00 +0000", "later {}".format(i))
+        self.assertIn("handoff was written (41):", self.text())
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-19\nNOW: x\n")
+        self.assertIn("handoff's day or later (42)", self.text())
+
+    def test_a_slow_git_leaves_no_lock(self):
+        with tempfile.TemporaryDirectory() as b:  # a git that takes the lock a real `git status` takes
+            p = os.path.join(b, "git")
+            with open(p, "w") as f:
+                f.write('#!/bin/sh\ncase " $* " in *" status "*) case " $* " in *" --no-optional-locks "*) ;; '
+                        '*) touch "{}/LOCK";; esac; exec sleep 30;; esac\nexit 1\n'.format(b))
+            os.chmod(p, 0o755)
+            self.put(".git/HEAD", "x")
+            r = run("brief.py", "session-start", stdin=json.dumps({"cwd": self.d, "source": "startup"}),
+                    env={"PATH": b + os.pathsep + os.environ["PATH"]})
+            self.assertIn("uncommitted files are unknown", r.stdout)
+            self.assertFalse(os.path.exists(os.path.join(b, "LOCK")))
+
+    def test_plan_in_hand_and_a_plan_kept_outside(self):
+        self.put(".soul/settings.md", "plan: docs/ROADMAP.md\n")
+        self.assertIn("kept outside Soul: docs/ROADMAP.md", self.text())
+        self.put(".soul/plan.md", "# Plan\nUpdated: 2026-12-20\n\n## Now\n\n- [PL01] Build the bridge \u2014 Doing \u00b7 after: \u2014 \u00b7 source: T-001\n")
+        self.assertIn("PL01", self.text())
+
+    def test_only_open_entries_are_counted(self):
+        self.put(".soul/witness.md", "# W\n" + entry(1) + entry(2, status="Closed") + entry(3, status="open: later"))
+        self.assertIn("(2 still open", self.text())
+
+
 class Save(Case):
+    def test_what_a_new_list_drops_is_printed(self):
+        self.save("NOW: x\nOWED:\n- which colour\n- refund Mrs Hill\nWATCH OUT: the pump is loud\n")
+        r = self.save("NOW: y\nOWED:\n- which colour\n- how tall is the wall?\n")
+        self.assertIn("refund Mrs Hill", r.stdout)
+        self.assertNotIn("which colour", r.stdout)
+        self.assertIn("the pump is loud", self.get(".soul/handoff.md"))
+        self.assertIn("refund Mrs Hill", run("save.py", "--check", self.d).stdout + self.before())
+        self.assertIn("how tall is the wall?", run("save.py", "--check", self.d).stdout)
+
+    def test_every_older_way_of_writing_what_is_owed(self):
+        for head in ("OPEN GATES [read]:", "## OPEN GATES\n", "**OPEN GATES:**", "Open gates:", "## Open gates (2)\n", "OWED:"):
+            self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\n{} None of the 12 invoices is sent\nNEXT STEP: x\n".format(head))
+            self.save("NOW: one.\n")
+            self.assertIn("OWED: None of the 12 invoices is sent\n", self.get(".soul/handoff.md"), head)
+
+    def test_a_capital_word_does_not_cut_a_list(self):
+        self.save("NOW: x\nOWED:\n- one\nAPI: the key is missing\nTODO: two\n- three\n")
+        self.save("NOW: y\n")
+        for want in ("- one", "API: the key is missing", "TODO: two", "- three"):
+            self.assertIn(want, self.get(".soul/handoff.md"))
+
+    def test_private_notes_stay_out_of_git(self):
+        self.put(".gitignore", ".soul/handoff.md\n")
+        self.git("init", "-q")
+        self.save("NOW: x\n"); self.save("NOW: y\n")
+        self.git("add", "-A")
+        self.assertEqual(sorted(self.git("diff", "--cached", "--name-only").split()), [".gitignore", ".soul/witness.md"])
+        self.assertEqual(self.get(".gitignore"), ".soul/handoff.md\n")
+
+    def test_new_entries_after_an_old_file_and_an_empty_record(self):
+        self.put(".soul/ideas.md", "# Ideas\n" + "".join("\n## T-I{:03d} \u2014 x\nSTATUS:    Raw\n".format(i) for i in range(1, 13)))
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-20\nNEW ENTRIES: T-001\nPOINTERS:\n  - ideas: T-I002, T-I005\n")
+        self.assertNotIn("Added", self.save("NOW: x\n").stdout)
+        self.put(".soul/witness.md", "# W\n"); self.put(".soul/ideas.md", "# I\n"); self.put(".soul/handoff.md", "")
+        self.save("NOW: x\n")
+        self.put(".soul/witness.md", "# W\n\n## UTF-8 notes\n" + entry(1))
+        self.assertIn("Added T-001 ", self.save("NOW: x\n").stdout)
+        self.put(".soul/ideas.md", "# I\n\n## T-I001 \u2014 x\nSTATUS:    Raw\n")
+        self.assertIn("Added T-I001 ", self.save("NOW: x\n").stdout)
+
+    def test_two_repos_one_lead(self):
+        self.put("inner/.soul/witness.md", "# W\n" + entry(1).replace("T-", "IN-"))
+        self.put("inner/.soul/settings.md", "lead: ..\n")
+        inner = os.path.join(self.d, "inner")
+        self.save("NOW: lead.\n")
+        run("save.py", inner, stdin="NOW: inner.\n")
+        self.assertFalse(os.path.exists(os.path.join(inner, ".soul", "handoff.md")))
+        self.put(".soul/witness.md", "# W\n" + entry(1) + entry(2))
+        self.put("inner/.soul/witness.md", "# W\n" + (entry(1) + entry(2)).replace("T-", "IN-"))
+        self.assertIn("Added T-002 ", self.save("NOW: lead.\n").stdout)
+        self.assertIn("Added IN-002 ", run("save.py", inner, stdin="NOW: inner.\n").stdout)
+        self.put("inner/.soul/settings.md", "lead: ../gone\n")
+        self.assertEqual(run("save.py", inner, stdin="NOW: x\n").returncode, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "gone")))
+
+    def test_the_projects_own_plan_is_left_alone(self):
+        self.put("plan.md", "my holiday plan\n")
+        self.assertNotIn("plan", run("save.py", "--check", self.d).stdout.lower())
+        self.put(".soul/plan.md", "# Plan\n")
+        self.assertIn(".soul/plan.md", run("save.py", "--check", self.d).stdout)
+        self.put(".soul/settings.md", "plan: off\n")
+        self.assertNotIn("plan", run("save.py", "--check", self.d).stdout.lower())
+
+    def test_two_saves_at_once_both_finish(self):
+        self.save("NOW: first.\nOWED: the old question\n")
+        ps = [subprocess.Popen([sys.executable, os.path.join(TOOLS, "save.py"), self.d], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(4)]
+        for i, p in enumerate(ps):
+            p.stdin.write("NOW: s{0}.\nOWED: question {0}\n".format(i)); p.stdin.close()
+        said = "".join(p.stdout.read() for p in ps)
+        self.assertEqual([p.wait() for p in ps], [0] * 4, said)
+        for p in ps:
+            p.stdout.close()
+        kept = self.get(".soul/handoff.md")
+        for i in range(4):  # in the file, or named as gone to the session that replaced it
+            self.assertTrue("question {}".format(i) in kept or "- question {}".format(i) in said, i)
+
     def save(self, notes):
         return run("save.py", self.d, stdin=notes)
 
@@ -176,7 +371,7 @@ class Save(Case):
         self.assertIn("NEW ENTRIES: T-002\n", self.get(".soul/handoff.md"))
         self.save("NOW: again.\n")
         self.assertIn("NEW ENTRIES: none\n", self.get(".soul/handoff.md"))
-        self.assertIn("NOW: later.", self.get(".ai/handoff-before.md"))
+        self.assertIn("NOW: later.", self.before())
 
     def test_keeps_what_is_owed_until_told(self):
         self.save("NOW: one.\nOWED: the owner picks a colour\nRUNNING:\n- a render, log x\n- a test\n")
@@ -200,10 +395,10 @@ class Save(Case):
         self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nNEXT STEP:   x\nLIVE AL: none open\n"
                  "HELD BY THE OWNER (do not act):\n  - the colour question\nRUNNING: none\nAFTER THAT: none\n")
         r = self.save("NOW: one.\n")
-        self.assertIn("not carried over: HELD BY THE OWNER. ", r.stdout)
+        self.assertIn("not carried over: HELD BY THE OWNER: - the colour question", r.stdout)
         self.assertNotIn("not carried", self.save("NOW: one.\nOWED: the colour question\n").stdout)
-        self.assertIn("the colour question", self.get(".ai/handoff-before.md"))
-        self.assertIn("HELD BY THE OWNER", self.get(".ai/handoff-before.md"))
+        self.assertIn("the colour question", self.before())
+        self.assertIn("HELD BY THE OWNER", self.before())
 
     def test_refuses_and_leaves_the_old_file(self):
         self.save("NOW: good.\n")
@@ -228,7 +423,7 @@ class Home(Case):
         return self.get(".ai/soul-home.html")
 
     def test_shows_what_waits_and_what_is_kept(self):
-        run("promises.py", "add", self.d, TREE)
+        run("promises.py", "add", self.d, stdin=TREE)
         r = run("save.py", self.d, stdin="NOW: one.\nNEXT: plant it\nOWED:\n- which colour?\n- how tall?\n")
         self.assertIn("soul-home.html", r.stdout)
         page = self.get(".ai/soul-home.html")
@@ -255,6 +450,11 @@ class Home(Case):
         self.assertNotIn("<script>alert", page)
         self.assertNotIn("<img", page)
         self.assertEqual(page.count("&lt;script&gt;alert"), 4)
+
+    def test_plan_dates_and_ids_cannot_run_as_code_either(self):
+        self.put(".soul/plan.md", "# Plan\nUpdated: 2026-12-20\n\n## Now\n\n- [PL01] <img src=x> \u2014 Doing \u00b7 after: \u2014 \u00b7 source: <img src=y>\n")
+        self.put(".soul/witness.md", "# W\n" + entry(1).replace("WHEN:        2026-12-20", "WHEN:        <img src=z>"))
+        self.assertNotIn("<img", self.page())
 
 
 class Note(Case):

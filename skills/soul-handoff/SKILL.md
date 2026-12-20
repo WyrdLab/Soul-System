@@ -30,8 +30,10 @@ not yours to do.
    NOTES
    ```
 
-   Only `NOW` is required. `OWED` and `RUNNING` carry over when left out, so write `none` when
-   they are over. `DETAILS:` takes paths worth opening. Write a claim only if you checked it in
+   Only `NOW` is required. `OWED`, `RUNNING` and `WATCH OUT` carry over when left out. When you
+   write one, it replaces the whole old list: include every line that still holds, and write
+   `none` when it is over. The command prints each line that went; save again if one still holds.
+   `DETAILS:` takes paths worth opening. Write a claim only if you checked it in
    this session; otherwise say it is unchecked. Give the command that shows a number, not the
    number, when it will change by itself. Keep the owner's own words for a topic they named, and
    what the words pointed at.

@@ -225,9 +225,15 @@ def _carry_note(cwd, source):
     them (tools/brief.py, tools/promises.py). Codex gets the promises at the start only:
     this adapter has no hook at each request. After a compaction, the promises alone. Never
     raises: the contract context must still go out."""
-    out = []
-    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(cwd))),
-                      ("promises.py", lambda m: m.beside_request(cwd).replace("this message", "a request"))):
+    out, home = [], cwd
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import record
+        home = record.home(cwd) or cwd
+    except Exception:
+        pass
+    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(home))),
+                      ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
         try:
             spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)
             mod = importlib.util.module_from_spec(spec)

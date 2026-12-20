@@ -49,7 +49,7 @@ caught it, SOUL-163/164) — under these limits:
 - **Say so in one short line** in the reply that appended it, e.g. *"☀  Added
   THERMAL-231 to witness.md — say no to strike it."* No question; silence keeps it.
   The `☀  ` mark starts a line about something the Soul did on its own
-  (`/soul-handoff` step 5); an entry the user typed carries none.
+  (`/soul-handoff` step 3); an entry the user typed carries none.
   `/soul-handoff` lists it again in the cursor's `NEW ENTRIES`.
 - **On the user's no, the entry stays and is marked declined** — the record is
   append-only, corrected forward:
@@ -69,7 +69,7 @@ way: a held draft has nowhere durable to wait, so at session end "hold" meant
 than held (SOUL-202). A wrong entry costs a correction; a lost one cannot be
 recovered. The one-line mention is what keeps the veto real: every entry the model
 adds is named in chat — in the reply that adds it, and again through the cursor's
-`NEW ENTRIES` (`/soul-handoff` step 5, `/soul-resume` step 3). Finding mode is never covered by this — graduation always
+`NEW ENTRIES` (`/soul-handoff` step 3, and the next session's start page). Finding mode is never covered by this — graduation always
 waits for the user.
 
 ## Where it writes (target — read this first)
@@ -322,7 +322,7 @@ proves nothing; check all three files below. Decide once, here:
 - **In any other project that uses Soul** (*Where it writes* checks this first; one that
   does not gets no file): apply the entry test first — **name the file in the
   Soul System that would change**, exactly as `/soul-handoff` step 1b spells it out
-  (`../soul-handoff/SKILL.md`: the files that count, and its two cautions). This
+  (`../soul-handoff/details.md`: the files that count, and its two cautions). This
   branch routes to the same store, so it uses the same test.
 
   - **You can name one:** run steps 1–3 to draft the finding, then **STOP at step

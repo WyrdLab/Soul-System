@@ -56,7 +56,7 @@ Mind is still held for the user's yes (step 8).
    - **The user asks:** run it now. Step 8's grading still applies; the user is
      there, so show the held changes at once.
    - **By itself:** at the growth signal, checked when the handoff cursor refreshes
-     (`/soul-handoff`, step 1c), at most once a calendar day — a session cannot see
+     (`../soul-handoff/details.md`, step 1c), at most once a calendar day — a session cannot see
      the one before it, so the date is the test. It already ran today if the `Last
      distilled` stamp is today, or `.ai/distill/` holds a `mind-held-<today>.md` or a
      `mind-declined-<today>.md`: skip it then. No question first; the notice comes
@@ -342,7 +342,7 @@ Mind is still held for the user's yes (step 8).
      Then one line to the user: *"☀  Mind refreshed: <what changed> — say no to undo"*.
      Tracked in this repo, it says what is left to do: *"☀  Mind refreshed: <what
      changed> — commit it with your work, or say no to undo"* (`☀  ` marks a line about
-     something the Soul did on its own: `/soul-handoff` step 5; a distill the user asked
+     something the Soul did on its own: `/soul-handoff` step 3; a distill the user asked
      for carries no mark). The first such line in a project that has no `upkeep:` answer
      adds "to turn this off: /soul-init revisit upkeep".
    - **The undo, on a no,** takes out this refresh and keeps every edit made since:
