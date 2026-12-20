@@ -89,6 +89,9 @@ class Promises(Case):
                 self.assertIn(line + "\n", text)
         self.assertEqual(run("promises.py", "list", self.d).stdout.count("\n"), 3)
         self.assertIn('- numbered Ended ', text)
+        run("promises.py", "drop", self.d, "2", stdin="over too")  # the wrapped one goes whole
+        self.assertIn("- last wrapped Ended ", self.get(".soul/promises.md"))
+        self.assertNotIn("\n  wrapped\n", self.get(".soul/promises.md"))
 
     def test_an_unreadable_list_is_said_and_never_replaced(self):
         p = os.path.join(self.d, ".soul", "promises.md")
@@ -308,6 +311,8 @@ class Save(Case):
         self.git("add", "-A")
         self.assertEqual(sorted(self.git("diff", "--cached", "--name-only").split()), [".gitignore", ".soul/witness.md"])
         self.assertEqual(self.get(".gitignore"), ".soul/handoff.md\n")
+        self.assertIn("NOW: x", self.before())
+        self.assertTrue(os.path.exists(os.path.join(self.d, ".ai", "soul-home.html")))
 
     def test_new_entries_after_an_old_file_and_an_empty_record(self):
         self.put(".soul/ideas.md", "# Ideas\n" + "".join("\n## T-I{:03d} \u2014 x\nSTATUS:    Raw\n".format(i) for i in range(1, 13)))
