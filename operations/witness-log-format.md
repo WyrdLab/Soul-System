@@ -84,6 +84,9 @@ FILES:        [optional, any entry. Paths of files the entry produced, comma-sep
 MATTERS:      [Result, Milestone and Outside entries only. One plain sentence for an
                outside reader: who gains, and what they can now do. Ends with its
                source in parentheses, or the whole value is `unknown`.]
+RESTS ON:     [optional. What the entry holds only as long as: an entry id, or a few
+               words. When that is replaced or let go, tools/note.py and
+               tools/promises.py list this entry as open again (SOUL-I114)]
 CONSEQUENCE:  [damage before named / cost of correction / or: unresolved]
 STATUS:       [Open / Resolved / Escalated to Council / Declined by the owner <date> /
                Superseded by <id> — a later decision replaced this whole entry /

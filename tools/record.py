@@ -320,6 +320,56 @@ def items(body):
     return [re.sub(r"\s+", " ", g).strip() for g in got if g.strip()]
 
 
+# ---------------------------------------------------------------- what rests on what
+
+ENTRY_ID = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[A-Z]?\d+"
+
+
+def _rests(project):
+    """[(name, what it rests on, its first words)] for each standing entry and promise that says."""
+    out = []
+    text = text_of(store(project, "witness.md") or "")
+    standing = {e["id"]: e for e in load("tools/witness-status.py").entries(text)
+                if not re.match(r"(?i)superseded by|declined", e["status_full"] or "")}
+    eid = None
+    for line in text.splitlines():
+        m = re.match(r"(?:ID:\s+|#{1,6}\s+)(" + ENTRY_ID + r")(?![\w-])", line)
+        eid = m[1] if m else eid
+        m = re.match(r"(?:- \*\*)?RESTS ON:(?:\*\*)?\s*(.+)", line)
+        if m and eid in standing:
+            out.append((eid, m[1], standing[eid]["what_full"]))
+    try:
+        for n, p in enumerate(load("tools/promises.py").read(project), 1):
+            m = re.search(r"(?i)\brests on: (.+)$", p)
+            if m:
+                out.append(("promise {}".format(n), m[1], p))
+    except Refuse:
+        pass  # the prompt hook says the list cannot be read
+    return out
+
+
+def resting(project, gone):
+    """Lines naming what rested on `gone`, an entry's id or a promise's words, and what rested
+    on those in turn. The owner, on the park: "as you throw away some requirement then others
+    allow things to be revisited" (SOUL-I114)."""
+    words = lambda t: set(re.findall(r"\w{4,}", t.lower()))
+    def on(what, target):
+        if re.fullmatch(ENTRY_ID, target):
+            return re.search(r"(?<![\w-])" + re.escape(target) + r"(?!\d)", what)
+        said = words(re.sub(ENTRY_ID, "", what))
+        return len(said) > 1 and len(said & words(target)) >= 0.7 * len(said)
+    links, found, look = _rests(project), [], [gone]
+    while look:
+        target = look.pop(0)
+        for name, what, said in links:
+            if name not in found and name != gone and on(what, target):
+                found.append(name)
+                look.append(name if re.fullmatch(ENTRY_ID, name) else said)
+    said = {name: s for name, _, s in links}
+    return ["rested on it, so each may be open again. Tell the owner and recommend; change none of them "
+            "unasked:"] + ["  {}  {}".format(n, re.sub(r"\s+", " ", said[n])[:140]) for n in found] if found else []
+
+
 # ---------------------------------------------------------------- writing
 
 TMP = ".soul-{}.tmp"  # every file written beside the record for a moment has this name
