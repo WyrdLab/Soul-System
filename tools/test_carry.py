@@ -327,5 +327,35 @@ class Note(Case):
             self.assertEqual(text.count("## T-I00{} ".format(i + 1)), 1)
 
 
+class Options(Case):
+    def options(self, d=None):
+        r = run("options.py", d or self.d)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        return r.stdout
+
+    def test_gathers_every_source(self):
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: x\nOWED: which colour?\n")
+        self.put(".soul/ideas.md", "# Ideas\n\n## T-I001 \u2014 A pump\nSTATUS:    Raw\n")
+        self.put("CLAUDE.md", "# P\n\n**Stage: pre-release** since 2026-12-01\nNext stage when: a user asks\n\nother\n")
+        text = self.options()
+        for want in ("which colour?", "A pump", "T-001", "a user asks"):
+            self.assertIn(want, text)
+        self.assertNotIn("other", text)
+        self.assertNotIn("UPSTREAM", text)
+        self.assertNotIn("could not be read", text)
+
+    def test_long_lists_keep_the_newest_and_the_maturing(self):
+        self.put(".soul/ideas.md", "# Ideas\n" + "".join("\n## T-I{:03d} \u2014 idea{}\nSTATUS:    {}\n".format(
+            i, i, "Maturing" if i == 2 else "Raw") for i in range(1, 31)))
+        text = self.options()
+        for want in ("idea30", "idea23", "idea2\n", "21 older"):
+            self.assertIn(want, text)
+        self.assertNotIn("idea22", text)
+
+    def test_nothing_recorded(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("Nothing is recorded yet", self.options(d))
+
+
 if __name__ == "__main__":
     unittest.main()
