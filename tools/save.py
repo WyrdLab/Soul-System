@@ -69,6 +69,20 @@ def old_field(text, field):
     return ""
 
 
+# Headings the old layout had whose content is elsewhere now: the date, the plan, the record.
+_REPLACED = {"WHERE WE ARE", "NEXT STEP", "NEW ENTRIES", "RECORD UP TO", "PLAN", "OPEN GATES",
+             "LIVE AL", "UNCONFIRMED", "SUGGESTED ROLES / SKILLS"}
+
+
+def left_behind(text):
+    """Headings of the file being replaced that hold something this file has no place for."""
+    out = []
+    for m in re.finditer(r"(?ms)^([A-Z][A-Z /-]{2,}?)(?: \([^\n]*\))?:[ \t]*(.*?)(?=^[A-Z][A-Z /-]{2,}(?::| \()|\Z)", text):
+        if m[1] not in FIELDS and m[1] not in _REPLACED and not re.match(r"(?i)\s*(none\b|\Z)", m[2]):
+            out.append(m[1])
+    return out
+
+
 def ids(path):
     return re.findall(r"(?m)^(?:ID:\s+|## )([A-Z][A-Z0-9-]*-[A-Z]?\d+)\b", brief.text_of(path)) if path else []
 
@@ -167,9 +181,12 @@ def main(argv):
     except ValueError as e:
         print("save.py: nothing written. {}".format(e), file=sys.stderr)
         return 1
-    if old:
-        os.makedirs(os.path.join(project, ".ai"), exist_ok=True)
-        with open(os.path.join(project, ".ai", "handoff-before.md"), "w", encoding="utf-8", newline="\n") as f:
+    before = os.path.join(project, ".ai", "handoff-before.md")
+    if old and not (left_behind(brief.text_of(before)) and not left_behind(old)
+                    and brief.written(old) and brief.written(old)[:10] == datetime.date.today().isoformat()):
+        # the second save of a day must not replace the copy whose sections it was told to carry
+        os.makedirs(os.path.dirname(before), exist_ok=True)
+        with open(before, "w", encoding="utf-8", newline="\n") as f:
             f.write(old)
     os.makedirs(os.path.dirname(cursor), exist_ok=True)
     with open(cursor + ".tmp", "w", encoding="utf-8", newline="\n") as f:
@@ -178,6 +195,10 @@ def main(argv):
     print("saved {} ({} lines)".format(shown, n))
     for k in kept:
         print("kept {} from the last one: say `{}: none` if it is over".format(k, k))
+    lost = left_behind(old)
+    if lost:
+        print("not carried over: {}. Save again with what still holds, under OWED or DETAILS "
+              "(the last file is .ai/handoff-before.md)".format(", ".join(lost)))
     gone = brief.missing(os.path.dirname(os.path.dirname(cursor)), text)
     if gone:
         print("named but not found: " + ", ".join(gone))

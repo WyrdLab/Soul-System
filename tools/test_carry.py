@@ -196,6 +196,15 @@ class Save(Case):
         self.assertNotIn("RUNNING", text)
         self.assertIn("NEW ENTRIES: none", text)
 
+    def test_names_what_it_has_no_place_for(self):
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nNEXT STEP:   x\nLIVE AL: none open\n"
+                 "HELD BY THE OWNER (do not act):\n  - the colour question\nRUNNING: none\nAFTER THAT: none\n")
+        r = self.save("NOW: one.\n")
+        self.assertIn("not carried over: HELD BY THE OWNER. ", r.stdout)
+        self.assertNotIn("not carried", self.save("NOW: one.\nOWED: the colour question\n").stdout)
+        self.assertIn("the colour question", self.get(".ai/handoff-before.md"))
+        self.assertIn("HELD BY THE OWNER", self.get(".ai/handoff-before.md"))
+
     def test_refuses_and_leaves_the_old_file(self):
         self.save("NOW: good.\n")
         before = self.get(".soul/handoff.md")
