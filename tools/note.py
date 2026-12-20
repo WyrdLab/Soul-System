@@ -75,6 +75,8 @@ def idea_entry(eid, text, store):
     title, rest = lines[0].strip(), "\n".join(lines[1:]).strip()
     if not title:
         raise Refuse(1, "give the idea: its first line is the title")
+    if re.search(r"(?m)^\s*(?:```|~~~)", text):
+        raise Refuse(1, "leave out ``` fences: an open one hides the entries after it")
     if _field_style(store):
         out = "```\nID:        {}\nSTATUS:    Raw\nIDEA:      {}\n".format(eid, title)
         return out + (re.sub(r"(?m)^(?=.)", " " * 11, rest) + "\n" if rest else "") + "```\n"
@@ -102,22 +104,24 @@ def add(project, mode, text, code=None):
                         "Where it writes")
     if not path:
         path = os.path.join(os.path.dirname(beside), name)
+    path = os.path.realpath(path)  # a store that is itself a link: the real file gets the entry
+    name = {"idea": "ideas", "witness": "witness"}[mode]
     with record.lock(path):
         mine = record.exact(path)
-        code = record.code_of([mine, record.exact(beside) if beside else ""]) or code
-        if not code:
+        mark = "-I" if mode == "idea" else "-"
+        start = record.prefix_of(name, mine, record.exact(beside) if beside else "") or (code and code + mark)
+        if not start:
             raise Refuse(3, "no short code yet: ask the owner for one, suggesting one from the "
                             "folder name (never SOUL), and pass --code")
-        mark = "-I" if mode == "idea" else "-"
         # any mention counts, so a struck or moved id is never reused; the header's examples do not
         said = re.sub(r"(?m)^#.*\bIDs:? .*$", "", mine)
-        used = [int(n) for n in re.findall(r"\b{}{}(\d+)\b".format(re.escape(code), mark), said)]
-        eid = "{}{}{:03d}".format(code, mark, max(used, default=0) + 1)
+        used = [int(n) for n in re.findall(r"\b{}(\d+)\b".format(re.escape(start)), said)]
+        eid = "{}{:03d}".format(start, max(used, default=0) + 1)
         entry = witness_entry(eid, text) if mode == "witness" else idea_entry(eid, text, mine)
         if not mine:
-            mine = "# {} \u2014 {} \u00b7 IDs {}{}001, {}{}002, \u2026\n".format(
+            mine = "# {} \u2014 {} \u00b7 IDs {}001, {}002, \u2026\n".format(
                 "Ideas" if mode == "idea" else "Witness log",
-                os.path.basename(os.path.realpath(project)), code, mark, code, mark)
+                os.path.basename(os.path.realpath(project)), start, start)
             new = mine + "\n" + entry
         else:
             eol = "\r\n" if "\r\n" in mine else "\n"
@@ -126,7 +130,8 @@ def add(project, mode, text, code=None):
         record.write(path, new)
         if not record.exact(path).startswith(mine) or eid not in record.exact(path)[len(mine):]:
             raise Refuse(1, "{} did not read back; look at {}".format(eid, path))
-    return eid, os.path.relpath(path, project).replace(os.sep, "/"), entry
+    inside = os.path.relpath(path, os.path.realpath(project)).replace(os.sep, "/")
+    return eid, inside if not inside.startswith("..") else ".soul/" + os.path.basename(path), entry
 
 
 def main(argv):
@@ -146,7 +151,8 @@ def main(argv):
         project = record.need_home(here)
         if os.path.realpath(project) != os.path.realpath(here) and record.vault().main_project(here) != project:
             # the owner's rule: a capture from a subfolder is offered first, not written
-            raise Refuse(3, "the record is in {}; add it there on the owner's yes".format(project))
+            raise Refuse(1, "the record is in {}. Tell the owner in one line what you would keep, and "
+                            "add it there on their yes".format(project))
         eid, where, entry = add(project, argv[-1], sys.stdin.read(), code)
     except Refuse as e:
         print("note.py: nothing written. {}".format(e.args[1]), file=sys.stderr)

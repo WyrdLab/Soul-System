@@ -14,9 +14,9 @@ The notes are these headings, each optional but the first; anything else is refu
     WATCH OUT:  what a newcomer would get wrong and no file says
     DETAILS:    paths worth opening, one line each
 
-Code adds the clock's date and the entries added since the last save. ASK, OWED, RUNNING and
-WATCH OUT stay from the old file when the notes leave them out; when the notes replace them, every
-line that went is printed, so nothing owed disappears unsaid. It refuses a file over 150 lines,
+Code adds the clock's date and the entries added since the last save. Every part
+but NOW and NEXT stays from the old file when the notes leave it out. Each line of the old file
+that is not in the new one is printed, so nothing owed disappears unsaid. It refuses a file over 150 lines,
 keeps the last five files it replaced in .ai/handoff-before/, remakes the owner's page
 (tools/home.py), and syncs the vault when there is one.
 
@@ -34,13 +34,13 @@ import brief  # noqa: E402
 import record  # noqa: E402
 from record import FIELDS, Refuse  # noqa: E402
 
-CARRIED = ("ASK", "OWED", "RUNNING", "WATCH OUT")
+CARRIED = ("ASK", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
 MAX_LINES = 150
 KEEP = 5  # replaced files
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
-# Parts of an older file whose content is kept elsewhere now: the plan, the record, NOW, NEXT.
-_MOVED = {"NOW", "NEXT", "WHERE WE ARE", "NEXT STEP", "NEXT STEPS", "OPEN GATES", "NEW ENTRIES",
-          "RECORD UP TO", "PLAN", "LIVE AL", "UNCONFIRMED", "SUGGESTED ROLES / SKILLS"}
+# Written anew each time, or found by code: the old text of these goes without a word.
+_SILENT = {"NOW", "WHERE WE ARE", "NEW ENTRIES", "RECORD UP TO", "PLAN", "UNCONFIRMED"}
+ROOM = 8000  # characters of left-out text printed; the rest is named by its file
 
 
 def parse(text):
@@ -70,32 +70,40 @@ def _same(text):
 
 
 def merge(notes, old):
-    """(the notes with what carries over, [what to tell the AI]). Every line of the old file
-    that is neither carried nor kept elsewhere is named here."""
-    said = []
-    every = _same("\n".join(notes.values()))
-    for k in CARRIED:
-        was = record.part(old, k)
-        if not was:
-            continue
-        if k not in notes:
-            notes[k] = was
-            said.append("kept {} from the last save, not checked again. Save again without what is "
-                        "over:\n{}".format(k, "\n".join("  - " + brief.cut(i, 200) for i in record.items(was))))
-        elif not record.is_empty(notes[k]):
-            gone = [i for i in record.items(was) if _same(i) not in every]
-            if gone:
-                said.append("{} was replaced. These are no longer in it; save again with any that still "
-                            "hold:\n{}".format(k, "\n".join("  - " + brief.cut(i, 200) for i in gone)))
-    if record.part(old, "NEXT") and "NEXT" not in notes:
-        said.append("the last NEXT is gone: " + brief.cut(record.part(old, "NEXT"), 200))
+    """(the notes with what carries over, [what carried], [(part, line) of the old file that is
+    in no part of the new one])."""
+    kept, gone = [], []
+    given = dict(notes)
     for name, _, body in record.parts(old):
-        if name in _MOVED or name in CARRIED or record.is_empty(body) or _same(body) in every:
-            continue
-        if name == "DETAILS" and "DETAILS" in notes:
-            continue
-        said.append("not carried over: {}: {}".format(name or "text above the first heading", brief.cut(body, 200)))
-    return notes, said
+        field = next((k for k in CARRIED + ("NEXT",) if name == k or name in record.ALIAS.get(k, ())), None)
+        if field in CARRIED and field not in given and not record.is_empty(body):
+            notes[field] = notes[field] + "\n" + body if field in notes else body
+            kept += [(field, i) for i in record.items(body)]
+    there = {_same(i) for v in notes.values() for i in record.items(v) + v.split("\n")}
+    for name, _, body in record.parts(old):
+        if name not in _SILENT and not record.is_empty(body):
+            gone += [(name or "a line outside every heading", i) for i in record.items(body) if _same(i) not in there]
+    return notes, kept, gone
+
+
+def told(kept, gone, where):
+    """What the AI is told about the old file: nothing it held goes unsaid."""
+    out = []
+    if kept:
+        out.append("carried over, not checked again. Save again without what is over:")
+        out += ["  {}: {}".format(k, brief.cut(i, 200)) for k, i in kept]
+    if gone:
+        out.append("in the old file and not in this one. Save again with any that still holds:")
+        room = ROOM
+        for n, (k, i) in enumerate(gone):
+            room -= len(i)
+            if room < 0:
+                out.append("  ... and {} more: read {}".format(len(gone) - n, where or "the old file"))
+                break
+            out.append("  {}: {}".format(k, i))
+        else:
+            out.append("  (the old file: {})".format(where) if where else "")
+    return [o for o in out if o]
 
 
 def new_entries(project, old, repo):
@@ -106,7 +114,7 @@ def new_entries(project, old, repo):
         if name == "RECORD UP TO" and tag.strip("[]") == repo:
             marks = dict(re.findall(r"(witness|ideas) (\S+?)(?:,|$)", body))
             return [i for n in ("witness", "ideas") for i in
-                    (got[n][got[n].index(marks[n]) + 1:] if marks.get(n) in got[n] else
+                    (got[n][len(got[n]) - got[n][::-1].index(marks[n]):] if marks.get(n) in got[n] else
                      got[n] if n not in marks else [])]
     if not old.strip():
         return got["witness"] + got["ideas"]
@@ -127,7 +135,7 @@ def new_entries(project, old, repo):
 
 
 def build(project, notes, old, repo):
-    notes, said = merge(notes, old)
+    notes, kept, gone = merge(notes, old)
     lines = ["# Handoff \u2014 " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), ""]
     for k in FIELDS:
         if notes.get(k):
@@ -140,7 +148,7 @@ def build(project, notes, old, repo):
         "{} {}".format(n, last[n][-1]) for n in ("witness", "ideas") if last[n]) or "empty"))
     lines += ["RECORD UP TO{}: {}".format(" " + t if t else "", b) for n, t, b in record.parts(old)
               if n == "RECORD UP TO" and t.strip("[]") != repo]  # the other repos' places
-    return "\n".join(lines).rstrip() + "\n", said, new
+    return "\n".join(lines).rstrip() + "\n", kept, gone, new
 
 
 def check(project):
@@ -159,11 +167,10 @@ def check(project):
     if live:
         out.append("- Promises kept ({}): did this session hear a new one, or end one?".format(len(live)))
     old = record.text_of(cursor)
-    for k in CARRIED:
-        was = record.part(old, k)
-        if was:
+    for name, _, body in record.parts(old):
+        if name not in _SILENT | {"NEXT", "NEXT STEP", "NEXT STEPS"} and not record.is_empty(body):
             out.append("- {} now. Check each; write the ones that still hold:\n{}".format(
-                k, "\n".join("    - " + i for i in record.items(was))))
+                name or "Outside every heading", "\n".join("    - " + i for i in record.items(body))))
     return out
 
 
@@ -180,17 +187,16 @@ def sync(project):
 
 
 def keep_replaced(keeper, old):
-    """Put the replaced file in .ai/handoff-before/, where git does not pick it up."""
-    if not old.strip():
+    """Put the replaced file in .ai/handoff-before/, where git does not pick it up. Returns its
+    path, or None when there is nothing to keep or no place git ignores."""
+    if not old.strip() or not record.private(keeper, "handoff-before/x"):
         return None
-    if not record.private(keeper, "handoff-before/x"):
-        return "the replaced file was not kept: git does not ignore .ai/ here"
     folder = os.path.join(keeper, ".ai", "handoff-before")
-    record.write(os.path.join(folder, datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f.md")), old)
-    for name in sorted(os.listdir(folder))[:-KEEP]:
-        if re.fullmatch(r"\d{8}-\d{6}-\d{6}\.md", name):
-            os.remove(os.path.join(folder, name))
-    return None
+    name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f.md")
+    record.write(os.path.join(folder, name), old)
+    for n in sorted(n for n in os.listdir(folder) if re.fullmatch(r"\d{8}-\d{6}-\d{6}\.md", n))[:-KEEP]:
+        os.remove(os.path.join(folder, n))
+    return os.path.join(folder, name)
 
 
 def save(project, text):
@@ -202,19 +208,21 @@ def save(project, text):
     repo = "" if os.path.realpath(keeper) == os.path.realpath(project) else os.path.basename(os.path.realpath(project))
     with record.lock(cursor):
         old = record.exact(cursor)
-        body, said, new = build(project, notes, old, repo)
+        body, left, gone, new = build(project, notes, old, repo)
         n = len(body.splitlines())
         if n > MAX_LINES:
             raise Refuse(1, "{} lines; the most is {}. Move what happened into the record (witness.md) "
                             "and point at it".format(n, MAX_LINES))
-        kept = keep_replaced(keeper, old)
+        where = keep_replaced(keeper, old)
         record.write(cursor, body)
     out = ["saved {} ({} lines){}".format(shown if project == os.path.abspath(".") else cursor, n,
                                           "; it replaced the one of " + brief.written(old) if brief.written(old) else "")]
-    out += said + ([kept] if kept else [])
-    gone = brief.missing(keeper, body)
-    if gone:
-        out.append("named but not found: " + ", ".join(gone))
+    if old.strip() and not where:
+        out.append("the replaced file was not kept: git does not ignore .ai/ here")
+    out += told(left, gone, where)
+    lost = brief.missing(keeper, body)
+    if lost:
+        out.append("named but not found: " + ", ".join(lost))
     if new:
         out.append("tell the owner: \u2600  Added {} \u2014 say no to strike any.".format(", ".join(new)))
     try:

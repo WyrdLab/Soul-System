@@ -232,7 +232,7 @@ def _carry_note(cwd, source):
         home = record.home(cwd) or cwd
     except Exception:
         pass
-    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(home))),
+    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(home, cwd))),
                       ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
         try:
             spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)

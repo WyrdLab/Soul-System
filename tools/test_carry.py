@@ -130,7 +130,25 @@ class Promises(Case):
             out = self.hook("promises.py", "prompt-hook", prompt="hi", cwd=wt)
             self.assertIn(TREE, json.dumps(out))
             self.assertEqual(run("promises.py", "add", wt, stdin="No blue.").returncode, 0)
+            with open(os.path.join(wt, "new.txt"), "w") as f:
+                f.write("x")
+            out = json.dumps(self.hook("brief.py", "session-start", source="startup", cwd=wt))
+            self.assertIn("Uncommitted: 1 file on wt.", out)
             self.assertIn("No blue.", self.get(".soul/promises.md"))
+
+    def test_the_nearest_record_and_only_soul_s_own(self):
+        self.git("init", "-q")
+        self.put("app/.soul/witness.md", "# W\n" + entry(1)); self.put("app/src/a.py", "")
+        self.put("docs/witness.md", "## CASE-001 Mr Hill\nour own notes\n")
+        r = run("promises.py", "add", stdin=TREE, cwd=os.path.join(self.d, "app", "src"))
+        self.assertIn(os.path.join("app", ".soul", "promises.md"), r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.d, ".soul", "promises.md")))
+        run("promises.py", "add", stdin="two", cwd=os.path.join(self.d, "docs"))
+        self.assertIn("two", self.get(".soul/promises.md"))
+        with tempfile.TemporaryDirectory() as other:
+            with open(os.path.join(other, "witness.md"), "w") as f:
+                f.write("## CASE-001 Mr Hill\nour own notes\n")
+            self.assertEqual(run("note.py", other, "witness", stdin="WHAT: y.\nTYPE: Work\n").returncode, 3)
 
     def test_many_sessions_at_once_lose_nothing(self):
         ps = [subprocess.Popen([sys.executable, os.path.join(TOOLS, "promises.py"), "add", self.d], stdin=subprocess.PIPE,
@@ -298,6 +316,46 @@ class Save(Case):
             self.save("NOW: one.\n")
             self.assertIn("OWED: None of the 12 invoices is sent\n", self.get(".soul/handoff.md"), head)
 
+    def test_no_line_goes_unsaid(self):
+        long = "".join("- question {} {}\n".format(i, "word " * 20) for i in range(15))
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nabove every heading\nOPEN GATES (Bob must answer by Friday): which colour\n"
+                 "LIVE AL: the frame\nHELD BY THE OWNER:\n" + long + "## Open gates\n### Blocking\n- the pump\n## Odd\nodd text\n")
+        check = run("save.py", "--check", self.d).stdout
+        r = self.save("NOW: x\n")
+        for want in ("Bob must answer by Friday", "which colour", "Blocking", "the pump"):
+            self.assertIn(want, self.get(".soul/handoff.md"))
+            self.assertIn(want, check)
+        for want in ["above every heading", "the frame", "odd text", "handoff-before"] + ["question {} ".format(i) for i in range(15)]:
+            self.assertIn(want, r.stdout)
+        self.save("NOW: x\nOWED: merge PR 1\n")
+        self.assertIn("OWED: merge PR 1\n", self.save("NOW: x\nOWED: merge PR 12\n").stdout)
+
+    def test_a_line_added_by_hand_and_a_bracketed_line(self):
+        self.save("NOW: x\nOWED: see below\nNEXT (after the merge): refund Mrs Hill\nRUNNING [two]: a render\n")
+        self.save("NOW: y\n")
+        for want in ("NEXT (after the merge): refund Mrs Hill", "RUNNING [two]: a render"):
+            self.assertIn(want, self.get(".soul/handoff.md"))
+        with open(os.path.join(self.d, ".soul/handoff.md"), "a", encoding="utf-8") as f:
+            f.write("Owner note: ring Bob on Monday\n")
+        self.assertIn("ring Bob on Monday", run("save.py", "--check", self.d).stdout)
+        r = self.save("NOW: z\n")
+        self.assertIn("ring Bob on Monday", r.stdout)
+        self.assertNotIn("Added", r.stdout)
+
+    def test_a_killed_save_leaves_nothing_git_would_take(self):
+        self.put(".gitignore", ".soul/handoff.md\n")
+        self.git("init", "-q"); self.git("add", "-A"); self.git("commit", "-qm", "x")
+        code = ("import os,sys; sys.path.insert(0,{!r}); import record; os.replace=lambda *a: os._exit(9)\n"
+                "with record.lock({!r}): record.write({!r}, 'private words')").format(TOOLS, *[os.path.join(self.d, ".soul", "handoff.md")] * 2)
+        self.assertEqual(subprocess.run([sys.executable, "-c", code]).returncode, 9)
+        left = [n for n in os.listdir(os.path.join(self.d, ".soul")) if n.endswith(".tmp")]
+        self.assertEqual(len(left), 2)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        for n in left:  # a minute later
+            os.utime(os.path.join(self.d, ".soul", n), (1, 1))
+        self.assertEqual(self.save("NOW: x\n").returncode, 0)
+        self.assertEqual([n for n in os.listdir(os.path.join(self.d, ".soul")) if n.endswith(".tmp")], [])
+
     def test_a_capital_word_does_not_cut_a_list(self):
         self.save("NOW: x\nOWED:\n- one\nAPI: the key is missing\nTODO: two\n- three\n")
         self.save("NOW: y\n")
@@ -360,7 +418,7 @@ class Save(Case):
             p.stdout.close()
         kept = self.get(".soul/handoff.md")
         for i in range(4):  # in the file, or named as gone to the session that replaced it
-            self.assertTrue("question {}".format(i) in kept or "- question {}".format(i) in said, i)
+            self.assertTrue("question {}".format(i) in kept or "OWED: question {}".format(i) in said, i)
 
     def save(self, notes):
         return run("save.py", self.d, stdin=notes)
@@ -381,11 +439,11 @@ class Save(Case):
     def test_keeps_what_is_owed_until_told(self):
         self.save("NOW: one.\nOWED: the owner picks a colour\nRUNNING:\n- a render, log x\n- a test\n")
         r = self.save("NOW: two.\n")
-        self.assertIn("kept OWED", r.stdout)
+        self.assertIn("OWED: the owner picks a colour", r.stdout)
         for want in ("the owner picks a colour", "- a render, log x\n- a test"):
             self.assertIn(want, self.get(".soul/handoff.md"))
         self.save("NOW: three.\nOWED: none\nRUNNING: none\n")
-        self.assertNotIn("kept", self.save("NOW: four.\n").stdout)
+        self.assertNotIn("carried", self.save("NOW: four.\n").stdout)
 
     def test_carries_open_gates_from_the_old_layout(self):
         self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nOPEN GATES:  the flood height is unknown [read]\n"
@@ -400,8 +458,8 @@ class Save(Case):
         self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nNEXT STEP:   x\nLIVE AL: none open\n"
                  "HELD BY THE OWNER (do not act):\n  - the colour question\nRUNNING: none\nAFTER THAT: none\n")
         r = self.save("NOW: one.\n")
-        self.assertIn("not carried over: HELD BY THE OWNER: - the colour question", r.stdout)
-        self.assertNotIn("not carried", self.save("NOW: one.\nOWED: the colour question\n").stdout)
+        self.assertIn("HELD BY THE OWNER: the colour question", r.stdout)
+        self.assertNotIn("old file", self.save("NOW: one.\nOWED: the colour question\n").stdout)
         self.assertIn("the colour question", self.before())
         self.assertIn("HELD BY THE OWNER", self.before())
 
@@ -448,7 +506,7 @@ class Home(Case):
                  "WHERE WE ARE (run `git status`): all well\nOPEN GATES:  one [read]\n             two [read]\n"
                  "NEXT STEP:   plant it [read]\nNEW ENTRIES: none\n")
         page = self.page()
-        for want in ("<li>all well</li>", "<li>one</li><li>two</li>", "<li>plant it</li>"):
+        for want in ("all well</li>", "<li>one</li><li>two</li>", "<li>plant it</li>"):
             self.assertIn(want, page)
         self.assertNotIn("FOCUS", page)
 
@@ -498,6 +556,24 @@ class Note(Case):
         self.note("idea", "new\nmore\n")
         with open(p, "rb") as f:
             self.assertNotRegex(f.read(), rb"(?<!\r)\n")
+
+    def test_headings_that_are_not_entries_do_not_number_them(self):
+        self.put(".soul/witness.md", "# W\n" + entry(1) + "\n## ISO-9001 audit notes\ntext\n  - **JIRA-4821** closed\n")
+        self.assertIn("Added T-002", self.note("witness", "WHAT: y.\nTYPE: Work\n").stdout)
+        self.assertNotIn("ISO", run("save.py", self.d, stdin="NOW: x\n").stdout)
+        self.put(".soul/witness.md", "# W\n" + entry(29).replace("T-", "HL-W"))
+        self.assertIn("Added HL-W030", self.note("witness", "WHAT: y.\nTYPE: Work\n").stdout)
+        self.assertIn("Added HL-I001", self.note("idea", "a pump\n").stdout)
+
+    def test_a_fence_cannot_hide_later_ideas_and_a_linked_store_keeps_its_file(self):
+        self.assertEqual(self.note("idea", "one\n```\nopen\n").returncode, 1)
+        with tempfile.TemporaryDirectory() as other:
+            real, link = os.path.join(other, "w.md"), os.path.join(self.d, ".soul", "witness.md")
+            os.replace(link, real); os.symlink(real, link)
+            self.assertIn("to .soul/", self.note("witness", "WHAT: y.\nTYPE: Work\n").stdout)
+            self.assertTrue(os.path.islink(link))
+            with open(real) as f:
+                self.assertIn("T-002", f.read())
 
     def test_refusals_write_nothing(self):
         before = self.get(".soul/witness.md")

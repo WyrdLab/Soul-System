@@ -106,6 +106,8 @@ def build(project):
     now, nxt = get("NOW"), get("NEXT")
     show = lambda text: [linked(project, x) for x in items(text)]
     ask, owed = show(get("ASK")), show(get("OWED"))
+    if not record.ours(hand):  # an older file kept the two in one list
+        ask, owed = ask + owed, []
     body = [section("Waiting for you" if ask else "Nothing is waiting for you",
                     lst(ask, "The last session left no question for you."), "you" if ask else "")]
     two = [section("Where it stands", lst(show(now), "No handoff has been saved yet.")),

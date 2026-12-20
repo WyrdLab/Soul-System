@@ -31,19 +31,20 @@ not yours to do.
    NOTES
    ```
 
-   Only `NOW` is required. `ASK`, `OWED`, `RUNNING` and `WATCH OUT` carry over when left out. The
-   owner reads `ASK` on their own page (`.ai/soul-home.html`). When you write one of these four, it replaces the whole old list: include every line that still holds, and write
-   `none` when it is over. The command prints each line that went; save again if one still holds.
-   `DETAILS:` takes paths worth opening. Write a claim only if you checked it in
-   this session; otherwise say it is unchecked. Give the command that shows a number, not the
-   number, when it will change by itself. Keep the owner's own words for a topic they named, and
-   what the words pointed at.
+   Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
+   write replaces the whole old one, so include every line that still holds, and write `none`
+   when it is over. The command prints each old line that is not in the new file: save again if
+   one still holds. The owner reads `ASK` on their own page (`.ai/soul-home.html`). `DETAILS:`
+   takes paths worth opening. Write a claim only if you checked it in this session; otherwise say
+   it is unchecked. Give the command that shows a number, not the number, when it will change by
+   itself. Keep the owner's own words for a topic they named, and what the words pointed at.
 
-3. **Tell the owner in one line**, passing on what it printed: `NEW ENTRIES` as *"☀  Added
-   THERMAL-231 — say no to strike any."*, and anything "not found" or "not pushed". `☀  ` starts
-   a line about something Soul did on its own, and nothing else. If Soul's own reminder started
-   this save, that line is the whole reply: the answer before it stands, and you go back to the
-   work.
+3. **Then your reply, whole.** It is the last thing the owner reads, so it holds the answer to
+   what they asked, any question from `ASK`, and the save as one line. Pass on what the command
+   printed: `NEW ENTRIES` as *"☀  Added THERMAL-231 — say no to strike any."*, and anything "not
+   found" or "not pushed". `☀  ` starts a line about something Soul did on its own, and nothing
+   else. One exception: when Soul's own reminder started this save, that one line is the whole
+   reply, because the answer before it stands; then go back to the work.
 
 Open [details.md](details.md) when: a vault sync reports an exit code; the project has no
 `plan.md` and carries work into the next session (the one-time offer, step 1); the repo sits

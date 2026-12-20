@@ -37,28 +37,39 @@ def vault():
 # ---------------------------------------------------------------- finding the record
 
 def has_record(folder):
-    soul = os.path.join(folder, ".soul")
-    return (any(os.path.isfile(os.path.join(soul, n)) for n in
-                ("witness.md", "ideas.md", "settings.md", "init.md", "handoff.md", "promises.md"))
-            or os.path.isfile(os.path.join(folder, "witness.md")))
+    if any(os.path.isfile(os.path.join(folder, ".soul", n)) for n in
+           ("witness.md", "ideas.md", "settings.md", "init.md", "handoff.md", "promises.md")):
+        return True
+    # a root witness.md is an ordinary file name: only one in Soul's format counts
+    text = text_of(os.path.join(folder, "witness.md"))
+    return bool(re.search(r"(?mi)^#.*\bwitness log\b", text)
+                or (re.search(r"(?m)^ID:\s", text) and re.search(r"(?m)^WHAT:\s", text)))
+
+
+def _up(folder):
+    """The folder and those above it, to the top of its repo; outside a repo, itself alone."""
+    out = [folder]
+    while not os.path.lexists(os.path.join(out[-1], ".git")):
+        above = os.path.dirname(out[-1])
+        if above == out[-1]:
+            return [folder]
+        out.append(above)
+    return out
 
 
 def home(folder):
-    """The project folder that holds the record for work done in `folder`: the folder itself,
-    else the top of its repo, else the main checkout of a linked worktree whose record git
-    ignores. None when there is no Soul here."""
+    """The project folder that holds the record for work done in `folder`: the nearest one up
+    to the top of its repo, else the same in the main checkout of a linked worktree whose
+    record git ignores. None when there is no Soul here."""
     folder = os.path.abspath(folder)
-    soul = os.path.join(folder, ".soul")
-    if vault().is_link(soul) and not os.path.isdir(soul):
-        raise Refuse(1, "the .soul link is broken: its folder is missing. /soul-init says how to repair it")
-    tries = [folder]
-    top = vault()._git(folder, "rev-parse", "--show-toplevel")
-    if top:
-        tries.append(os.path.abspath(top))
-    tries += [m for m in map(vault().main_project, list(tries)) if m]
-    for t in tries:
-        if has_record(t):
-            return t
+    main = vault().main_project(folder) if os.path.isdir(folder) else None
+    for d in _up(folder) + (_up(main) if main else []):
+        soul = os.path.join(d, ".soul")
+        if vault().is_link(soul) and not os.path.isdir(soul):
+            raise Refuse(1, "the .soul link in {} is broken: its folder is missing. /soul-init says how "
+                            "to repair it".format(d))
+        if has_record(d):
+            return d
     return folder if load("hooks/pre-completion-verify.py")._is_soul_project(folder) else None
 
 
@@ -127,28 +138,35 @@ def eol_of(text):
     return "\r\n" if "\r\n" in text else "\n"
 
 
-def code_of(texts):
-    """The project's short code, from its newest entry, else from a header's example."""
-    for t in texts:
-        found = re.findall(r"(?m)^(?:ID:\s+|#{2,4} |\s*- \*\*)([A-Z][A-Z0-9_-]*?)-I?\d{3,}\b", t)
-        if found:
-            return found[-1]
-    for t in texts:
-        m = re.search(r"\bIDs:? ([A-Z][A-Z0-9_-]*?)-I?\d{3,}", t)
+def entry_ids(name, text):
+    """The ids of a store's entries, in file order, as Soul's own status tools read them: a
+    heading like "## ISO-9001 notes" is not an entry."""
+    if name == "witness":
+        return [e["id"] for e in load("tools/witness-status.py").entries(text)]
+    return [e["id"] for e in load("tools/ideas-status.py").ideas(text)]
+
+
+def prefix_of(name, text, other):
+    """What this store's ids begin with ("T-", "T-I", "HL-W"), from its own entries, else from
+    the other store's, else from a header's example; None when the project has no code yet."""
+    ids = entry_ids(name, text)
+    if ids:
+        kinds = [re.sub(r"\d+$", "", i) for i in ids]
+        return max(reversed(kinds), key=kinds.count)
+    mark = "-I" if name == "ideas" else "-"
+    beside = entry_ids("witness" if name == "ideas" else "ideas", other)
+    if beside:
+        return re.sub(r"-[A-Z]?\d+$", "", beside[-1]) + mark
+    for t in (text, other):
+        m = re.search(r"\bIDs:? ([A-Z][A-Z0-9_-]*?)-[A-Z]?\d{3,}", t)
         if m:
-            return m[1]
+            return m[1] + mark
     return None
 
 
 def ids_of(project):
-    """{'witness': [ids in file order], 'ideas': [...]}: this project's own entries only."""
-    texts = {n: text_of(store(project, n + ".md") or "") for n in ("witness", "ideas")}
-    code = code_of([texts["witness"], texts["ideas"]])
-    out = {}
-    for name, mark in (("witness", "-"), ("ideas", "-I")):
-        out[name] = re.findall(r"(?m)^(?:ID:\s+|#{{2,4}} |\s*- \*\*)({}{}\d+)\b".format(
-            re.escape(code), mark), texts[name]) if code else []
-    return out
+    """{'witness': [ids in file order], 'ideas': [...]}."""
+    return {n: entry_ids(n, text_of(store(project, n + ".md") or "")) for n in ("witness", "ideas")}
 
 
 # ---------------------------------------------------------------- the handoff file's parts
@@ -160,7 +178,11 @@ _OLD = ("NEXT-SESSION FOCUS", "WHERE WE ARE", "LIVE AL", "OPEN GATES", "NEXT STE
         "WATCH OUT", "DETAILS", "OWED", "ASK", "NEXT", "NOW")
 ALIAS = {"NOW": ("WHERE WE ARE",), "NEXT": ("NEXT STEP", "NEXT STEPS"), "OWED": ("OPEN GATES",)}
 _TAG = r"(?P<tag>(?:[ \t]*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)"
-_NEW_HEAD = re.compile(r"(?P<name>{}){}:[ \t]*(?P<rest>.*)$".format("|".join(_MINE), _TAG))
+# In the new layout only code writes brackets after a name: "NEXT (after the merge): ..." inside
+# OWED is the AI's own line.
+_NEW_HEAD = re.compile(r"(?P<name>{}|RECORD UP TO(?= \[)){}:[ \t]*(?P<rest>.*)$".format(
+    "|".join(_MINE), r"(?P<tag>(?:(?<=UP TO) \[[^\]\n]*\])?)"))
+_PROVENANCE = re.compile(r"\[(?:read|inherited)[^\]]*\]")
 _OLD_HEAD = re.compile(r"(?P<sign>#{{1,4}}[ \t]+|\*\*)?(?P<name>{}){}[ \t]*(?P<end>:\*\*|\*\*:?|:)?[ \t]*(?P<rest>.*)$"
                        .format("|".join(map(re.escape, _OLD)), _TAG), re.I)
 # Headings the old layout let a session add ("HELD BY THE OWNER:"). Two words or more: one word
@@ -187,26 +209,41 @@ def _head(line, mine, first):
     return (m["name"].strip("* "), "", "") if m else None
 
 
+def ours(text):
+    """True for a file tools/save.py wrote."""
+    return bool(re.search(r"(?m)^RECORD UP TO", text))
+
+
 def parts(text):
     """[(name, tag, body)] of a handoff file, in order. Text above the first heading, the title
-    aside, comes as the part ''. Nothing in the file is left out of some part."""
-    mine = bool(re.search(r"(?m)^RECORD UP TO", text))
-    out, name, tag, body = [], "", "", []
+    aside, and text a hand added under the last line code writes come as the part ''. Nothing in
+    the file is left out of some part."""
+    mine = ours(text)
+    out, name, tag, body, level = [], "", "", [], 0
     for i, line in enumerate(text.replace("\r\n", "\n").split("\n")):
         if not out and not name and not body and line.startswith("# "):
             continue
         h = _head(line, mine, i == 0)
-        if h:
-            out.append((name, tag, "\n".join(body).strip()))
-            name, tag, body = h[0], h[1], [h[2]]
-        else:
+        deep = len(line) - len(line.lstrip("#"))
+        if h and level and deep > level and h[0] not in _OLD:
+            h = None  # a subheading stays in its part
+        if not h:
             body.append(line)
+            continue
+        out.append((name, tag, "\n".join(body).strip()))
+        name, tag, body, level = h[0], h[1], [h[2]], deep
+        if mine and name in ("NEW ENTRIES", "RECORD UP TO"):  # one line each
+            out.append((name, tag, h[2].strip()))
+            name, tag, body = "", "", []
+        elif re.search(r"[^\W\d]", _PROVENANCE.sub("", tag)):  # words in brackets are content
+            body = [_PROVENANCE.sub("", tag).strip() + " " + h[2]]
     out.append((name, tag, "\n".join(body).strip()))
     return [p for p in out if p[0] or p[2]]
 
 
 def is_empty(body):
-    return re.fullmatch(r"(?i)(?:none|nothing(?: owed)?|n/a|-)?[.]?(?:\s*\[\w+\])?", body.strip()) is not None
+    return re.fullmatch(r"(?i)(?:[-*]\s+)?(?:none(?: (?:open|right now|now|yet|at the moment))?|nothing(?: owed)?|n/a|-)?"
+                        r"[.]?(?:\s*\[\w+\])?", body.strip()) is not None
 
 
 def part(text, name):
@@ -227,16 +264,30 @@ def items(body):
 
 # ---------------------------------------------------------------- writing
 
+TMP = ".soul-{}.tmp"  # every file written beside the record for a moment has this name
+
+
+def _hidden(folder):
+    """Have git ignore those files: one left by a killed save holds private words."""
+    v = vault()
+    if v._git(folder, "rev-parse", "--git-dir") and not v._git(folder, "check-ignore", TMP.format("x")):
+        v._add_exclude(folder, v.exclude_line(folder, TMP.format("*")))
+
+
 @contextlib.contextmanager
 def lock(path):
     """One writer at a time. A lock older than a minute is a crashed writer's."""
-    name = path + ".lock"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    folder = os.path.dirname(path)
+    name = os.path.join(folder, TMP.format(os.path.basename(path) + ".lock"))
+    os.makedirs(folder, exist_ok=True)
+    _hidden(folder)
     for _ in range(100):
         try:
             os.close(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
-        except (FileExistsError, PermissionError):  # Windows answers the second while one closes
+        except (FileExistsError, PermissionError) as e:
+            if isinstance(e, PermissionError) and os.name != "nt":  # Windows answers it while one closes
+                raise Refuse(1, "{} cannot be written ({})".format(folder, e.strerror))
             try:
                 if time.time() - os.path.getmtime(name) > 60:
                     os.remove(name)
@@ -245,7 +296,7 @@ def lock(path):
                 pass
             time.sleep(0.1)
     else:
-        raise Refuse(1, "another session is writing {}; try again".format(os.path.basename(path)))
+        raise Refuse(1, "another session is writing {}; try again in a minute".format(os.path.basename(path)))
     try:
         yield
     finally:
@@ -254,9 +305,17 @@ def lock(path):
 
 
 def write(path, text):
-    """Replace a file whole, through a name no other writer uses."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".soul-", suffix=".tmp", dir=os.path.dirname(path))
+    """Replace a file whole, through a name no other writer uses. What a killed writer left is
+    cleared on the next write."""
+    path = os.path.realpath(path)  # the file a link points to, never the link
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    for old in os.listdir(folder):
+        if old.startswith(TMP.split("{")[0]) and old.endswith(".tmp"):
+            with contextlib.suppress(OSError):
+                if time.time() - os.path.getmtime(os.path.join(folder, old)) > 60:
+                    os.remove(os.path.join(folder, old))
+    fd, tmp = tempfile.mkstemp(prefix=TMP.split("{")[0], suffix=".tmp", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(text)
