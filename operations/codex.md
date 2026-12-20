@@ -95,7 +95,7 @@ that workflow; they do not change the contract's obligations.
 
 ## soul-resume: Codex wiring check
 
-Replace shared resume step 0 with this check, then follow its steps 1 onward:
+Run this check first, then follow the shared skill (it starts from `tools/brief.py`):
 
 1. From context alone, perform the shared contract sentinel (rule count and rule
    3); do not read this report or the contract to manufacture a passing sentinel.
@@ -173,7 +173,9 @@ shared rule that an inherited pointer is a claim to verify.
   Claude's upkeep question and only adds the compaction re-read to its choices.
   Claude's transcript-based
   Stop checks for a stale cursor, background work, cursor length, and Mind
-  upkeep remain Claude-only. Use `$soul-system:soul-handoff` at the end of work.
+  upkeep remain Claude-only. Use `$soul-system:soul-handoff` unasked after a summary, after a long
+  stretch of work, before a long run you will not watch, and at the end of work. A helper agent is
+  not handed the promises either: put the ones that bear on its task into its brief.
 
 ## Detector boundaries
 

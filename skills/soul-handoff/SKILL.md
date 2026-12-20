@@ -16,7 +16,9 @@ not yours to do.
    each line it prints. A decision, a fact or an idea from this session that no file holds yet
    goes into the record now (`/soul-capture`: append it at once, unmarked; it counts as
    accepted, and silence keeps it). Do not hold a draft for a go: the owner is usually leaving.
-   A lesson about Soul itself goes through [the test in step 1b](details.md).
+   A design settled in chat only goes into a spec or ADR (`docs/adr/`). Can you name the file of
+   Soul's own that a lesson would change? Then it goes [upstream, step 1b](details.md); if not, it is
+   an ordinary record entry.
 
 2. **Save**, in one command. Plain words, no transcript, nothing a file already says:
 
@@ -37,18 +39,22 @@ not yours to do.
    one still holds. The owner reads `ASK` on their own page (`.ai/soul-home.html`). `DETAILS:`
    takes paths worth opening. Write a claim only if you checked it in this session; otherwise say
    it is unchecked. Give the command that shows a number, not the number, when it will change by
-   itself. Keep the owner's own words for a topic they named, and what the words pointed at.
+   itself. An `OWED` line marked `[unchecked since …]` is an old claim: check it now and write it
+   fresh, or drop it and say so. Keep the owner's own words for a topic they named, and what the words pointed at.
 
 3. **Then your reply, whole.** It is the last thing the owner reads, so it holds the answer to
    what they asked, any question from `ASK`, and the save as one line. Pass on what the command
    printed: `NEW ENTRIES` as *"☀  Added THERMAL-231 — say no to strike any."*, and anything "not
    found" or "not pushed". `☀  ` starts a line about something Soul did on its own, and nothing
-   else. One exception: when Soul's own reminder started this save, that one line is the whole
-   reply, because the answer before it stands; then go back to the work.
+   else. One exception: when Soul's own reminder started this save, that one line, with any
+   `Added` ids, is the whole reply, because the answer before it stands; then go back to the work.
 
-Open [details.md](details.md) when: a vault sync reports an exit code; the project has no
-`plan.md` and carries work into the next session (the one-time offer, step 1); the repo sits
-inside a lead repo; or `--check` names something you cannot settle.
+**Save before a long run you will not watch, too,** not only at the end. `RUNNING` then says what
+runs, what its result decides, and the next step for each way it can end. A run that makes choices
+alone lists each one and its reason in `.ai/runs/<date>-<run>-decisions.md`; name that file there.
+
+Open [details.md](details.md) when: a vault sync reports an exit code; `--check` says to offer a
+plan; the repo sits inside a lead repo; or `--check` names something you cannot settle.
 
 ---
 

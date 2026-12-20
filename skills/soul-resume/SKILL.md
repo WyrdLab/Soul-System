@@ -10,13 +10,14 @@ In a Soul project this has usually happened already: a message that starts `[Sou
 project stands` came with the session. **If you have it, read nothing more.** Answer from it:
 
 - where things stand, and the next step, in two or three lines;
-- one line for anything it flags: commits after the handoff, files not found, background work
-  that was running;
+- one line for anything it flags: commits or record entries after the handoff, files not found,
+  background work that was running (see whether it ended), an idea or question closed since;
 - its `NEW ENTRIES`, if any, as *"☀  Last session added THERMAL-231 — say no to strike any."*
   (`☀  ` marks something Soul did on its own). A no is recorded on the entry (`/soul-capture`);
   silence keeps it.
 
-Then go on with the next step. Ask first when it is a large build or a choice only the owner can
+Then go on with the next step. No handoff and no task: say what the record shows and ask what they
+want to do. Ask first when it is a large build or a choice only the owner can
 make, or when the notes say a word's meaning is unknown.
 
 **If you do not have it**, run `sh <root>/tools/py.sh tools/brief.py .` (`<root>` is two levels

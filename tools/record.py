@@ -64,13 +64,19 @@ def home(folder):
     folder = os.path.abspath(folder)
     main = vault().main_project(folder) if os.path.isdir(folder) else None
     for d in _up(folder) + (_up(main) if main else []):
-        soul = os.path.join(d, ".soul")
-        if vault().is_link(soul) and not os.path.isdir(soul):
+        if broken_link(d) and not has_record(d):
             raise Refuse(1, "the .soul link in {} is broken: its folder is missing. /soul-init says how "
                             "to repair it".format(d))
         if has_record(d):
             return d
     return folder if load("hooks/pre-completion-verify.py")._is_soul_project(folder) else None
+
+
+def broken_link(project):
+    """True when .soul points at a folder that is gone. A record at the project root still
+    counts: a capture goes there, with a word about the link."""
+    soul = os.path.join(project, ".soul")
+    return vault().is_link(soul) and not os.path.isdir(soul)
 
 
 def need_home(folder):
@@ -169,6 +175,58 @@ def ids_of(project):
     return {n: entry_ids(n, text_of(store(project, n + ".md") or "")) for n in ("witness", "ideas")}
 
 
+def session():
+    """This session's short name, or '' where the app gives none."""
+    return re.sub(r"\W", "", os.environ.get("CLAUDE_CODE_SESSION_ID", ""))[:8]
+
+
+def written(text):
+    """The handoff's own date, 'YYYY-MM-DD HH:MM', or the day alone, or None."""
+    m = re.search(r"^#.*?(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d))?", text, re.M)
+    return m and (m[1] + (" " + m[2] if m[2] else ""))
+
+
+def saved_by(text):
+    """The session that wrote the handoff file, as session() names it; '' when not said."""
+    m = re.search(r"(?m)^RECORD UP TO.*, session (\w+)$", text)
+    return m[1] if m else ""
+
+
+def same_session(hand):
+    """True when this session wrote the handoff file already; by the day where no id is known."""
+    if session():
+        return session() == saved_by(hand)
+    return not saved_by(hand) and (written(hand) or "")[:10] == time.strftime("%Y-%m-%d")
+
+
+def later_entries(project, hand, repo=""):
+    """Entries added since the handoff was written. The file holds the last ids it knew, per
+    repo; an older file holds only a date, so there only witness entries surely later count."""
+    got = ids_of(project)
+    for name, tag, body in parts(hand):
+        if name == "RECORD UP TO" and tag.strip("[]") == repo:
+            marks = dict(re.findall(r"(witness|ideas) (\S+?)(?:,|$)", body))
+            return [i for n in ("witness", "ideas") for i in
+                    (got[n][len(got[n]) - got[n][::-1].index(marks[n]):] if marks.get(n) in got[n] else
+                     got[n] if n not in marks else [])]
+    if not hand.strip():
+        return got["witness"] + got["ideas"]
+    if repo:
+        return []  # the lead's file, and this repo's first save into it: nothing to compare with
+    when = written(hand) or "9999"
+    path = store(project, "witness.md")
+    found = load("tools/witness-status.py").entries(text_of(path)) if path else []
+    out = []
+    for e in found:
+        day = re.match(r"\d{4}-\d\d-\d\d", e["when"] or "")
+        # An entry has a day and no hour: on the handoff's own day it counts only when that
+        # file gives no hour either, and never when the file already names it.
+        later = day and (day[0] > when[:10] or (day[0] == when))
+        if later and not re.search(re.escape(e["id"]) + r"\b", hand):
+            out.append(e["id"])
+    return out
+
+
 # ---------------------------------------------------------------- the handoff file's parts
 
 FIELDS = ("NOW", "NEXT", "ASK", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
@@ -242,7 +300,7 @@ def parts(text):
 
 
 def is_empty(body):
-    return re.fullmatch(r"(?i)(?:[-*]\s+)?(?:none(?: (?:open|right now|now|yet|at the moment))?|nothing(?: owed)?|n/a|-)?"
+    return re.fullmatch(r"(?i)(?:[-*]\s+)?(?:none(?: (?:open|given|right now|now|yet|at the moment))?|nothing(?: owed)?|n/a|-)?"
                         r"[.]?(?:\s*\[\w+\])?", body.strip()) is not None
 
 

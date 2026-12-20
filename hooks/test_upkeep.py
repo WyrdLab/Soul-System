@@ -209,6 +209,25 @@ class Upkeep(unittest.TestCase):
                  size(START + 349000))
         self.assertIsNone(self.run_hook())
 
+    def saved(self, said):
+        call = "toolu_save"
+        rec = size(START + 205000)
+        rec["message"]["content"].append({"type": "tool_use", "id": call, "name": "Bash", "input": {
+            "command": "sh /x/tools/py.sh tools/save.py . <<'NOTES'"}})
+        return [rec, {"type": "user", "isSidechain": False, "message": {"role": "user", "content": [
+            {"tool_use_id": call, "type": "tool_result", "content": said}]}}]
+
+    def test_a_save_by_the_command_counts_in_the_first_turn(self):
+        # A headless run's only turn: its save was answered with "241k tokens stale".
+        self.add(user(), size(START), *launch("a1"), *self.saved("saved .soul/handoff.md (12 lines)\nmore"))
+        self.assertIsNone(self.run_hook())
+        self.add(*launch("a2", tokens=START + 206000))  # started after it: still asked for
+        self.assertIn("what its result decides", self.run_hook()["reason"])
+
+    def test_a_refused_save_does_not_count(self):
+        self.add(user(), size(START), *self.saved("save.py: nothing written. NOW: is missing (handoff.md (9 lines))"))
+        self.assertEqual(self.run_hook()["decision"], "block")
+
     def test_stop_hook_active_is_silent(self):
         self.add(user(), size(START, write=self.cursor), user(), size(START + 210000))
         self.assertIsNone(self.run_hook(active=True))

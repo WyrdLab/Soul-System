@@ -11,6 +11,7 @@ refuses rather than writes a bad file, and lists exactly the entries added since
 
 Run: python3 tools/test_carry.py  (exit 0 = PASS)
 """
+import itertools
 import json
 import os
 import subprocess
@@ -22,8 +23,13 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 TREE = "Keep the middle clear, a big tree goes there later."
 
 
+_n = itertools.count(1)
+
+
 def run(tool, *args, stdin="", env=None, cwd=None):
+    """One command, in a session of its own unless env names one."""
     e = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    e["CLAUDE_CODE_SESSION_ID"] = "s{:07d}-x".format(next(_n))
     e.update(env or {})
     return subprocess.run([sys.executable, os.path.join(TOOLS, tool), *args], input=stdin, env=e,
                           cwd=cwd, capture_output=True, text=True, encoding="utf-8")
@@ -314,7 +320,7 @@ class Save(Case):
         for head in ("OPEN GATES [read]:", "## OPEN GATES\n", "**OPEN GATES:**", "Open gates:", "## Open gates (2)\n", "OWED:"):
             self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\n{} None of the 12 invoices is sent\nNEXT STEP: x\n".format(head))
             self.save("NOW: one.\n")
-            self.assertIn("OWED: None of the 12 invoices is sent\n", self.get(".soul/handoff.md"), head)
+            self.assertIn("OWED: None of the 12 invoices is sent [unchecked since ", self.get(".soul/handoff.md"), head)
 
     def test_no_line_goes_unsaid(self):
         long = "".join("- question {} {}\n".format(i, "word " * 20) for i in range(15))
@@ -400,7 +406,7 @@ class Save(Case):
 
     def test_the_projects_own_plan_is_left_alone(self):
         self.put("plan.md", "my holiday plan\n")
-        self.assertNotIn("plan", run("save.py", "--check", self.d).stdout.lower())
+        self.assertIn("project's own, never edited", run("save.py", "--check", self.d).stdout)
         self.put(".soul/plan.md", "# Plan\n")
         self.assertIn(".soul/plan.md", run("save.py", "--check", self.d).stdout)
         self.put(".soul/settings.md", "plan: off\n")
@@ -440,7 +446,7 @@ class Save(Case):
         self.save("NOW: one.\nOWED: the owner picks a colour\nRUNNING:\n- a render, log x\n- a test\n")
         r = self.save("NOW: two.\n")
         self.assertIn("OWED: the owner picks a colour", r.stdout)
-        for want in ("the owner picks a colour", "- a render, log x\n- a test"):
+        for want in ("the owner picks a colour", "- a render, log x [unchecked since ", "\n- a test [unchecked since "):
             self.assertIn(want, self.get(".soul/handoff.md"))
         self.save("NOW: three.\nOWED: none\nRUNNING: none\n")
         self.assertNotIn("carried", self.save("NOW: four.\n").stdout)
@@ -477,6 +483,146 @@ class Save(Case):
         out = self.hook("brief.py", "session-start", source="startup")
         self.assertIn("next: finish the bridge", out["systemMessage"])
         self.assertIn("which colour?", out["hookSpecificOutput"]["additionalContext"])
+
+
+class LongProject(Case):
+    """What the old instructions did and the first short version lost (audit and long-project
+    test, 2026-12-20). The owner: "we need to retain all of our capabilities"."""
+
+    def save(self, notes, session=None):
+        return run("save.py", self.d, stdin=notes, env={"CLAUDE_CODE_SESSION_ID": session} if session else None)
+
+    def more(self, n, **kw):
+        with open(os.path.join(self.d, ".soul/witness.md"), "a", encoding="utf-8") as f:
+            f.write(entry(n, **kw))
+
+    def check(self, **env):
+        return run("save.py", "--check", self.d, env=env).stdout
+
+    def test_a_second_save_in_one_session_keeps_the_list(self):
+        self.save("NOW: a\n", "one11111")
+        self.more(2)
+        self.save("NOW: b\n", "two22222")
+        self.more(3)
+        self.assertIn("Added T-002, T-003 ", self.save("NOW: c\n", "two22222").stdout)
+        self.assertIn("NEW ENTRIES: T-002, T-003\n", self.get(".soul/handoff.md"))
+        self.assertNotIn("Added", self.save("NOW: d\n", "three333").stdout)
+
+    def test_the_owner_hears_of_new_entries_at_the_next_start(self):
+        self.save("NOW: a\n")
+        self.assertIn("added last time: T-001, say no to strike any", run("brief.py", self.d).stdout.splitlines()[0])
+        self.save("NOW: b\n")
+        self.assertNotIn("say no", run("brief.py", self.d).stdout.splitlines()[0])
+
+    def test_unchecked_work_shows_its_age_and_comes_due(self):
+        self.save("NOW: a\nOWED:\n- the flood height\n  at the bridge\n- the colour\n", "a0000001")
+        self.assertNotIn("nobody has checked", self.save("NOW: b\n", "b0000001").stdout)
+        self.save("NOW: b\n", "b0000001")  # the same session: not a save older
+        text = self.get(".soul/handoff.md")
+        self.assertEqual(text.count(", 1 save]"), 2)
+        self.assertIn("- the flood height\n  at the bridge [unchecked", text)
+        self.assertNotIn("nobody has checked", self.save("NOW: c\n").stdout)
+        r = self.save("NOW: d\n").stdout
+        self.assertIn("nobody has checked these", r)
+        self.assertIn("3 saves]", self.get(".soul/handoff.md"))
+        self.assertNotIn("nobody has", self.save("NOW: e\nOWED: the flood height is 2 m\n").stdout)
+        self.assertNotIn("unchecked", self.get(".soul/handoff.md"))
+
+    def test_check_shows_the_plans_flags_the_ideas_and_the_mind(self):
+        self.put(".soul/plan.md", "# Plan \u2014 T\nUpdated: 2026-12-19\n\n## Now\n- [PL01] Rain \u2014 Done \u00b7 after: \u2014 \u00b7 source: T-I001\n"
+                 "- [PL02] Frost \u2014 Soon \u00b7 after: PL09 \u00b7 source: x\n\n## Next\n")
+        self.put(".soul/ideas.md", "# Ideas\n\n## T-I001 \u2014 Rain\nSTATUS:    Raw\n\n## T-I002 \u2014 Idle\nSTATUS:    Raw\n\n"
+                 "## T-I003 \u2014 Growing\nSTATUS:    Maturing\n")
+        self.put(".soul/mind.md", "# Mind\n**Last distilled:** 2026-11-01\n")
+        self.put(".soul/witness.md", "# Witness log\n" + "".join(entry(i) for i in range(1, 17)))
+        said = self.check()
+        for want in ("Done, remove once", "Unknown status word", "PL02 \u2192 PL09", "T-I001", "T-I003", "Built or Declined",
+                     "The Mind is due: 16 ", "Superseded by"):
+            self.assertIn(want, said)
+        self.assertNotIn("T-I002", said)
+
+    def test_check_offers_a_plan_once_and_only_when_it_may(self):
+        self.assertIn("No plan.md yet", self.check())
+        self.assertNotIn("No plan.md yet", self.check(CLAUDE_CODE_SESSION_ATTENDED="0"))
+        self.put(".soul/settings.md", "plan: Notes/Roadmap.md\n")
+        self.assertIn("Notes/Roadmap.md, and nothing is there", self.check())
+        self.put("Notes/Roadmap.md", "x")
+        self.assertNotIn("plan", self.check().lower())
+
+    def test_a_replaced_decision_is_marked_and_its_citations_listed(self):
+        self.put(".soul/witness.md", "# Witness log\n" + "".join("\n```\nID:          T-00{}\nWHEN:        2026-12-01\nWHAT:        {}\n"
+                 "TYPE:        Decision\nSTATUS:      {}\n```\n".format(*x) for x in (
+                     (1, "Watering starts at 06:00.", "Resolved"), (2, "The report goes out weekly.", "Resolved \u2014 agreed by Ann,\n  in March"),
+                     (3, "Pumps are green.", "Resolved"))))
+        self.put("run.py", "START = 6  # T-001\n")
+        self.git("init", "-q"); self.git("add", "run.py")
+        note = lambda text: run("note.py", self.d, "witness", stdin=text)
+        r = note("WHAT: Watering starts at 04:00.\nTYPE: Decision\n").stdout
+        self.assertIn("  T-001  Watering starts at 06:00.", r)
+        self.assertNotIn("T-003", r)
+        r = run("note.py", self.d, "status", "T-001", stdin="Superseded by T-004").stdout
+        self.assertIn("run.py:1", r)
+        r = note("WHAT: Reports go out daily.\nTYPE: Decision\nREPLACES: T-002, T-003 (the colour)\n")
+        self.assertIn("T-003 is now: Resolved; superseded in part: the colour by T-005", r.stdout)
+        text = self.get(".soul/witness.md")
+        self.assertIn("STATUS:      Superseded by T-005; before: Resolved \u2014 agreed from Ann, in March\n```", text)
+        self.assertNotIn("REPLACES", text)
+        flags = run("witness-status.py", self.d).stdout
+        self.assertNotIn("not in this log", flags)
+        self.assertNotIn("neither form", flags)
+        self.assertEqual(text.count("ID: "), 5)
+        before = self.get(".soul/witness.md")
+        self.assertEqual(note("WHAT: x.\nTYPE: Decision\nREPLACES: T-099\n").returncode, 1)
+        self.assertEqual(self.get(".soul/witness.md"), before)
+
+    def test_status_in_every_layout_and_never_a_bad_word(self):
+        self.put(".soul/ideas.md", "# Ideas\r\n\r\n- **T-I001** \u2014 One\r\n  STATUS:    Raw\r\n- **T-I002** \u2014 Two\r\n\r\n## T-I0010 \u2014 x\r\nSTATUS:    Raw\r\n")
+        with open(os.path.join(self.d, ".soul/ideas.md"), "w", encoding="utf-8", newline="") as f:
+            f.write("# Ideas\r\n\r\n- **T-I001** \u2014 One\r\n  STATUS:    Raw\r\n- **T-I002** \u2014 Two\r\n\r\n## T-I003 \u2014 x\r\nSTATUS:    Raw\r\n")
+        say = lambda i, w: run("note.py", self.d, "status", i, stdin=w).returncode
+        self.assertEqual([say("T-I001", "Built \u2014 T-001"), say("T-I002", "Parked"), say("T-I003", "Maturing")], [0, 0, 0])
+        self.assertEqual([say("T-I001", "Finished"), say("T-I009", "Built"), say("T-I001", "Built, mostly")], [1, 1, 1])
+        with open(os.path.join(self.d, ".soul/ideas.md"), encoding="utf-8", newline="") as f:
+            text = f.read()
+        self.assertEqual(text.count("\n"), text.count("\r\n"))
+        out = run("ideas-status.py", self.d).stdout
+        self.assertIn("1 open (Raw 0, Maturing 1) \u00b7 1 parked \u00b7 1 closed", out)
+        self.assertNotIn("Two STATUS", out)
+
+    def test_the_start_names_what_the_handoff_does_not_know(self):
+        self.put("docs/adr/1.md", "x")
+        self.save("NOW: a\nRUNNING: a render\nDETAILS: docs/adr/1.md, docs/adr/2.md\n")
+        self.put(".soul/plan.md", "# Plan \u2014 T\n\n## Now\n\n## Next\n- [PL01] Rain \u2014 Todo \u00b7 after: \u2014 \u00b7 source: x\n")
+        self.put(".soul/mind.md", "# Mind\n**Last distilled:** 2026-11-01\n")
+        self.more(2)
+        said = run("brief.py", self.d).stdout
+        for want in ("added after it: T-002", "not found: docs/adr/2.md\n", "then: PL01", "Work was left RUNNING", "last distilled 2026-11-01"):
+            self.assertIn(want, said)
+
+    def test_a_long_handoff_keeps_its_foot(self):
+        self.save("NOW: a\nASK: which colour?\nOWED:\n" + "".join("- item {} {}\n".format(i, "word " * 20) for i in range(80)) +
+                  "RUNNING: a render\nWATCH OUT: the pump is loud\n")
+        said = run("brief.py", self.d).stdout
+        for want in ("which colour?", "a render", "the pump is loud", "NEW ENTRIES: T-001", "more OWED lines"):
+            self.assertIn(want, said)
+
+    def test_a_helper_agent_is_given_the_promises(self):
+        self.assertIsNone(self.hook("promises.py", "agent-hook"))
+        run("promises.py", "add", self.d, stdin=TREE)
+        out = self.hook("promises.py", "agent-hook")["hookSpecificOutput"]
+        self.assertEqual(out["hookEventName"], "SubagentStart")
+        self.assertIn(TREE, out["additionalContext"])
+        with open(os.path.join(os.path.dirname(TOOLS), "hooks", "hooks.json"), encoding="utf-8") as f:
+            self.assertIn("promises.py agent-hook", json.dumps(json.load(f)["hooks"]["SubagentStart"]))
+
+    def test_a_broken_link_beside_a_root_record(self):
+        os.rename(os.path.join(self.d, ".soul/witness.md"), os.path.join(self.d, "witness.md"))
+        os.rmdir(os.path.join(self.d, ".soul"))
+        os.symlink(os.path.join(self.d, "gone"), os.path.join(self.d, ".soul"))
+        r = run("note.py", self.d, "witness", stdin="WHAT: y.\nTYPE: Work\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("link here is broken", r.stdout)
+        self.assertIn("T-002", self.get("witness.md"))
 
 
 class Home(Case):
@@ -597,7 +743,8 @@ class Note(Case):
 
     def test_a_new_project_needs_a_code_once(self):
         self.put(".soul/witness.md", "# Witness log\n")
-        self.assertEqual(self.note("idea", "x\n").returncode, 3)
+        said = self.note("idea", "x\n")
+        self.assertEqual((said.returncode, "ask the owner" in said.stderr), (1, True))
         self.assertEqual(self.note("idea", "x\n", "--code", "SOUL").returncode, 2)
         self.assertIn("PARK-I001", self.note("idea", "x\n", "--code", "PARK").stdout)
         self.assertIn("PARK-001", self.note("witness", "WHAT: y.\nTYPE: Work\n").stdout)

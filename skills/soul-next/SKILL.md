@@ -17,7 +17,7 @@ description: "Refresh the task tracker against the project's record, then presen
      work the owner accepted: do not rebuild or repeat it below.
    - **Now**: what waits for the owner, then work in hand.
    - **Next**: what is ripe. The stage in one line (`Stage: <stage> since <date> · next stage
-     when: <trigger> — met?`). `MIND due` or `HELD FOR A YES` as one line each. Flags as one line:
+     when: <trigger> — met?`; if it is, point at `/soul-stage`, do not run it). `MIND due` or `HELD FOR A YES` as one line each. Flags as one line:
      what they are, fixed at the next save.
    - **Later**: the ideas worth a look, not the whole list; *"N entries open over 30 days: close or
      keep"*.
@@ -29,7 +29,7 @@ description: "Refresh the task tracker against the project's record, then presen
 3. **Recommend one**, with the reason in a sentence, and stop. The owner chooses. Offer only what
    the record holds: an option you made up is worse than a short list.
 
-Bring the session's own task list in line with this if it has gone stale.
+Bring the session's own task list in line with this if it has gone stale; never copy the record into it.
 [details.md](details.md) has the reasons, the `released` stage's line, and a repo inside a lead repo.
 
 ---

@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import record  # noqa: E402
 
 LINES = 40  # of one tool's answer
+OLDEST = 3
 NEWEST = 8  # of a long list: the newest are the likeliest next
 _ROW = re.compile(r"^  [A-Z][A-Z0-9_-]*-I?\d+\s")
 
@@ -25,12 +26,13 @@ def trim(text):
     """A status tool's list, shortened from the old end: what is Maturing stays, and the newest
     of the rest; its count line and its flags stay whole."""
     lines = text.split("\n")
+    oldest = OLDEST if "witness" in lines[0] else 0  # "close or keep" is about the old ones
     rows = [i for i, ln in enumerate(lines) if _ROW.match(ln) and not re.match(r"  \S+\s+Maturing\b", ln)]
-    drop = set(rows[:-NEWEST])
+    drop = set(rows[oldest:-NEWEST] if len(rows) > oldest + NEWEST else [])
     if not drop:
         return text
     first = min(drop)
-    return "\n".join("  ... {} older".format(len(drop)) if i == first else ln
+    return "\n".join("  ... {} {}".format(len(drop), "between" if oldest else "older") if i == first else ln
                      for i, ln in enumerate(lines) if i == first or i not in drop)
 
 
@@ -47,16 +49,20 @@ def tool(project, name, *args):
     if r.returncode not in (0, 1):
         return "could not be read: {}".format((r.stderr.strip().splitlines() or ["no reason given"])[-1][:200])
     lines = r.stdout.rstrip()
+    if name == "plan-status.py" and "--summary" not in args:  # its list is in the summary already
+        lines = "\n".join(ln for ln in lines.split("\n")[1:] if not ln.startswith(("Now:", "Next", "  ")))
     lines = (trim(lines) if name != "plan-status.py" else lines).splitlines()
-    return "\n".join(lines[:LINES] + (["... {} lines more: tools/{}".format(len(lines) - LINES, name)]
-                                      if len(lines) > LINES else []))
+    most = 100 if name == "plan-status.py" else LINES  # the owner's plan is shown whole
+    return "\n".join(lines[:most] + (["... {} lines more: tools/{}".format(len(lines) - most, name)]
+                                      if len(lines) > most else []))
 
 
 def stage(project):
     for rel in ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md", "AGENTS.md"):
         m = re.search(r"(?m)^\*\*Stage:.*(?:\n(?!\s*$|#).*)*", record.text_of(os.path.join(project, rel)))
         if m:
-            return m[0]
+            last = re.match(r"\*\*Stage:\W*released", m[0], re.I)
+            return m[0] + ("\n(the last stage: show only `Stage: released since <date>`, no trigger)" if last else "")
     return None
 
 
@@ -70,7 +76,7 @@ def gather(project):
     up = record.load("hooks/upkeep.py")
     cursor, _, lead = record.handoff_of(project)
     plan = record.plan_of(lead)
-    outside = up.upkeep_answer(project, "plan")
+    outside = record.vault().answer(lead, "plan") or ""  # as written: a path's capitals count
     jobs = [("PLAN (show this block as it is)", "plan-status.py", (lead, "--summary")) if plan else None,
             ("PLAN, what it flags", "plan-status.py", (lead,)) if plan else None,
             ("IDEAS", "ideas-status.py", (project,)) if record.store(project, "ideas.md") else None,
@@ -80,13 +86,19 @@ def gather(project):
     with ThreadPoolExecutor(5) as pool:
         said = list(pool.map(lambda j: tool(project, j[1], *j[2]), jobs))
     hand = "" if record.steps_out(cursor) else record.text_of(cursor)
-    out = [("WAITING FOR THE OWNER", record.part(hand, "ASK")), ("OPEN WORK, FROM THE HANDOFF", record.part(hand, "OWED"))]
+    out = [("WAITING FOR THE OWNER", record.part(hand, "ASK")), ("NEXT STEP AGREED", record.part(hand, "NEXT")),
+           ("RUNNING", record.part(hand, "RUNNING")), ("OPEN WORK, FROM THE HANDOFF", record.part(hand, "OWED"))]
     out += [(j[0], s) for j, s in zip(jobs, said)]
-    if not plan and outside and outside != "off":
-        out.append(("PLAN", "kept outside Soul at {} (not read here)".format(outside)))
+    if not plan and outside and outside.lower() != "off":
+        gone = "://" not in outside and not os.path.exists(os.path.join(lead, os.path.expanduser(outside)))
+        out.append(("PLAN", "kept outside Soul at {} ({})".format(outside, "nothing is there: ask once where it went"
+                                                                  if gone else "not read here")))
+    if source_repo(project):
+        out.append(("FINDINGS STILL OPEN", "\n".join(sorted(os.listdir(d))) if os.path.isdir(d := os.path.join(
+            project, ".soul", "findings", "open")) else ""))
     due = up.mind_due(project)
-    out += [("STAGE", stage(project)), ("HELD FOR A YES", up.held_note(project)),
-            ("MIND", "due: {} new record entries since it was last distilled".format(due) if due else None)]
+    out += [("STAGE", stage(project)), ("HELD FOR A YES", up.held_note(project, True)),
+            ("MIND", "due: {} new record entries since it was last distilled, {}".format(*due) if due else None)]
     return [(h, s) for h, s in out if s]
 
 

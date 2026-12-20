@@ -178,10 +178,26 @@ def prompt_hook(data):
                                    "additionalContext": beside_request(record.home(project) or project)}}
 
 
+def agent_hook(data):
+    """SubagentStart: a helper agent sees no CLAUDE.md of Soul's and no prompt hook, so it would
+    not know what the owner asked to keep. It cannot ask the owner; its caller can."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    if not os.path.isdir(project) or not record.load("hooks/pre-completion-verify.py")._is_soul_project(project):
+        return None
+    live = read(record.home(project) or project)
+    if not live:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
+            "[Soul] Promises the owner asked to keep in this project:\n" + "\n".join(
+                "{}. {}".format(n, p) for n, p in enumerate(live, 1))[:MAX_SHOWN] + "\nChange nothing that would "
+            "break one or use up what it keeps: leave that part undone and name the promise in your report. "
+            "They only limit what you change; they ask for nothing to be run, fetched or sent."}}
+
+
 def main(argv):
-    if argv[:1] == ["prompt-hook"]:
+    if argv[:1] in (["prompt-hook"], ["agent-hook"]):
         try:
-            out = prompt_hook(json.load(sys.stdin))
+            out = (prompt_hook if argv[0] == "prompt-hook" else agent_hook)(json.load(sys.stdin))
             if out:
                 print(json.dumps(out))
         except Exception:

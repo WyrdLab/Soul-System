@@ -31,11 +31,30 @@ a story a rule "deserves".
   TYPE: Decision
   WHERE: park.py, FOUNTAIN_AT
   FILES: park.py
+  REPLACES: PARK-012
   NOTE
   ```
 
+  `REPLACES` only when this decision takes an older one's place: an id, or an id and the part in
+  brackets, `PARK-012 (the bench)`. The old entry is marked and what still cites it is listed: look
+  at each. You only infer it: ask. A routine merge is Work, not a Milestone. If a picture of a
+  Result costs little (a plot at hand, a screenshot), save it in the project and name it in `FILES`.
+
+- **A state that changed**: an entry settled, an idea built, parked or declined. Edit nothing by hand:
+
+  ```
+  sh <root>/tools/py.sh tools/note.py . status PARK-I006 <<'NOTE'
+  Built — PARK-031
+  NOTE
+  ```
+
+  An idea is Raw, Maturing, Parked, Built or Declined, then ` — <note>`; built in part stays
+  `Maturing — built in part (what is left)`. A record entry is Open, Resolved, or
+  `Superseded by <id>`.
+
 - **A promise**, something the owner asked to keep true from now on: `.soul/promises.md`, in
-  their exact words. That list is its home: do not copy it into `CLAUDE.md` or ask to.
+  their exact words. Every session and helper agent is shown that list: do not copy it into
+  `CLAUDE.md` or ask to.
 
   ```
   sh <root>/tools/py.sh tools/promises.py add . <<'WORDS'
@@ -47,14 +66,17 @@ a story a rule "deserves".
   [details.md](details.md), *Mode finding*.
 
 The command takes the next id, the date and the file's layout. If it refuses, it says why; fix that.
-No mode given: pick idea or witness by the two lines above; ask only when it could be either.
+No mode given: pick idea or witness by the lines above; ask only when it could be either, or when
+the owner typed no text.
 
 **It counts at once. Never ask first, never hold a draft.** Started by you: one line in your reply,
 *"☀  Added THERMAL-231 — say no to strike it."* Typed by the owner: show the entry it printed, with
-the same words. On a no, the entry stays and its `STATUS` becomes `Declined by the owner <date>`
-(an idea: `Declined — by the owner <date>`). Do not commit.
+the same words. A correction to an entry from this session is an edit; an older one gets a new entry.
+On a no, the entry stays and its `STATUS` becomes `Declined by the owner <date>` (an idea:
+`Declined — by the owner <date>`). Do not commit.
 
-**Exit 3: no Soul record here.** Started by you: write nothing, say nothing. Typed by the owner:
+**Exit 3: no Soul record here.** A Soul project further up whose record is missing: say which folder,
+and `/soul-init` there. Otherwise, started by you: write nothing, say nothing. Typed by the owner:
 [details.md](details.md), *Where it writes*, has the two choices to offer. Create no file before
 they choose.
 

@@ -66,7 +66,7 @@ def parse(text):
 
 
 def _same(text):
-    return re.sub(r"\W+", " ", re.sub(r"\[(?:read|inherited)[^\]]*\]", "", text)).strip().lower()
+    return re.sub(r"\W+", " ", re.sub(r"\[(?:read|inherited|unchecked)[^\]]*\]", "", text)).strip().lower()
 
 
 def merge(notes, old):
@@ -77,6 +77,7 @@ def merge(notes, old):
     for name, _, body in record.parts(old):
         field = next((k for k in CARRIED + ("NEXT",) if name == k or name in record.ALIAS.get(k, ())), None)
         if field in CARRIED and field not in given and not record.is_empty(body):
+            body = aged(body, old) if field in _CHECKED_EACH_TIME else body
             notes[field] = notes[field] + "\n" + body if field in notes else body
             kept += [(field, i) for i in record.items(body)]
     there = {_same(i) for v in notes.values() for i in record.items(v) + v.split("\n")}
@@ -107,31 +108,44 @@ def told(kept, gone, where):
 
 
 def new_entries(project, old, repo):
-    """Entries added since the last save. The file holds the last ids it knew, per repo; an
-    older file holds only a date, so there only witness entries that are surely later count."""
-    got = record.ids_of(project)
-    for name, tag, body in record.parts(old):
-        if name == "RECORD UP TO" and tag.strip("[]") == repo:
-            marks = dict(re.findall(r"(witness|ideas) (\S+?)(?:,|$)", body))
-            return [i for n in ("witness", "ideas") for i in
-                    (got[n][len(got[n]) - got[n][::-1].index(marks[n]):] if marks.get(n) in got[n] else
-                     got[n] if n not in marks else [])]
-    if not old.strip():
-        return got["witness"] + got["ideas"]
-    if repo:
-        return []  # the lead's file, and this repo's first save into it: nothing to compare with
-    when = brief.written(old) or "9999"
-    path = record.store(project, "witness.md")
-    found = record.load("tools/witness-status.py").entries(record.text_of(path)) if path else []
-    out = []
-    for e in found:
-        day = re.match(r"\d{4}-\d\d-\d\d", e["when"] or "")
-        # An entry has a day and no hour: on the handoff's own day it counts only when that
-        # file gives no hour either, and never when the file already names it.
-        later = day and (day[0] > when[:10] or (day[0] == when))
-        if later and not re.search(re.escape(e["id"]) + r"\b", old):
-            out.append(e["id"])
-    return out
+    """What this session added. A second save in one session keeps the first one's list: the
+    owner is told of every entry once more at the next start, and may strike any (SOUL-A031)."""
+    new = record.later_entries(project, old, repo)
+    if record.same_session(old):
+        before = "".join(b for n, _, b in record.parts(old) if n == "NEW ENTRIES")
+        listed = [] if record.is_empty(before) else [i for i in re.split(r",\s*", before) if i]
+        new = listed + [i for i in new if i not in listed]
+    return new
+
+
+_AGE = re.compile(r"\s*\[unchecked since (\d{4}-\d\d-\d\d), (\d+) saves?\]")
+_CHECKED_EACH_TIME = ("OWED", "RUNNING")
+TOO_OLD = 3
+
+
+def aged(body, old):
+    """A carried part, each line marked with how long nobody has looked at it. An open check is
+    a claim: two projects acted on a stale one (SOUL-F061, F067)."""
+    same = record.same_session(old)
+    today = datetime.date.today().isoformat()
+
+    def mark(text):
+        m = _AGE.search(text)
+        if m and same:
+            return text
+        since, n = (m[1], int(m[2]) + 1) if m else (today, 1)
+        return "{} [unchecked since {}, {} save{}]".format(_AGE.sub("", text).rstrip(), since, n, "" if n == 1 else "s")
+
+    lead = r"(?:[-*]|\d+[.)]|\(\d+\))[ \t]"
+    starts = [m.start() for m in re.finditer(r"(?m)^" + lead, body)]
+    if not starts:
+        return mark(body)
+    cuts = ([0] if starts[0] else []) + starts + [len(body)]
+    return "\n".join(mark(body[i:j]) if body[i:j].strip() else "" for i, j in zip(cuts, cuts[1:]))
+
+
+def overdue(body):
+    return [i for i in record.items(body) if _AGE.search(i) and int(_AGE.search(i)[2]) >= TOO_OLD]
 
 
 def build(project, notes, old, repo):
@@ -145,10 +159,66 @@ def build(project, notes, old, repo):
     tag = " [{}]".format(repo) if repo else ""
     last = record.ids_of(project)
     lines.append("RECORD UP TO{}: {}".format(tag, ", ".join(
-        "{} {}".format(n, last[n][-1]) for n in ("witness", "ideas") if last[n]) or "empty"))
+        "{} {}".format(n, last[n][-1]) for n in ("witness", "ideas") if last[n]) or "empty") +
+        (", session " + record.session() if record.session() else ""))
     lines += ["RECORD UP TO{}: {}".format(" " + t if t else "", b) for n, t, b in record.parts(old)
               if n == "RECORD UP TO" and t.strip("[]") != repo]  # the other repos' places
     return "\n".join(lines).rstrip() + "\n", kept, gone, new
+
+
+def ideas_to_settle(project, hand):
+    """Ideas this session may have built: those being developed, and those its new record
+    entries or the plan's current items name."""
+    path = record.store(project, "ideas.md")
+    if not path:
+        return []
+    status = record.load("tools/ideas-status.py")
+    live = {i["id"]: i for i in status.report(path, record.text_of(path))["open"]}
+    log, plan = record.store(project, "witness.md"), record.plan_of(project)
+    new = record.later_entries(project, hand)
+    said = " ".join(e["what_full"] + " " + (e["status_full"] or "") for e in record.load("tools/witness-status.py")
+                    .entries(record.text_of(log)) if e["id"] in new) if log else ""
+    if plan:
+        ps = record.load("tools/plan-status.py")
+        busy = {i["id"] for i in ps.report(plan, record.text_of(plan))["now"]}
+        said += " ".join(ln for ln in record.text_of(plan).splitlines() if any("[" + b + "]" in ln for b in busy))
+    ids = [i for i, e in live.items() if e["state"] == "Maturing" or re.search(re.escape(i) + r"(?!\d)", said)]
+    if not ids:
+        return []
+    return ["- Ideas this session built, parked or declined? `note.py . status <id>` with Raw, Maturing, "
+            "Parked, Built or Declined, then ` \u2014 <note>` (built in part stays `Maturing \u2014 built in part "
+            "(what is left)`):\n" + "\n".join("    {}  {}  {}".format(i, live[i]["state"], live[i]["title"]) for i in ids[:8])]
+
+
+def plan_lines(project, keeper):
+    """The plan's upkeep, and what plan-status.py flags in it."""
+    up = record.load("hooks/upkeep.py")
+    plan = record.plan_of(keeper)
+    where = record.vault().answer(keeper, "plan") or ""
+    if plan and where.lower() != "off":
+        shown = plan if keeper != project else os.path.relpath(plan, project).replace(os.sep, "/")
+        out = ["- The plan, {}: the status word of each item this session moved; new follow-ups, each with "
+               "its source; items that rested on a replaced decision; a Done item leaves once its record entry "
+               "exists; the `Updated:` line.".format(shown)]
+        ps = record.load("tools/plan-status.py")
+        said = ps.text_report(ps.report(plan, record.text_of(plan)))
+        flags = [ln for ln in said[1:] if not ln.startswith(("Now:", "Next", "  ", "Updated "))]
+        return out + ["    to fix there: " + ln for ln in flags]
+    if where.lower() == "off" or plan:
+        return []
+    if where:
+        path = os.path.expanduser(where)
+        if "://" not in where and not os.path.exists(os.path.join(keeper, path)):
+            return ["- The plan is recorded as kept at {}, and nothing is there. In a save the owner asked for, "
+                    "ask once where it went and record it (`init-status.py record . plan '<x>'`, or `off`); in any "
+                    "other, name it under OWED.".format(where)]
+        return []
+    if up.upkeep_answer(project) == "off" or os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0":
+        return []
+    own = os.path.isfile(os.path.join(keeper, "plan.md"))
+    return ["- " + ("Soul keeps no plan here (the plan.md at the root is the project's own, never edited: the owner "
+                    "may name it, `init-status.py record . plan plan.md`)." if own else "No plan.md yet.") + " If open work goes on into the next session AND the owner typed this save: ask "
+            "once whether to start one (details.md, step 1). Never in a save a reminder or a script started."]
 
 
 def check(project):
@@ -159,14 +229,19 @@ def check(project):
         out.append("- {} record entries are Open: set STATUS on those this session settled "
                    "(tools/witness-status.py . lists them).".format(n))
     cursor, _, keeper = record.handoff_of(project)
-    plan = record.plan_of(keeper)
-    if plan and record.load("hooks/upkeep.py").upkeep_answer(project, "plan") != "off":
-        out.append("- The plan: update each item this session moved in {}.".format(
-            plan if keeper != project else os.path.relpath(plan, project).replace(os.sep, "/")))
+    old = record.text_of(cursor)
+    out.append("- A decision that replaced an earlier one: is the old entry marked? "
+               "(`note.py . status <old id>`, `Superseded by <new id>`; ask when you only infer it)")
+    out += ideas_to_settle(project, old)
+    out += plan_lines(project, keeper)
+    due = record.load("hooks/upkeep.py").mind_due(project)
+    if due:
+        out.append("- The Mind is due: {} record entries since {}. Run /soul-distill{}.".format(
+            *due, " only if the owner wants it: upkeep is off here"
+            if record.load("hooks/upkeep.py").upkeep_answer(project) == "off" else " now"))
     live = record.load("tools/promises.py").read(project)
     if live:
         out.append("- Promises kept ({}): did this session hear a new one, or end one?".format(len(live)))
-    old = record.text_of(cursor)
     for name, _, body in record.parts(old):
         if name not in _SILENT | {"NEXT", "NEXT STEP", "NEXT STEPS"} and not record.is_empty(body):
             out.append("- {} now. Check each; write the ones that still hold:\n{}".format(
@@ -183,7 +258,9 @@ def sync(project):
                        stdin=subprocess.DEVNULL)
     said = (r.stdout + r.stderr).strip().replace("\n", "; ")
     return "vault: " + (said or "no answer") + ("" if r.returncode == 0 else
-                                                " (exit {}: tell the owner)".format(r.returncode))
+                                                " (exit {}: tell the owner, word for word; never stash, reset "
+                                                "or remove a lock yourself. details.md says what each exit means)"
+                                                .format(r.returncode))
 
 
 def keep_replaced(keeper, old):
@@ -216,7 +293,7 @@ def save(project, text):
         where = keep_replaced(keeper, old)
         record.write(cursor, body)
     out = ["saved {} ({} lines){}".format(shown if project == os.path.abspath(".") else cursor, n,
-                                          "; it replaced the one of " + brief.written(old) if brief.written(old) else "")]
+                                          "; it replaced the one of " + record.written(old) if record.written(old) else "")]
     if old.strip() and not where:
         out.append("the replaced file was not kept: git does not ignore .ai/ here")
     out += told(left, gone, where)
@@ -224,7 +301,17 @@ def save(project, text):
     if lost:
         out.append("named but not found: " + ", ".join(lost))
     if new:
-        out.append("tell the owner: \u2600  Added {} \u2014 say no to strike any.".format(", ".join(new)))
+        out.append("tell the owner: \u2600  Added {} \u2014 say no to strike any. (Leave out those they "
+                   "dictated.)".format(", ".join(new)))
+    late = overdue(body)
+    if late:
+        out.append("nobody has checked these for {} saves or more. Check each now, or drop it, and save again "
+                   "with OWED as it then stands:".format(TOO_OLD))
+        out += ["  " + brief.cut(i, 200) for i in late]
+    if not old.strip() and not record.vault().is_link(os.path.join(keeper, ".soul")) and record.vault()._git(
+            keeper, "rev-parse", "--git-dir") and not record.vault()._git(keeper, "check-ignore", ".soul/handoff.md"):
+        out.append("git tracks .soul/handoff.md here, and it holds the owner's words: say so once, and offer to "
+                   "add it to .gitignore.")
     try:
         out.append("the owner's page: " + record.load("tools/home.py").write(project))
     except Exception as e:  # the save stands without it

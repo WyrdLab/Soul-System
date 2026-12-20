@@ -163,6 +163,10 @@ _ENDED = {"completed", "failed", "killed", "stopped"}  # seen in real transcript
 _ANSWERS_HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
                    "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
 _AGENT_ID_RE = re.compile(r"agentId: ([\w-]+)")
+# tools/save.py's first line of output: the handoff file was written by that command. Seen here
+# because a session's first stop has no earlier hash to compare with, and a save in a first
+# turn was answered with "241k tokens stale" (review, 2026-12-20).
+_SAVED_RE = re.compile(r"(?m)^saved \S.*handoff\.md \(\d+ lines\)")
 _BASH_ID_RE = re.compile(r"^\s*Command running in background with ID: ([\w-]+)")
 _NOTICE_RE = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID_RE = re.compile(r"<task-id>\s*([^<\s]+)\s*</task-id>")
@@ -289,7 +293,8 @@ def read_transcript(path, cwd, cursor_real):
             elif "<task-notification>" in ln:
                 kind = "notice"
             elif '"tool_result"' in ln and ("agentId" in ln or "running in background" in ln
-                                            or "stopped task" in ln or "is not running" in ln):
+                                            or "stopped task" in ln or "is not running" in ln
+                                            or "handoff.md (" in ln):
                 kind = "result"
             else:
                 continue
@@ -329,6 +334,10 @@ def read_transcript(path, cwd, cursor_real):
                     desc = inp.get("description") if isinstance(
                         inp.get("description"), str) else ""
                     m = None
+                    if "save.py" in str(inp.get("command") or "") and _SAVED_RE.search(text):
+                        at = [e[2] for e in events if e[0] in ("size", "write")]
+                        if at:
+                            events.append(("write", n, at[-1]))
                     if name in _LAUNCH_TOOLS and "Async agent launched" in text:
                         m = _AGENT_ID_RE.search(text)
                     elif name == "Bash":
@@ -345,7 +354,7 @@ def read_transcript(path, cwd, cursor_real):
                 continue
             for b in (rec.get("message") or {}).get("content") or []:
                 if (isinstance(b, dict) and b.get("type") == "tool_use"
-                        and b.get("name") in (_LAUNCH_TOOLS | _STOP_TOOLS | {"Bash"})):
+                        and b.get("name") in (_LAUNCH_TOOLS | _STOP_TOOLS | {"Bash", "PowerShell"})):
                     inp = b.get("input")
                     calls[b.get("id")] = (b.get("name"), inp if isinstance(inp, dict) else {})
             size = _context_size(rec)
@@ -551,7 +560,9 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
             # v3.20.0 (SENSOR-BED): the cursor has a RUNNING field; "add a line" grew a
             # prose block that the next request added beside instead of replacing.
             lines.append("- background work is running that the handoff file does not mention: "
-                         "set its RUNNING field ({}{}).".format(names, more))
+                         "set its RUNNING field ({}{}): what its result decides, and the next step "
+                         "for each way it can end. A run that chooses things alone lists them in "
+                         ".ai/runs/<date>-<run>-decisions.md, named there too.".format(names, more))
         elif kind in ("compact", "growth"):
             what = ("a summary (compaction) happened since it was last written"
                     if kind == "compact" else
@@ -724,10 +735,10 @@ def _held_count(path):
     return items or None
 
 
-def held_note(cwd):
+def held_note(cwd, asked=False):
     """The --start line ("☀  N Mind changes wait for your yes: <path>"), or None:
     no held file, not a Soul project, or upkeep off."""
-    if not _gate()._is_soul_project(cwd) or upkeep_answer(cwd) == "off":
+    if not _gate()._is_soul_project(cwd) or (upkeep_answer(cwd) == "off" and not asked):
         return None
     try:
         names = sorted(n for n in os.listdir(os.path.join(cwd, HELD_DIR))
