@@ -79,7 +79,8 @@ def gather(project):
     jobs = [j for j in jobs if j]
     with ThreadPoolExecutor(5) as pool:
         said = list(pool.map(lambda j: tool(project, j[1], *j[2]), jobs))
-    out = [("WAITING FOR THE OWNER", "" if record.steps_out(cursor) else record.part(record.text_of(cursor), "OWED"))]
+    hand = "" if record.steps_out(cursor) else record.text_of(cursor)
+    out = [("WAITING FOR THE OWNER", record.part(hand, "ASK")), ("OPEN WORK, FROM THE HANDOFF", record.part(hand, "OWED"))]
     out += [(j[0], s) for j, s in zip(jobs, said)]
     if not plan and outside and outside != "off":
         out.append(("PLAN", "kept outside Soul at {} (not read here)".format(outside)))

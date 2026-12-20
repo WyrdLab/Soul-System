@@ -8,13 +8,14 @@ The notes are these headings, each optional but the first; anything else is refu
 
     NOW:        where things stand, two or three sentences
     NEXT:       the next action, or "nothing owed"
-    OWED:       a question waiting for the owner, an open check, work not done
+    ASK:        what only the owner can do: a question, a thing to look at. Written to them
+    OWED:       an open check, work not done
     RUNNING:    background work: what, where its output goes, what to do when it ends
     WATCH OUT:  what a newcomer would get wrong and no file says
     DETAILS:    paths worth opening, one line each
 
-Code adds the clock's date and the entries added since the last save. OWED, RUNNING and WATCH
-OUT stay from the old file when the notes leave them out; when the notes replace them, every
+Code adds the clock's date and the entries added since the last save. ASK, OWED, RUNNING and
+WATCH OUT stay from the old file when the notes leave them out; when the notes replace them, every
 line that went is printed, so nothing owed disappears unsaid. It refuses a file over 150 lines,
 keeps the last five files it replaced in .ai/handoff-before/, remakes the owner's page
 (tools/home.py), and syncs the vault when there is one.
@@ -33,7 +34,7 @@ import brief  # noqa: E402
 import record  # noqa: E402
 from record import FIELDS, Refuse  # noqa: E402
 
-CARRIED = ("OWED", "RUNNING", "WATCH OUT")
+CARRIED = ("ASK", "OWED", "RUNNING", "WATCH OUT")
 MAX_LINES = 150
 KEEP = 5  # replaced files
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))

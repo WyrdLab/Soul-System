@@ -12,6 +12,7 @@ import html
 import os
 import re
 import sys
+import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brief  # noqa: E402
@@ -31,7 +32,7 @@ section{{background:var(--card);border:1px solid var(--line);border-radius:14px;
 .two{{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-bottom:18px}}.two section{{margin:0}}
 p{{margin:0 0 8px;overflow-wrap:anywhere}}ul{{margin:0;padding:0;list-style:none}}li{{padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}}
 li:first-child{{border-top:0;padding-top:0}}small{{color:var(--soft);white-space:nowrap}}#story small,p small{{white-space:normal}}q{{quotes:none;font-size:17px}}.none{{color:var(--soft)}}
-summary{{cursor:pointer;color:var(--soft);padding-top:10px}}input{{width:100%;font:inherit;padding:9px 12px;margin:0 0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}}
+a{{color:inherit;text-decoration-color:var(--gold);text-underline-offset:3px}}summary{{cursor:pointer;color:var(--soft);padding-top:10px}}input{{width:100%;font:inherit;padding:9px 12px;margin:0 0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}}
 input:focus-visible,summary:focus-visible{{outline:2px solid var(--gold);outline-offset:2px}}[hidden]{{display:none}}
 </style></head><body><main><h1>{name}</h1><p class="when">{when}</p>
 {body}</main>{script}</body></html>
@@ -56,6 +57,17 @@ def clean(s):
 
 def items(text):
     return [c for c in map(clean, record.items(text)) if c]
+
+
+def linked(project, text):
+    """Escaped text in which each file the project has opens from the page. A path out of the
+    project is left as text."""
+    def link(m):
+        name = m[0].rstrip(".")
+        if ".." in name.split("/") or not os.path.exists(os.path.join(project, name)):
+            return m[0]
+        return '<a href="../{}">{}</a>{}'.format(urllib.parse.quote(name), name, m[0][len(name):])
+    return re.sub(r"(?<![\w./~&;-])[\w.-]+(?:/[\w.-]+)+", link, esc(text))
 
 
 def lst(rows, empty):
@@ -92,12 +104,15 @@ def build(project):
     base = os.path.realpath(project)
     get = lambda k: record.part(hand, k)
     now, nxt = get("NOW"), get("NEXT")
-    owed = items(get("OWED"))
-    body = [section("Waiting for you" if owed else "Nothing is waiting for you",
-                    lst([esc(x) for x in owed], "The last session left no open question."), "you" if owed else "")]
-    two = [section("Where it stands", lst([esc(x) for x in items(now)], "No handoff has been saved yet.")),
-           section("Next", lst([esc(x) for x in items(nxt)], "Nothing is owed."))]
+    show = lambda text: [linked(project, x) for x in items(text)]
+    ask, owed = show(get("ASK")), show(get("OWED"))
+    body = [section("Waiting for you" if ask else "Nothing is waiting for you",
+                    lst(ask, "The last session left no question for you."), "you" if ask else "")]
+    two = [section("Where it stands", lst(show(now), "No handoff has been saved yet.")),
+           section("Next", lst(show(nxt), "Nothing is planned."))]
     body.append('<div class="two">{}</div>'.format("".join(two)))
+    if owed:
+        body.append(section("Still open", lst(owed, "")))
     kept = []
     for p in f["promises"]:
         m = re.match(r'"(.*)"\s*\((\d{4}-\d\d-\d\d)\)(.*)$', p)
@@ -105,9 +120,9 @@ def build(project):
                     else "<q>{}</q>".format(esc(p)))
     body.append(section("Promises kept in view", lst(
         kept, "None yet. Say what must stay true, and Soul keeps it beside every request.")))
-    run = items(get("RUNNING"))
+    run = show(get("RUNNING"))
     if run:
-        body.append(section("Running at the last save", lst([esc(x) for x in run], "")))
+        body.append(section("Running at the last save", lst(run, "")))
     if f["plan"]:
         body.append(section("In the plan now", lst([esc(re.sub(r"^\S+\s+(Doing|Todo|Blocked)\s+", r"\1: ", p)) for p in f["plan"]], "")))
     rows = []

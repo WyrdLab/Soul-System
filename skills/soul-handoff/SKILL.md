@@ -24,14 +24,15 @@ not yours to do.
    sh <root>/tools/py.sh tools/save.py . <<'NOTES'
    NOW: where things stand, two or three sentences
    NEXT: the next action, or "nothing owed"
-   OWED: a question waiting for the owner, an open check, work not done
+   ASK: what only the owner can do, a question or a thing to look at, written to them
+   OWED: an open check, work not done
    RUNNING: background work: what, where its output goes, what to do when it ends
    WATCH OUT: what a newcomer would get wrong and no file says
    NOTES
    ```
 
-   Only `NOW` is required. `OWED`, `RUNNING` and `WATCH OUT` carry over when left out. When you
-   write one, it replaces the whole old list: include every line that still holds, and write
+   Only `NOW` is required. `ASK`, `OWED`, `RUNNING` and `WATCH OUT` carry over when left out. The
+   owner reads `ASK` on their own page (`.ai/soul-home.html`). When you write one of these four, it replaces the whole old list: include every line that still holds, and write
    `none` when it is over. The command prints each line that went; save again if one still holds.
    `DETAILS:` takes paths worth opening. Write a claim only if you checked it in
    this session; otherwise say it is unchecked. Give the command that shows a number, not the

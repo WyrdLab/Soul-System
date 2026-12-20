@@ -429,13 +429,19 @@ class Home(Case):
 
     def test_shows_what_waits_and_what_is_kept(self):
         run("promises.py", "add", self.d, stdin=TREE)
-        r = run("save.py", self.d, stdin="NOW: one.\nNEXT: plant it\nOWED:\n- which colour?\n- how tall?\n")
+        r = run("save.py", self.d, stdin="NOW: one.\nNEXT: plant it\nASK:\n- which colour?\n- how tall?\nOWED: see docs/a b/x.md, docs/plan.md and ../out/y.md.\n")
         self.assertIn("soul-home.html", r.stdout)
         page = self.get(".ai/soul-home.html")
         for want in ("Waiting for you", "<li>which colour?</li><li>how tall?</li>", TREE, "plant it", "The park has a path."):
             self.assertIn(want, page)
-        run("save.py", self.d, stdin="NOW: one.\nOWED: none\n")
-        self.assertIn("Nothing is waiting for you", self.page())
+        self.assertLess(page.index("how tall?"), page.index("Still open"))
+        self.put("docs/plan.md", "x");
+        self.assertIn('<a href="../docs/plan.md">docs/plan.md</a> and ../out/y.md', self.page())
+        self.assertIn("2 waiting for you", self.hook("brief.py", "session-start", source="startup")["systemMessage"])
+        run("save.py", self.d, stdin="NOW: one.\nASK: none\n")  # open work is not a question for the owner
+        page = self.page()
+        self.assertIn("Nothing is waiting for you", page)
+        self.assertIn("Still open", page)
 
     def test_old_layout(self):
         self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-20\nNEXT-SESSION FOCUS: none given\n"
@@ -450,11 +456,11 @@ class Home(Case):
         bad = "<script>alert(1)</script><img src=x onerror=alert(1)>"
         self.put(".soul/witness.md", "# W\n" + entry(1, bad))
         self.put(".soul/promises.md", "- " + bad + "\n")
-        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: " + bad + "\nOWED: " + bad + "\n")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: " + bad + "\nASK: " + bad + "\nOWED: " + bad + "\n")
         page = self.page()
         self.assertNotIn("<script>alert", page)
         self.assertNotIn("<img", page)
-        self.assertEqual(page.count("&lt;script&gt;alert"), 4)
+        self.assertEqual(page.count("&lt;script&gt;alert"), 5)
 
     def test_plan_dates_and_ids_cannot_run_as_code_either(self):
         self.put(".soul/plan.md", "# Plan\nUpdated: 2026-12-20\n\n## Now\n\n- [PL01] <img src=x> \u2014 Doing \u00b7 after: \u2014 \u00b7 source: <img src=y>\n")
@@ -539,11 +545,11 @@ class Options(Case):
         return r.stdout
 
     def test_gathers_every_source(self):
-        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: x\nOWED: which colour?\n")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: x\nASK: which colour?\nOWED: an open check\n")
         self.put(".soul/ideas.md", "# Ideas\n\n## T-I001 \u2014 A pump\nSTATUS:    Raw\n")
         self.put("CLAUDE.md", "# P\n\n**Stage: pre-release** since 2026-12-01\nNext stage when: a user asks\n\nother\n")
         text = self.options()
-        for want in ("which colour?", "A pump", "T-001", "a user asks"):
+        for want in ("OWNER\nwhich colour?", "HANDOFF\nan open check", "A pump", "T-001", "a user asks"):
             self.assertIn(want, text)
         self.assertNotIn("other", text)
         self.assertNotIn("UPSTREAM", text)

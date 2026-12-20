@@ -166,6 +166,9 @@ def for_owner(f):
     step = next_step(f["handoff"])
     if step:
         bits.append("next: " + step)
+    ask = record.part(f["handoff"], "ASK")
+    if ask:
+        bits.append("{} waiting for you".format(len(record.items(ask))))
     if f["promises"]:
         bits.append("{} promise{} kept in view".format(
             len(f["promises"]), "" if len(f["promises"]) == 1 else "s"))

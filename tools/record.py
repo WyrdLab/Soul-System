@@ -153,11 +153,11 @@ def ids_of(project):
 
 # ---------------------------------------------------------------- the handoff file's parts
 
-FIELDS = ("NOW", "NEXT", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
+FIELDS = ("NOW", "NEXT", "ASK", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
 _MINE = FIELDS + ("NEW ENTRIES", "RECORD UP TO")
 _OLD = ("NEXT-SESSION FOCUS", "WHERE WE ARE", "LIVE AL", "OPEN GATES", "NEXT STEPS", "NEXT STEP",
         "NEW ENTRIES", "SUGGESTED ROLES / SKILLS", "UNCONFIRMED", "POINTERS", "RUNNING", "PLAN",
-        "WATCH OUT", "DETAILS", "OWED", "NEXT", "NOW")
+        "WATCH OUT", "DETAILS", "OWED", "ASK", "NEXT", "NOW")
 ALIAS = {"NOW": ("WHERE WE ARE",), "NEXT": ("NEXT STEP", "NEXT STEPS"), "OWED": ("OPEN GATES",)}
 _TAG = r"(?P<tag>(?:[ \t]*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)"
 _NEW_HEAD = re.compile(r"(?P<name>{}){}:[ \t]*(?P<rest>.*)$".format("|".join(_MINE), _TAG))
