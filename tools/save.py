@@ -16,8 +16,8 @@ The notes are these headings, each optional but the first; anything else is refu
 Code adds the clock's date, the entries added since the last save, and the plan's and the
 promises' places. It keeps OWED and RUNNING from the old file when the notes leave them
 out, and says so: those are the two a careless save would lose. It refuses a file over 150
-lines, keeps the file it replaces in .ai/handoff-before.md, and syncs the vault when there
-is one.
+lines, keeps the file it replaces in .ai/handoff-before.md, remakes the owner's page
+(tools/home.py), and syncs the vault when there is one.
 
 /soul-handoff asked the model for all of this in 4,900 words of instructions: $2.12 to
 $2.32 over the 20 saves of one hard-park run (three Soul runs, 2026-12-20, Sonnet 5.5).
@@ -62,7 +62,7 @@ def parse(text):
 def old_field(text, field):
     """What the file being replaced says for a field, in either layout; '' when empty."""
     for name in (field, OLD_NAMES.get(field, field)):
-        m = re.search(r"(?ms)^{}:?[ \t]*(.*?)(?=^[A-Z][A-Z /-]{{2,}}(?::| \()|\Z)".format(name), text)
+        m = re.search(r"(?ms)^{}(?: \([^\n]*\))?:[ \t]*(.*?)(?=^[A-Z][A-Z /-]{{2,}}(?::| \()|\Z)".format(name), text)
         if m:
             body = m[1].strip()
             return "" if EMPTY.match(body) or re.match(r"(?i)none\b[^\n]*\Z", body) else body
@@ -183,6 +183,10 @@ def main(argv):
         print("named but not found: " + ", ".join(gone))
     if new:
         print("tell the owner: \u2600  Added {} \u2014 say no to strike any.".format(", ".join(new)))
+    try:
+        print("the owner's page: " + brief.load("tools/home.py").write(project))
+    except Exception as e:  # the save stands without it
+        print("the owner's page was not remade: {}".format(e))
     v = sync(os.path.dirname(os.path.dirname(cursor)))
     if v:
         print(v)

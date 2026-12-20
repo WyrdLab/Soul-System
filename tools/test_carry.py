@@ -212,5 +212,41 @@ class Save(Case):
         self.assertIn("which colour?", out["hookSpecificOutput"]["additionalContext"])
 
 
+class Home(Case):
+    def page(self):
+        r = run("home.py", self.d)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        return self.get(".ai/soul-home.html")
+
+    def test_shows_what_waits_and_what_is_kept(self):
+        run("promises.py", "add", self.d, TREE)
+        r = run("save.py", self.d, stdin="NOW: one.\nNEXT: plant it\nOWED:\n- which colour?\n- how tall?\n")
+        self.assertIn("soul-home.html", r.stdout)
+        page = self.get(".ai/soul-home.html")
+        for want in ("Waiting for you", "<li>which colour?</li><li>how tall?</li>", TREE, "plant it", "The park has a path."):
+            self.assertIn(want, page)
+        run("save.py", self.d, stdin="NOW: one.\nOWED: none\n")
+        self.assertIn("Nothing is waiting for you", self.page())
+
+    def test_old_layout(self):
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-20\nNEXT-SESSION FOCUS: none given\n"
+                 "WHERE WE ARE (run `git status`): all well\nOPEN GATES:  one [read]\n             two [read]\n"
+                 "NEXT STEP:   plant it [read]\nNEW ENTRIES: none\n")
+        page = self.page()
+        for want in ("<li>all well</li>", "<li>one</li><li>two</li>", "<li>plant it</li>"):
+            self.assertIn(want, page)
+        self.assertNotIn("FOCUS", page)
+
+    def test_record_text_cannot_run_as_code(self):
+        bad = "<script>alert(1)</script><img src=x onerror=alert(1)>"
+        self.put(".soul/witness.md", "# W\n" + entry(1, bad))
+        self.put(".soul/promises.md", "- " + bad + "\n")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: " + bad + "\nOWED: " + bad + "\n")
+        page = self.page()
+        self.assertNotIn("<script>alert", page)
+        self.assertNotIn("<img", page)
+        self.assertEqual(page.count("&lt;script&gt;alert"), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,14 +29,17 @@ reason and incident behind each: `contract-reasons.md`, in the Soul plugin's
    unguessable dies with the session. Where capture instruments are unavailable
    (automated/headless sessions write no record files), force-comments at the code
    site and the handoff document ARE the record.
-6. **Resume from `.soul/handoff.md`; leave an updated cursor behind** — resume
-   with `/soul-resume`; write the cursor with `/soul-handoff`, not by hand.
+6. **Resume from `.soul/handoff.md`; leave an updated cursor behind** — a new session
+   is given it at the start (if not: `/soul-resume`); write it with `/soul-handoff`.
    After a context summary, re-read `.soul/handoff.md` before acting (SOUL-I069).
 7. **When the right choice depends on knowledge only the owner has** — intent,
    preference, private context — **ask**; do not push harder on available evidence
    as a substitute. Ask before you build on that choice, not after; a choice you can
    settle by reading or running is not the owner's. Only if you have been told no one
    can answer, take the path easiest to undo and say which.
+   **A promise** is something the owner asked to keep true (a place kept free, a limit,
+   a never). Record their words in `.soul/promises.md` when you hear them. A request that
+   would break one, or use up what it keeps, gets one question before any change.
 8. **Overrides happen out loud.** When urgency wins over a rule, say so explicitly
    — never silently.
 9. **Report briefly.** Answer first, in short plain sentences, one topic at a time,
