@@ -161,6 +161,10 @@ shared rule that an inherited pointer is a claim to verify.
 - **soul-handoff:** preserve the shared cursor and provenance. When running in the
   Soul System source repo, route system lessons to its existing witness/ideas
   stores, not to an `upstream.md` aimed back at itself (known SOUL-187 gap).
+- **Start page and promises:** the Codex adapter gives the start page (`tools/brief.py`) and the
+  owner's promises (`.soul/promises.md`) once, at session start, and the promises again after
+  a compaction. Claude Code also puts the promises beside every request; Codex does not, so
+  re-read the list before a change that moves, removes or replaces something.
 - **Upkeep:** the Codex adapter reports held Mind changes at startup. On a
   compacted session it reminds the model to re-read an existing `.soul/handoff.md`
   unless the project opted out with `upkeep: off`. That is one shared line in

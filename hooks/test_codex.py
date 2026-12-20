@@ -62,6 +62,19 @@ class CodexEvents(unittest.TestCase):
         action()
         self.event("PostToolUse", tool_name="Bash", tool_use_id="call-1")
 
+    def test_start_page_and_promises_at_session_start(self):
+        soul = Path(self.project, ".soul")
+        soul.mkdir(exist_ok=True)
+        (soul / "witness.md").write_text("# W\n", encoding="utf-8")
+        (soul / "handoff.md").write_text("# Handoff \u2014 2026-12-20\nNOW: half built.\n", encoding="utf-8")
+        (soul / "promises.md").write_text("- keep the middle clear\n", encoding="utf-8")
+        text = json.loads(self.event("SessionStart")[1])["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("NOW: half built.", text)
+        self.assertIn("1. keep the middle clear", text)
+        text = json.loads(self.event("SessionStart", source="compact")[1])["hookSpecificOutput"]["additionalContext"]
+        self.assertNotIn("half built", text)
+        self.assertIn("1. keep the middle clear", text)
+
     def test_startup_delivers_actual_contract(self):
         code, out, err = self.event("SessionStart")
         context = json.loads(out)["hookSpecificOutput"]["additionalContext"]

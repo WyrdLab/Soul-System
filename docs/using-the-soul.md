@@ -94,10 +94,16 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
 **What you do:**
 
 - Say no to any new entry you don't want kept (silence is a yes).
-- Start a session with `/soul-resume` (picks up where the last one left off) and
-  end one with `/soul-handoff` (leaves the cursor for the next; in long sessions it
-  also runs by itself). Ask "what's
-  next?" with `/soul-next`. The handoff also closes the entries in `witness.md`
+- Just start. A new session is given where things stand before your first message; ask
+  "where were we?" to hear it. When you stop, say so ("that's it for today") or type
+  `/soul-handoff`, and it leaves the note for the next one; in long sessions it also runs by
+  itself. Ask "what's next?" with `/soul-next`.
+- Say what must stay true, once: "no blue flowers", "leave room here for later". Soul keeps
+  your words in `.soul/promises.md` and puts them beside every request, so a later request that
+  would break one gets a question before anything changes. The list is yours to edit: one
+  bullet, one promise. Say so when a promise is over, and it moves under *Let go*.
+- Look for yourself: `.ai/soul-home.html` is one page with what waits for you, what is next,
+  your promises and the story so far. Every handoff remakes it. Nothing leaves your computer. The handoff also closes the entries in `witness.md`
   that the session resolved, and `/soul-next` adds one line when entries have
   stayed open over 30 days (`tools/witness-status.py` lists the open ones).
 - Want the story of a week, a version or a long run? `/soul-debrief` writes one page in

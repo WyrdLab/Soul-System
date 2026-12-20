@@ -294,6 +294,9 @@ class Note(Case):
             with open(os.path.join(other, "ideas.md"), "w") as f:
                 f.write("my own ideas\n")
             self.assertEqual(run("note.py", other, "idea", stdin="x\n").returncode, 3)
+            self.assertEqual(run("note.py", other, "idea", "--code", "PARK", stdin="x\n").returncode, 3)
+            with open(os.path.join(other, "ideas.md")) as f:
+                self.assertEqual(f.read(), "my own ideas\n")
             self.assertEqual(os.listdir(other), ["ideas.md"])
 
     def test_a_new_project_needs_a_code_once(self):

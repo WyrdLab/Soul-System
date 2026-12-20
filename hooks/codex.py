@@ -220,6 +220,24 @@ def _upkeep_note(cwd, source):
         return ""
 
 
+def _carry_note(cwd, source):
+    """Where the project stands and the owner's promises, as Claude Code's own hooks give
+    them (tools/brief.py, tools/promises.py). Codex gets the promises at the start only:
+    this adapter has no hook at each request. After a compaction, the promises alone. Never
+    raises: the contract context must still go out."""
+    out = []
+    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(cwd))),
+                      ("promises.py", lambda m: m.beside_request(cwd).replace("this message", "a request"))):
+        try:
+            spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            out.append(make(mod))
+        except Exception:
+            pass
+    return "\n\n".join(x for x in out if x)
+
+
 def _handle(data):
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not Path(cwd).is_dir() or not gate._is_soul_project(cwd):
@@ -237,6 +255,7 @@ def _handle(data):
             "Use $soul-system:soul-resume to check stale project wiring.\n\n" + contract
             + (f"\n\n{note}" if source != "compact" and (note := _guard_session_note(cwd)) else "")
             + (f"\n\n{upkeep}" if (upkeep := _upkeep_note(cwd, source)) else "")
+            + (f"\n\n{carry}" if (carry := _carry_note(cwd, source)) else "")
         ))
         return 0
     if event not in ("PreToolUse", "PostToolUse", "Stop"):

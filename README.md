@@ -59,7 +59,8 @@ Then, in your project:
 It shows the whole setup before it writes anything, and asks one question: where your notes should live. They
 can go in the project's git, in a private repo of yours, or stay only on your computer.
 
-After that, work as usual. End a session with `/soul-handoff` and start the next one with `/soul-resume`.
+After that, work as usual. Each session starts knowing where the last one stopped. Say "that's it for today" when
+you finish, and Soul leaves a note for the next one.
 
 ## What it does
 
@@ -69,8 +70,13 @@ After that, work as usual. End a session with `/soul-handoff` and start the next
 
 - **While you work**, the AI writes down decisions and the reasons for them, and tells you when it does. Say no,
   and the note is marked as declined.
-- **When you stop**, `/soul-handoff` leaves a note: where you are and what comes next.
-- **When you come back**, `/soul-resume` reads it and carries on.
+- **When you say something must stay true** ("keep the middle clear, a big tree goes there later"), Soul writes it on
+  a short list of promises and shows the AI that list with every request. A request that would break one gets a
+  question first.
+- **When you stop**, say so, or type `/soul-handoff`: it leaves a note with where you are and what comes next.
+- **When you come back**, the AI already has that note. Ask "where were we?".
+- **When you want to see for yourself**, open `.ai/soul-home.html`: what waits for you, what is next, your promises and
+  the story so far. Soul remakes the page at every handoff.
 - **When the AI says "done"**, a reminder asks what was really checked. It misses some, and it does not test the
   work itself.
 - **When the AI commits**, a check looks for passwords and for names you listed as private.
@@ -84,7 +90,7 @@ These five are enough to start:
 | Command | When |
 |---|---|
 | `/soul-init` | Once per project; again any time to see the settings, or to repair |
-| `/soul-resume` | Starting a session: pick up where the last one stopped |
+| `/soul-resume` | Where were we? (a new session already knows; this asks it to tell you) |
 | `/soul-handoff` | Ending a session: leave the next one a note |
 | `/soul-capture` | Keep an idea, or a record of what happened |
 | `/soul-next` | What to do next, from the record |
