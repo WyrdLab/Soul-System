@@ -2,7 +2,8 @@
 """Write the handoff file in one step: the AI gives the few lines only it knows, code adds the rest.
 
     save.py [<project>] < notes        write .soul/handoff.md, then report
-    save.py --check [<project>]        what to settle first, and what is still owed; writes nothing
+    save.py --check [<project>]        what to settle, and what is still owed; writes nothing (a save
+                                       prints the same list, less the old parts, after writing)
 
 The notes are these headings, each optional but the first; anything else is refused:
 
@@ -40,6 +41,10 @@ KEEP = 5  # replaced files
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
 # Written anew each time, or found by code: the old text of these goes without a word.
 _SILENT = {"NOW", "WHERE WE ARE", "NEW ENTRIES", "RECORD UP TO"}
+# Every later session reads the handoff on every turn (the start page carries it): in the ten-promise park
+# (2026-12-20) one note's WATCH OUT reached 3,000 characters, most of it rules park.py's check already held,
+# and ASK 1,900, a pile of "say if you want". A note past these is told so; it is never refused.
+LONG = {"WATCH OUT": 1500, "ASK": 1000}
 ROOM = 8000  # characters of left-out text printed; the rest is named by its file
 
 
@@ -226,8 +231,9 @@ def plan_lines(project, keeper):
             "once whether to start one (details.md, step 1). Never in a save a reminder or a script started."]
 
 
-def check(project):
-    """What to settle before a save."""
+def check(project, after=False):
+    """What to settle before a save; after=True: what to settle once it is saved (the save already
+    printed the old lines it dropped, so the old file's parts are not listed again)."""
     out = []
     n, _ = brief.witness(project)
     if n:
@@ -251,7 +257,7 @@ def check(project):
         live, _ = [], out.append("- The promises cannot be read: {}. Tell the owner.".format(e.args[1]))
     if live:
         out.append("- Promises kept ({}): did this session hear a new one, or end one?".format(len(live)))
-    for name, _, body in record.parts(old):
+    for name, _, body in ([] if after else record.parts(old)):
         if name not in _SILENT | {"NEXT", "NEXT STEP", "NEXT STEPS"} and not record.is_empty(body):
             out.append("- {} now. Check each; write the ones that still hold:\n{}".format(
                 name or "Outside every heading", "\n".join("    - " + i for i in record.items(body))))
@@ -314,6 +320,17 @@ def save(project, text):
     if new:
         out.append("tell the owner: \u2600  Added {} \u2014 say no to strike any. (Leave out those they "
                    "dictated.)".format(", ".join(new)))
+    for part, most in LONG.items():
+        size = len(record.part(body, part))
+        if size > most:
+            out.append("{} is {} characters (keep it under {}): every turn of every later session reads it. {}".format(
+                part, size, most, "Keep what no file says; a rule a check in the code holds goes in a comment at that "
+                "check" if part == "WATCH OUT" else "Keep what blocks work or waits on the owner; fold the rest into "
+                "one line, or drop what they let pass"))
+    settle = check(project, after=True)
+    if settle:  # one call where there were two: --check, then the save (2026-12-21, cost)
+        out.append("settle these in the record now (save again only if the note changes):")
+        out += settle
     late = overdue(body)
     if late:
         out.append("nobody has checked these for {} saves or more. Check each now, or drop it, and save again "

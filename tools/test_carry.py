@@ -316,6 +316,13 @@ class Save(Case):
         self.assertIn("refund Mrs Hill", run("save.py", "--check", self.d).stdout + self.before())
         self.assertIn("how tall is the wall?", run("save.py", "--check", self.d).stdout)
 
+    def test_a_long_watch_out_or_ask_is_told_never_refused(self):
+        r = self.save("NOW: x\nWATCH OUT: " + "the pump is loud. " * 100 + "\nASK: short\n")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("WATCH OUT is 1799 characters", r.stdout)
+        self.assertNotIn("ASK is", r.stdout)
+        self.assertNotIn("characters (keep", self.save("NOW: y\nWATCH OUT: the pump is loud\n").stdout)
+
     def test_every_older_way_of_writing_what_is_owed(self):
         for head in ("OPEN GATES [read]:", "## OPEN GATES\n", "**OPEN GATES:**", "Open gates:", "## Open gates (2)\n", "OWED:"):
             self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\n{} None of the 12 invoices is sent\nNEXT STEP: x\n".format(head))

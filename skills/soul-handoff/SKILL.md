@@ -12,8 +12,7 @@ not yours to do.
 `<root>` is two levels above this skill's base directory. **Codex:** read
 [the host integration](../../operations/codex.md) first.
 
-1. **Record what would be lost.** Run `sh <root>/tools/py.sh tools/save.py --check .` and settle
-   each line it prints. A decision, a fact or an idea from this session that no file holds yet
+1. **Record what would be lost.** A decision, a fact or an idea from this session that no file holds yet
    goes into the record now (`/soul-capture`: append it at once, unmarked; it counts as
    accepted, and silence keeps it). Do not hold a draft for a go: the owner is usually leaving.
    A design settled in chat only goes into a spec or ADR (`docs/adr/`). Can you name the file of
@@ -29,7 +28,7 @@ not yours to do.
    ASK: what only the owner can do, a question or a thing to look at, written to them
    OWED: an open check, work not done
    RUNNING: background work: what, where its output goes, what to do when it ends
-   WATCH OUT: what a newcomer would get wrong and no file says
+   WATCH OUT: what a newcomer would get wrong and no file says (a rule the code checks: a comment there)
    NOTES
    ```
 
@@ -38,7 +37,9 @@ not yours to do.
    when it is over. The command prints each old line that is not in the new file (`NOW` aside: it is replaced): save again if
    one still holds. The owner reads `ASK` on their own page (`.ai/soul-home.html`). `DETAILS:`
    takes paths worth opening. Write a claim only if you checked it in this session; otherwise say
-   it is unchecked. Give the command that shows a number, not the number, when it will change by
+   it is unchecked. After the save it prints what to settle in the record: settle each line
+   (a STATUS to set, an entry to mark, a promise heard), and save again only if the note changes.
+   Give the command that shows a number, not the number, when it will change by
    itself. An `OWED` line marked `[unchecked since …]` is an old claim: check it now and write it
    fresh, or drop it and say so. Keep the owner's own words for a topic they named, and what the words pointed at.
 
