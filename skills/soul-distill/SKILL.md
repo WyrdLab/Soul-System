@@ -1,6 +1,6 @@
 ---
 name: soul-distill
-description: "Refresh the project's Mind (mind.md): compress the record (witness, findings, ideas, amendments) into the few things a later session could not work out again. Use when the user asks, or run it unasked when the record has grown (about 15 new witness entries since its Last-distilled date, or a finding closed or an amendment accepted), checked when the handoff file is refreshed, at most once a day. Grades every change: minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are applied on their own with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the user's yes, and tools/mind-guard.py is the brake. With upkeep off in .soul/settings.md, propose it and wait instead."
+description: Refresh the project's Mind (mind.md) from the record. Use when the user asks, or run it unasked, at most once a day, when the record has grown (about 15 new witness entries since its Last-distilled date, or a finding closed or an amendment accepted). Minor changes are applied with a one-line notice; a cut or a changed rule waits for the user's yes. With upkeep off in .soul/settings.md, propose it and wait.
 ---
 
 # /soul-distill — refresh the Mind

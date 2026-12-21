@@ -1,6 +1,6 @@
 ---
 name: soul-capture
-description: "Capture to the record in one of three modes — idea (quick, forward-looking), witness (light structure, what happened), finding (a full write-up). The mode is the first argument. Use when the user asks to capture; in a project without Soul, a capture the user types offers to just keep notes there or to set up Soul. Use it on your own only in a project that already uses Soul or keeps Soul notes: when you spot something a later session could not work out again — a fact, decision or convention — in idea or witness mode only: append it at once, unmarked, and say so in one line (\"say no to strike it\"); the user's no marks it declined. A witness entry the user types is appended the same way and shown in full. Never start finding mode yourself; turning a note into a finding is the user's call."
+description: "Capture to the record: idea, witness or finding (the mode is the first argument). Use when the user asks to capture; in a project without Soul, a capture the user types offers to just keep notes there or to set up Soul. Use it on your own only in a project that already uses Soul or keeps Soul notes, in idea or witness mode, for a fact, decision or convention a later session could not work out again: append it at once and say so in one line. Never start finding mode yourself."
 ---
 
 # /soul-capture: keep it

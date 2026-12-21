@@ -1,6 +1,6 @@
 ---
 name: soul-next
-description: "Refresh the task tracker against the project's record, then present a tiered list of likely next options (now / next / later) and report what Mind upkeep ran or what waits for the user. It surfaces grounded next steps so the AI does not invent direction and the user does not have to ask. Also use when the user asks where the plan stands (\"where are we in the plan?\"): with a plan.md, the reply opens with tools/plan-status.py --summary."
+description: "List grounded next options (now / next / later) from the project's record and plan, after refreshing the task tracker, and report Mind upkeep. Also use when the user asks where the plan stands (\"where are we in the plan?\")."
 ---
 
 # /soul-next: what could we do next?

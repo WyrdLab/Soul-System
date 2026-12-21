@@ -158,9 +158,8 @@ shared rule that an inherited pointer is a claim to verify.
   available, say the check is unrun (untested under Codex).
 - **soul-help:** describe Codex invocation and actual hook readiness; do not repeat
   the Claude guide's automatic-gate claim when hooks are untrusted or unexercised.
-- **soul-handoff:** its step 1 list comes from a `!` command that Claude Code runs as the skill
-  loads; Codex shows the command instead, so run `save.py --check .` yourself first, as the skill
-  says. Preserve the shared cursor and provenance. When running in the
+- **soul-handoff:** the save prints what to settle in the record, the same under Codex: settle
+  each line it names. Preserve the shared cursor and provenance. When running in the
   Soul System source repo, route system lessons to its existing witness/ideas
   stores, not to an `upstream.md` aimed back at itself (known SOUL-187 gap).
 - **Start page and promises:** the Codex adapter gives the start page (`tools/brief.py`) and the
