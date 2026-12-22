@@ -29,7 +29,7 @@ day, in a new session, you add a picnic table. On the third day you say: "The bi
 </p>
 
 The reason the middle is empty is often written nowhere. You said it once, in a chat the new session never sees. With
-Soul's notes, the AI put the tree in the middle every time we tried it. Without notes, it usually didn't.
+Soul's notes, the AI put the tree in the middle in every run of this test. Without notes, it usually didn't.
 ([How we tested this](docs/park-example.md))
 
 ## Requirements
@@ -126,8 +126,8 @@ Nothing else is turned on.
 ## When you don't need it
 
 - The job fits in one session.
-- You already keep a short notes file and it works. In our tests, a simple one kept the decisions just as well. Soul
-  saves you setting it up and keeping it up to date.
+- You already keep a careful page of rules and notes, and it works. In our newest test, a good one kept what was asked
+  about as well as Soul did. It asked more questions, and stopped to check when the owner had simply changed their mind.
 - You are short on usage. Soul makes the AI read and write more.
 
 It does not make the AI better at the work itself.
