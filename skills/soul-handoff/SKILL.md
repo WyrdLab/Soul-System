@@ -12,9 +12,12 @@ not yours to do.
 `<root>` is two levels above this skill's base directory. **Codex:** read
 [the host integration](../../operations/codex.md) first.
 
-1. **Record what would be lost.** A decision, a fact or an idea from this session that no file holds yet
-   goes into the record now (`/soul-capture`: append it at once, unmarked; it counts as
-   accepted, and silence keeps it). Do not hold a draft for a go: the owner is usually leaving.
+1. **Record what would be lost.** Go through the session: what did the owner decide, turn down, or change
+   their mind about, and why? Each is a record entry with their reason in it (`/soul-capture`: append it at
+   once, unmarked; it counts as accepted, and silence keeps it), also when a file already shows the result:
+   the file shows what was done, never why, nor what was turned down. So is a choice they left to you, and a fact or an idea
+   no file holds. Not again what `promises.md` holds whole. A session where nothing was decided adds nothing.
+   Do not hold a draft for a go: the owner is usually leaving.
    A design settled in chat only goes into a spec or ADR (`docs/adr/`). Can you name the file of
    Soul's own that a lesson would change? Then it goes [upstream, step 1b](details.md); if not, it is
    an ordinary record entry. A rule this session leaned on goes with the incident behind it, or the next

@@ -188,7 +188,7 @@ def beside_request(project):
     """The text put beside one request."""
     tool = 'sh "{}/tools/py.sh" tools/promises.py'.format(record.ROOT.replace(os.sep, "/"))
     keep = ("If this message asks for something to stay true from now on (a place kept free, a "
-            "limit, something never to do), record their exact words before you work, in that list "
+            "limit, something always or never to do), record their exact words before you work, in that list "
             "only (no copy in CLAUDE.md):\n{} add . <<'WORDS'\n<their words>\nWORDS".format(tool))
     try:
         live = read(project)

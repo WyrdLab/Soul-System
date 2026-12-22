@@ -352,6 +352,10 @@ def save(project, text):
                 "check" if part == "WATCH OUT" else "Keep what blocks work or waits on the owner; fold the rest into "
                 "one line, or drop what they let pass"))
     settle = check(project, after=True)
+    if not new:  # in the council-deck test (2026-12-22) three projects of 11 sessions ended with 0, 0 and 1 entries
+        settle.insert(0, "- No record entry was added since the last save. Did the owner decide, turn down or change something, "
+                         "or leave a choice to you? Record each with its reason (`note.py . witness`, TYPE: Decision): the work "
+                         "shows what was done, not why, nor what was turned down. Nothing decided: go on.")
     if settle:  # one call where there were two: --check, then the save (2026-12-21, cost)
         out.append("settle these in the record now (save again only if the note changes):")
         out += settle

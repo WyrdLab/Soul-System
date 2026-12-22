@@ -455,6 +455,14 @@ class Save(Case):
             self.assertEqual(self.get(".soul/handoff.md"), text)
         self.assertEqual(run("save.py", self.d, stdin="NOW: a\nDETAILS: x.md\nREADME: how to run it\n").returncode, 0)
 
+    def test_a_session_that_recorded_nothing_is_asked_what_was_decided(self):
+        """The shorter skill let 11 sessions of decisions end with no entry; the older one wrote 12."""
+        run("save.py", self.d, stdin="NOW: a\n")
+        r = run("save.py", self.d, stdin="NOW: b\n")
+        self.assertIn("No record entry was added", r.stdout)
+        run("note.py", self.d, "witness", stdin="WHAT: The hedge is low.\nTYPE: Decision\n")
+        self.assertNotIn("No record entry was added", run("save.py", self.d, stdin="NOW: c\n").stdout)
+
     def test_a_long_watch_out_or_ask_is_told_never_refused(self):
         r = self.save("NOW: x\nWATCH OUT: " + "the pump is loud. " * 100 + "\nASK: short\n")
         self.assertEqual(r.returncode, 0)
