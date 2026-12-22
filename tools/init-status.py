@@ -262,7 +262,7 @@ QUESTIONS = {
                             "you in one line "
                             "each time, and a no undoes it"},
             {"value": "off", "label": "No, I'll ask",
-             "description": "nothing runs by itself; /soul-next reminds you, and you run "
+             "description": "nothing is saved or refreshed by itself; /soul-next reminds you, and you run "
                             "/soul-handoff and /soul-distill"},
         ],
     },
@@ -1349,7 +1349,7 @@ def check_upkeep(c):
     if value in VALUES["upkeep"]:
         return _item("upkeep", "none", value, rec[1], "recorded",
                      "Upkeep runs on its own." if value == "on"
-                     else "Upkeep is off: /soul-next reminds; nothing runs by itself.")
+                     else "Upkeep is off: /soul-next reminds; nothing is saved or refreshed by itself.")
     if rec:
         return _item("upkeep", "ask", detail="The recorded value {!r} is not understood; "
                      "until it is answered, upkeep stays on.".format(rec[0]))
@@ -1579,7 +1579,7 @@ PLAN = {
         "default": "on",
         "values": {
             "on": ("On", "On|: refreshed on their own; one line says so each time.", None),
-            "off": ("Off", "Off|: nothing runs by itself; you run them.", None),
+            "off": ("Off", "Off|: nothing is saved or refreshed by itself; you run them.", None),
         },
         "more": "",
     },

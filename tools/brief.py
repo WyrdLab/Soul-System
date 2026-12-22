@@ -195,9 +195,11 @@ def context(f):
         hand = shorter(hand, room)
         if len(hand) > room:
             step = record.part(hand, "NEXT")
+            step = "Its next step: " + cut(step, 600) if step and step[:60] not in hand[:max(0, room - 620)] else ""
+            if step:  # in an older, longer file it comes late; it takes its room from the handoff's
+                out.append(step)
+                room -= len(step) + 2
             hand = hand[:room].rsplit("\n", 1)[0] + "\n(cut here: read the rest of {})".format(f["shown"])
-            if step and step[:60] not in hand:  # in an older, longer file it comes late
-                out.append("Its next step: " + cut(step, 600))
         out.append("The handoff, {}:\n{}".format(f["shown"], hand))
     elif f["link"]:
         out.append("{} is a link to a file elsewhere, so it was not read: tell the owner.".format(f["shown"]))

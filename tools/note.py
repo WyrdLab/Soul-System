@@ -29,6 +29,7 @@ TYPES = ("Result", "Milestone", "Outside", "Decision", "Finding", "Problem", "Co
 HIGHLIGHT = TYPES[:3]
 FIELDS = ("WHERE", "WHAT", "TYPE", "FILES", "MATTERS", "CONSEQUENCE", "STATUS", "REPLACES")
 HEADLINE = 150
+_OWN = re.compile(r"(?m)^#{2,6}\s+([A-Z]+\d{2,})\b")  # "## W001 ...": a log numbered another way
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
 
 
@@ -211,7 +212,7 @@ def replaced(text, old, part, new):
 def citing(project, eid):
     """Project files that name the entry, its own record aside: ['path:line', ...]."""
     here = re.compile(r"(?<![\w-])" + re.escape(eid) + r"(?!\d)")
-    listed = record.vault()._git(project, "ls-files") or ""
+    listed = record.git(project, "ls-files") or ""
     names = [n for n in listed.splitlines() if re.search(r"\.(md|txt|py|js|ts|tsx|mo|c|h|cpp|rs|go|java|sh|ya?ml|toml|json|html|css)$", n)][:3000]
     names = [n for n in names if not re.match(r"\.(soul|ai)/", n)]
     plan = record.plan_of(project)
@@ -291,6 +292,9 @@ def add(project, mode, text, code=None):
     name = {"idea": "ideas.md", "witness": "witness.md"}[mode]
     other = {"idea": "witness.md", "witness": "ideas.md"}[mode]
     path, beside = record.store(project, name), record.store(project, other)
+    path, beside = (None if p == os.path.join(project, "witness.md") and record.text_of(p).strip() and not (
+        record.has_record(project) or record.entry_ids("witness", record.text_of(p)) or _OWN.search(record.text_of(p)))
+        else p for p in (path, beside))  # a root witness.md in no format of Soul's is the owner's own file
     if os.path.dirname(path or beside or "") == project and not (
             beside or path.endswith("witness.md")) and not re.search(
             r"(?m)^(?:ID:\s+|- \*\*|#{2,4} )[A-Z][A-Z0-9_-]*-I\d+", record.exact(path)):
@@ -310,7 +314,7 @@ def add(project, mode, text, code=None):
         mine = record.exact(path)
         mark = "-I" if mode == "idea" else "-"
         start = record.prefix_of(name, mine, record.exact(beside) if beside else "") or (code and code + mark)
-        own = None if start else re.search(r"(?m)^#{1,6}\s+([A-Z]+\d{2,})\b", mine)
+        own = None if start else _OWN.search(mine)
         if own:
             raise Refuse(1, "this file numbers its entries its own way ({}), which this tool does not read: add the "
                             "entry by hand in that layout, with the next number".format(own[1]))

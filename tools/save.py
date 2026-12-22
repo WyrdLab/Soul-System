@@ -342,8 +342,8 @@ def save(project, text):
         out.append("nobody has checked these for {} saves or more. Check each now, or drop it, and save again "
                    "with OWED and RUNNING as they then stand:".format(TOO_OLD))
         out += ["  " + brief.cut(i, 200) for i in late]
-    if not old.strip() and not record.vault().is_link(os.path.join(keeper, ".soul")) and record.vault()._git(
-            keeper, "rev-parse", "--git-dir") and not record.vault()._git(keeper, "check-ignore", ".soul/handoff.md"):
+    if not old.strip() and not record.vault().is_link(os.path.join(keeper, ".soul")) and record.git(
+            keeper, "rev-parse", "--git-dir") and not record.git(keeper, "check-ignore", ".soul/handoff.md"):
         out.append("git tracks .soul/handoff.md here, and it holds the owner's words: say so once, and offer to "
                    "add it to .gitignore.")
     try:

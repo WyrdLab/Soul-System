@@ -98,7 +98,7 @@ def add(project, words):
         text = current(project)
         live, gone = parse(text)
         for n, (_, _, p) in enumerate(live, 1):
-            if _bare(p) == _bare(words):
+            if _bare(p) == words.strip('"\u201c\u201d ').lower():
                 return "already on the list, as promise {}".format(n)
         eol = record.eol_of(text)
         lines = (text or HEAD).replace("\r\n", "\n").split("\n")
@@ -121,9 +121,9 @@ def keep_private(project):
     files one by one, and `git add -A` then took the owner's words (review, 2026-12-22). Where the
     record is in the project's git, a line for the owner."""
     v, soul = record.vault(), os.path.join(project, ".soul")
-    ignored = lambda path: v._git(os.path.dirname(path), "check-ignore", os.path.basename(path))
+    ignored = lambda path: record.git(os.path.dirname(path), "check-ignore", os.path.basename(path))
     beside = record.store(project, "witness.md") or record.store(project, "ideas.md")
-    if v.is_link(soul) or not beside or not v._git(project, "rev-parse", "--git-dir") or ignored(path_of(project)):
+    if v.is_link(soul) or not beside or not record.git(project, "rev-parse", "--git-dir") or ignored(path_of(project)):
         return None
     if ignored(beside):
         try:

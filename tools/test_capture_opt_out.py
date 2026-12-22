@@ -40,6 +40,7 @@ are not rewritten to pass. The test fails if:
 Run: python3 tools/test_capture_opt_out.py  (exit 0 = PASS)
 """
 
+import datetime
 import glob
 import os
 import re
@@ -112,7 +113,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, ".soul"))
         with open(os.path.join(d, ".soul", "witness.md"), "w", encoding="utf-8") as f:
-            f.write("# Witness log\n\nID:          T-001\nWHAT:        x\n")
+            f.write("# Witness log\n\nID:          T-001\nWHEN:        {}\nWHAT:        x\n".format(datetime.date.today()))
         r = subprocess.run([sys.executable, os.path.join(_ROOT, "tools", "save.py"), d],
                            input="NOW: a test.\n", capture_output=True, text=True, encoding="utf-8")
         try:

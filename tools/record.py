@@ -36,6 +36,15 @@ def vault():
     return load("tools/vault.py")
 
 
+def git(folder, *args):
+    """git's answer, or None: also on a machine with no git, where the error came after the write
+    and the command said nothing was written (review, 2026-12-22)."""
+    try:
+        return vault()._git(folder, *args)
+    except OSError:
+        return None
+
+
 # ---------------------------------------------------------------- finding the record
 
 def has_record(folder):
@@ -71,7 +80,10 @@ def home(folder):
                             "to repair it".format(d))
         if has_record(d) or broken_link(d):
             return d
-    return folder if load("hooks/pre-completion-verify.py")._is_soul_project(folder) else None
+    soul = load("hooks/pre-completion-verify.py")._is_soul_project
+    if main and soul(main):  # a record begun in a linked worktree goes when the worktree is removed
+        return main
+    return folder if soul(folder) else None
 
 
 def broken_link(project):
@@ -389,7 +401,7 @@ def _hidden(folder):
     """Have git ignore those files: one left by a killed save holds private words."""
     v = vault()
     with contextlib.suppress(OSError):  # Codex's sandbox makes .git read-only: the write itself still goes on
-        if v._git(folder, "rev-parse", "--git-dir") and not v._git(folder, "check-ignore", TMP.format("x")):
+        if git(folder, "rev-parse", "--git-dir") and not git(folder, "check-ignore", TMP.format("x")):
             v._add_exclude(folder, v.exclude_line(folder, TMP.format("*")))
 
 
@@ -488,10 +500,10 @@ def private(project, name):
     """True when git will not pick up .ai/<name>: no repo, ignored already, or ignored now
     through .git/info/exclude (never the project's own .gitignore)."""
     v = vault()
-    if not v._git(project, "rev-parse", "--git-dir"):
+    if not git(project, "rev-parse", "--git-dir"):
         return True
     rel = ".ai/" + name
-    ignored = lambda: v._git(project, "check-ignore", rel)
+    ignored = lambda: git(project, "check-ignore", rel)
     if not ignored():
         with contextlib.suppress(OSError):  # a read-only .git (Codex's sandbox): then it is not private
             os.makedirs(os.path.join(project, ".ai"), exist_ok=True)

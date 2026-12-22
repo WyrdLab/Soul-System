@@ -641,6 +641,9 @@ class LongProject(Case):
             self.assertIn(want, said)
         run("home.py", self.d)
         self.assertIn("T-001 \u00b7 Declined by the owner 2026-12-20<", self.get(".ai/soul-home.html"))
+        self.put(".soul/witness.md", "# W\n" + entry(1, "a", "Open <b>x</b>"))
+        run("home.py", self.d)
+        self.assertIn("Open &lt;b&gt;x", self.get(".ai/soul-home.html"))
 
     def test_an_old_long_handoff_shows_its_next_step_and_the_stage(self):
         self.put("CLAUDE.md", "**Stage: prototype since 2026-12-01.** Things break.\n")
@@ -648,6 +651,14 @@ class LongProject(Case):
         said = run("brief.py", self.d).stdout
         self.assertIn("Its next step: weld the gate", said)
         self.assertIn("Stage: prototype since 2026-12-01", said)
+        self.put(".soul/witness.md", "# W\n" + "".join(entry(i, "w " * 90, "Open \u2014 " + "s " * 60) for i in range(1, 4)))
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nWHERE WE ARE: " + "word " * 1800 + "\nNEXT STEP: weld " + "the gate " * 90 + "\n")
+        for size in (0, 2500):  # with little room left, too
+            self.put("CLAUDE.md", "**Stage: prototype.**\n"); self.put(".soul/plan.md", "# Plan\n\n## Now\n" + "".join(
+                "- [PL{:02d}] {} \u2014 Todo\n".format(i, "p " * (size // 8)) for i in range(4)))
+            said = run("brief.py", self.d).stdout
+            self.assertIn("Its next step: weld", said)
+            self.assertTrue(said.rstrip().endswith("(cut here: read the rest of .soul/handoff.md)"), said[-200:])
 
     def test_unchecked_work_shows_its_age_and_comes_due(self):
         self.save("NOW: a\nOWED:\n- the flood height\n  at the bridge\n- the colour\n", "a0000001")
@@ -1095,6 +1106,48 @@ class Note(Case):
         self.assertEqual(self.get(".soul/witness.md"), log)
         self.put(".soul/witness.md", "# W\n" + entry(1))
         self.assertIn("second STATUS", self.note("witness", "WHAT: y.\n  STATUS: odd\nTYPE: Work\n").stderr)
+
+    def test_a_worktree_never_holds_the_only_copy(self):
+        """A record begun in a linked worktree went with it when it was removed (review, 2026-12-22)."""
+        import shutil
+        shutil.rmtree(os.path.join(self.d, ".soul"))
+        self.put("CLAUDE.md", "Run /soul-handoff at the end. @.claude/rules/soul.md\n"); self.put(".gitignore", ".soul/\n")
+        self.git("init", "-q"); self.git("add", "-A"); self.git("commit", "-qm", "x")
+        with tempfile.TemporaryDirectory() as other:
+            wt = os.path.join(other, "wt")
+            self.git("worktree", "add", "-q", wt, "-b", "wt")
+            r = run("note.py", wt, "witness", "--code", "PARK", stdin="WHAT: y.\nTYPE: Work\n")
+            self.assertIn("Added PARK-001", r.stdout, r.stderr)
+            self.assertIn("1 added", run("promises.py", "add", wt, stdin="a").stdout)
+            self.assertFalse(os.path.exists(os.path.join(wt, ".soul")))
+            self.assertIn("PARK-001", self.get(".soul/witness.md"))
+            self.assertIn('"a"', self.get(".soul/promises.md"))
+
+    @unittest.skipIf(os.name == "nt", "PATH is searched another way")
+    def test_no_git_on_the_machine(self):
+        with tempfile.TemporaryDirectory() as empty:
+            for args, text in ((("note.py", self.d, "witness"), "WHAT: y.\nTYPE: Work\nREPLACES: T-001\n"),
+                               (("promises.py", "add", self.d), "a"), (("save.py", self.d), "NOW: a\n")):
+                r = run(*args, stdin=text, env={"PATH": empty})
+                self.assertEqual((r.returncode, r.stderr), (0, ""), args)
+        self.assertIn("Superseded by T-002", self.get(".soul/witness.md"))
+
+    def test_a_vault_that_holds_the_record_and_the_owners_own_witness_file(self):
+        sys.path.insert(0, TOOLS)
+        import note, record
+        os.remove(os.path.join(self.d, ".soul/witness.md"))
+        v = record.vault()
+        real, v.check = v.check, lambda p: {"state": "not-linked", "vault_has": "park", "target": "x"}
+        try:
+            with self.assertRaises(record.Refuse) as e:
+                note.add(self.d, "witness", "WHAT: y.\nTYPE: Work\n", "PARK")
+            self.assertIn("vault holds", e.exception.args[1])
+        finally:
+            v.check = real
+        self.put("witness.md", "What the witness said in court.\n")
+        self.put("CLAUDE.md", "@.claude/rules/soul.md /soul-handoff\n"); run("rules-copy.py", "write", self.d)
+        self.assertIn("to .soul/witness.md", self.note("witness", "WHAT: y.\nTYPE: Work\n", "--code", "PARK").stdout)
+        self.assertEqual(self.get("witness.md"), "What the witness said in court.\n")
 
     def test_a_vault_on_another_drive(self):
         sys.path.insert(0, TOOLS)

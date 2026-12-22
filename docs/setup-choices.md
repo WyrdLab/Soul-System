@@ -60,7 +60,7 @@ To change it later, run `/soul-init revisit names`.
 Soul's handoff note and project notes, kept current.
 
 - **Yes, on its own (the default)**: Refreshes the handoff note in long sessions and after a summary, and makes small updates to the project notes; tells you in one line each time, and a no undoes it.
-- **No, I'll ask**: Nothing runs by itself; /soul-next reminds you, and you run /soul-handoff and /soul-distill.
+- **No, I'll ask**: Nothing is saved or refreshed by itself; /soul-next reminds you, and you run /soul-handoff and /soul-distill.
 
 To change it later, run `/soul-init revisit upkeep`.
 

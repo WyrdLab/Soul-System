@@ -382,7 +382,7 @@ part (ID, format, placement) — it does NOT graduate on its own.
 
 - Do not create any file in a project that does not already use Soul, except after the
   user picks *Just keep notes* (*Where it writes*).
-- Do not guess the mode — ask if it's omitted.
+- Do not pick `finding` for the user, and ask when the words could be an idea or a witness entry.
 - Do not graduate witness entries to findings unilaterally — that's the user's call.
 - Do not skip the I027 re-read-verify in witness/finding modes — silent ID-clobber is
   forbidden (Invariant). Idea mode also takes a fresh ID but is lower-collision.
