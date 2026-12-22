@@ -20,8 +20,9 @@ user typed gets the offer there.
 `/soul-capture <mode> [text]` where **mode** is `idea`, `witness`, or `finding`.
 The mode selects three things at once: **friction**, **target store**, and **format**.
 The token *is* the capture ratchet made visible — typing `finding` is the deliberate
-earning act. If no mode is given, **ask** ("idea / witness / finding?") — do not guess
-the store.
+earning act. If no mode is given, pick idea or witness by what the words are, and **ask**
+("idea / witness / finding?") only when they could be either or there are none; never pick
+finding.
 
 **What earns capture (the measured triage rule, F044):** record the UNGUESSABLE — a
 fact or arbitrary convention a later session cannot re-derive (those carried 0/30

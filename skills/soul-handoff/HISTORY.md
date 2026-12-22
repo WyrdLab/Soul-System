@@ -67,3 +67,4 @@ folder, since `CLAUDE.md` no longer names the plugin's path.
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read until `/soul-init` renames it.
 **Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.
 **Amended:** 2026-12-14 — the debrief pointer names the newest page in `.soul/debriefs/`; the old index is gone.
+**Amended:** 2026-12-22 (4.4.0) — `SKILL.md` keeps the steps and `details.md` the full earlier text; `tools/save.py` writes the file. On purpose: no `[read]`/`[inherited]` marks and no `PLAN:` line.

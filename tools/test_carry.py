@@ -11,6 +11,7 @@ refuses rather than writes a bad file, and lists exactly the entries added since
 
 Run: python3 tools/test_carry.py  (exit 0 = PASS)
 """
+import datetime
 import itertools
 import json
 import os
@@ -172,6 +173,89 @@ class Promises(Case):
         self.assertLess(text.index("Before you change anything"), text.index("change nothing yet"))
         self.assertLess(text.index("change nothing yet"), text.index("ask one question"))
 
+    def test_a_broken_link_is_said_out_loud(self):
+        """The hook went silent, or said no promises were kept (review, 2026-12-22)."""
+        run("promises.py", "add", self.d, stdin=TREE)
+        os.replace(os.path.join(self.d, ".soul"), os.path.join(self.d, "moved"))
+        os.symlink(os.path.join(self.d, "gone"), os.path.join(self.d, ".soul"))
+        self.put("CLAUDE.md", "Run /soul-handoff at the end. @.claude/rules/soul.md\n")
+        run("rules-copy.py", "write", self.d)
+        for root in (False, True):
+            if root:
+                self.put("witness.md", "# Witness log\n" + entry(1))
+            self.assertIn("could not be read", self.beside() or "", root)
+            said = self.hook("promises.py", "agent-hook")
+            self.assertIn("could not be read", said["hookSpecificOutput"]["additionalContext"], root)
+        self.assertEqual(run("promises.py", "add", self.d, stdin="x").returncode, 1)
+
+    def test_dropping_one_leaves_its_neighbours_and_inner_quotes_stay(self):
+        for w in ("one", 'Name the door "the big one"', "\u201cthree\u201d"):
+            run("promises.py", "add", self.d, stdin=w)
+        run("promises.py", "drop", self.d, "1", stdin="over")
+        said = run("promises.py", "list", self.d).stdout
+        self.assertEqual(said.count("\n"), 2)
+        self.assertIn('"Name the door "the big one"" (', said)
+        self.assertIn('"three" (', said)
+        self.assertIn("already on the list", run("promises.py", "add", self.d, stdin='name the door "the big one"').stdout)
+
+    def test_private_where_the_record_is(self):
+        self.git("init", "-q")
+        self.put(".gitignore", ".soul/witness.md\n.soul/handoff.md\n")
+        self.assertNotIn("git", run("promises.py", "add", self.d, stdin="Never name ACME.").stdout)
+        self.assertNotIn("promises", self.git("status", "--porcelain", "-uall"))
+        os.remove(os.path.join(self.d, ".soul/promises.md")); self.put(".gitignore", ""); self.put(".git/info/exclude", "")
+        self.assertIn("in the project's git", run("promises.py", "add", self.d, stdin="a").stdout)
+        self.assertNotIn("in the project's git", run("promises.py", "add", self.d, stdin="b").stdout)
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it may not write")
+    def test_a_read_only_git_folder_stops_no_write(self):
+        """Codex's sandbox: note, promise and save all failed on .git/info/exclude (review, 2026-12-22)."""
+        self.git("init", "-q")
+        info = os.path.join(self.d, ".git", "info")
+        ex = os.path.join(info, "exclude")
+        open(ex, "a").close(); os.chmod(ex, 0o444); os.chmod(info, 0o555)
+        try:
+            for args, text in ((("promises.py", "add", self.d), "a"), (("note.py", self.d, "witness"), "WHAT: y.\nTYPE: Work\n"),
+                               (("save.py", self.d), "NOW: a\n"), (("save.py", self.d), "NOW: b\n")):
+                r = run(*args, stdin=text)
+                self.assertEqual((r.returncode, r.stderr), (0, ""), args)
+            self.assertIn("was not kept", r.stdout)
+            self.assertFalse(os.path.exists(os.path.join(self.d, ".ai", "handoff-before")))
+        finally:
+            os.chmod(info, 0o755); os.chmod(ex, 0o644)
+
+    def test_two_writers_who_both_see_a_dead_lock(self):
+        """B reads the dead lock's age, A clears it and writes, then B goes on: B removed A's live
+        lock, and one of the two entries was lost."""
+        import threading, time
+        sys.path.insert(0, TOOLS)
+        import record
+        path = os.path.join(self.d, ".soul", "x.md")
+        name = os.path.join(self.d, ".soul", ".soul-x.md.lock.tmp")
+        self.put(".soul/.soul-x.md.lock.tmp", "")
+        os.utime(name, (time.time() - 120,) * 2)
+        inside, let_b, real, seen = threading.Event(), threading.Event(), record._old, []
+
+        def old(n):
+            got = real(n)
+            if threading.current_thread().name == "B" and n == name and not seen:
+                seen.append(1); let_b.set(); inside.wait(5)
+            return got
+
+        most, now = [0], [0]
+
+        def work():
+            with record.lock(path):
+                now[0] += 1; most[0] = max(most[0], now[0]); inside.set(); time.sleep(0.4); now[0] -= 1
+        record._old = old
+        try:
+            b = threading.Thread(target=work, name="B"); b.start(); let_b.wait(5)
+            a = threading.Thread(target=work, name="A"); a.start(); a.join(); b.join()
+        finally:
+            record._old = real
+        self.assertEqual(most[0], 1)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.d, ".soul"))), ["witness.md"])
+
     def test_empty_list_asks_only_to_record(self):
         text = self.beside()
         self.assertIn("record their exact words", text)
@@ -180,6 +264,8 @@ class Promises(Case):
     def test_silent_where_it_must_be(self):
         run("promises.py", "add", self.d, stdin=TREE)
         self.assertIsNone(self.beside("/soul-next"))
+        self.assertIsNone(self.beside("/soul-init revisit guard"))
+        self.assertIn(TREE, self.beside("/soul-discuss put a pond in the middle"))
         self.assertIsNone(self.beside("<task-notification>done</task-notification>"))
         self.assertIsNone(self.beside("  "))
         self.put(".soul/settings.md", "mode: notes\n")
@@ -231,7 +317,7 @@ class Brief(Case):
         self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20 10:00\n\nNOW: The stream is in.\n\nNEXT: build the bridge\n")
         out = self.start()
         self.assertIn("build the bridge", out["systemMessage"])
-        for want in ("The stream is in.", "T-001 The park has a path.", "1 still open"):
+        for want in ("The stream is in.", "T-001 [Open] The park has a path.", "1 still open"):
             self.assertIn(want, out["hookSpecificOutput"]["additionalContext"])
 
     def test_old_layout_next_step(self):
@@ -396,6 +482,27 @@ class Save(Case):
         self.put(".soul/ideas.md", "# I\n\n## T-I001 \u2014 x\nSTATUS:    Raw\n")
         self.assertIn("Added T-I001 ", self.save("NOW: x\n").stdout)
 
+    def test_a_first_save_in_a_long_record_names_only_todays_entries(self):
+        self.put(".soul/witness.md", "# W\n" + "".join(entry(i) for i in range(1, 61)) +
+                 entry(61).replace("2026-12-20", datetime.date.today().isoformat()))
+        self.assertIn("Added T-061 ", self.save("NOW: x\n").stdout)
+        os.remove(os.path.join(self.d, ".soul/handoff.md"))  # a fresh clone
+        self.put(".soul/witness.md", "# W\n" + entry(1) + entry(2))
+        self.assertNotIn("Added", self.save("NOW: x\n").stdout)
+
+    def test_lists_indented_under_an_old_heading_stay_lists(self):
+        for gates in ("OPEN GATES:\n  - one [read]\n  - two\n    and more\n  - three\n",
+                      "OPEN GATES:   - one [read]\n              - two\n                and more\n              - three\n",
+                      "OPEN GATES: - one\n- two\n  - under two\n- three\n",
+                      "OPEN GATES:\n- one\n  - under one\n- two\n- three\n"):
+            self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\n" + gates + "NEXT STEP: x\n")
+            self.save("NOW: a.\n")
+            text = self.get(".soul/handoff.md")
+            self.assertEqual(text.count("[unchecked since"), 3, gates + text)
+        self.assertIn("  - under one", text)
+        r = self.save("NOW: b\nOWED:\n  - four\n  - five\n")
+        self.assertEqual(self.save("NOW: c\n").stdout.count("  OWED: "), 2)
+
     def test_two_repos_one_lead(self):
         self.put("inner/.soul/witness.md", "# W\n" + entry(1).replace("T-", "IN-"))
         self.put("inner/.soul/settings.md", "lead: ..\n")
@@ -437,6 +544,7 @@ class Save(Case):
         return run("save.py", self.d, stdin=notes)
 
     def test_writes_and_lists_only_what_is_new(self):
+        self.put(".soul/witness.md", "# W\n" + entry(1).replace("2026-12-20", datetime.date.today().isoformat()))
         self.assertEqual(self.save("NOW: one.\nNEXT: two\n").returncode, 0)
         self.assertIn("NEW ENTRIES: T-001\n", self.get(".soul/handoff.md"))
         with open(os.path.join(self.d, ".soul/witness.md"), "a", encoding="utf-8") as f:
@@ -516,10 +624,30 @@ class LongProject(Case):
         self.assertNotIn("Added", self.save("NOW: d\n", "three333").stdout)
 
     def test_the_owner_hears_of_new_entries_at_the_next_start(self):
+        self.put(".soul/witness.md", "# W\n" + entry(1).replace("2026-12-20", datetime.date.today().isoformat()))
         self.save("NOW: a\n")
-        self.assertIn("added last time: T-001, say no to strike any", run("brief.py", self.d).stdout.splitlines()[0])
+        said = run("brief.py", self.d).stdout
+        self.assertIn("added last time: T-001, say no to strike any", said.splitlines()[0])
+        self.assertIn("never delete it", said)
         self.save("NOW: b\n")
         self.assertNotIn("say no", run("brief.py", self.d).stdout.splitlines()[0])
+
+    def test_a_struck_or_replaced_entry_is_shown_as_such(self):
+        """Shown bare, a declined entry read as one that stands (review, 2026-12-22)."""
+        self.put(".soul/witness.md", "# W\n" + entry(1, "a", "Declined by the owner 2026-12-20; before: Resolved") + entry(
+            2, "b", "Resolved; superseded in part: (1) by T-003") + entry(3, "c", "Resolved"))
+        said = run("brief.py", self.d).stdout
+        for want in ("T-001 [Declined by the owner 2026-12-20] a", "T-002 [superseded in part: (1) by T-003] b", "T-003 c"):
+            self.assertIn(want, said)
+        run("home.py", self.d)
+        self.assertIn("T-001 \u00b7 Declined by the owner 2026-12-20<", self.get(".ai/soul-home.html"))
+
+    def test_an_old_long_handoff_shows_its_next_step_and_the_stage(self):
+        self.put("CLAUDE.md", "**Stage: prototype since 2026-12-01.** Things break.\n")
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nWHERE WE ARE: " + "word " * 1800 + "\nNEXT STEP: weld the gate\n")
+        said = run("brief.py", self.d).stdout
+        self.assertIn("Its next step: weld the gate", said)
+        self.assertIn("Stage: prototype since 2026-12-01", said)
 
     def test_unchecked_work_shows_its_age_and_comes_due(self):
         self.save("NOW: a\nOWED:\n- the flood height\n  at the bridge\n- the colour\n", "a0000001")
@@ -534,6 +662,14 @@ class LongProject(Case):
         self.assertIn("3 saves]", self.get(".soul/handoff.md"))
         self.assertNotIn("nobody has", self.save("NOW: e\nOWED: the flood height is 2 m\n").stdout)
         self.assertNotIn("unchecked", self.get(".soul/handoff.md"))
+
+    def test_saving_again_in_one_session_adds_no_blank_lines(self):
+        """This repo's own note gained one blank line per owed item at every save (2026-12-22)."""
+        self.save("NOW: one.\nOWED:\n- the colour\n- the height\n- the bench\n", "a0000001")
+        first = self.get(".soul/handoff.md").count("\n")
+        for _ in range(3):
+            self.save("NOW: one.\n", "a0000001")
+        self.assertEqual(self.get(".soul/handoff.md").count("\n"), first)
 
     def test_check_shows_the_plans_flags_the_ideas_and_the_mind(self):
         self.put(".soul/plan.md", "# Plan \u2014 T\nUpdated: 2026-12-19\n\n## Now\n- [PL01] Rain \u2014 Done \u00b7 after: \u2014 \u00b7 source: T-I001\n"
@@ -551,6 +687,11 @@ class LongProject(Case):
     def test_check_offers_a_plan_once_and_only_when_it_may(self):
         self.assertIn("No plan.md yet", self.check())
         self.assertNotIn("No plan.md yet", self.check(CLAUDE_CODE_SESSION_ATTENDED="0"))
+        self.put(".soul/settings.md", "upkeep: off\n")  # stops what Soul starts itself, not this offer
+        self.assertIn("No plan.md yet", self.check())
+        self.put("inner/.soul/witness.md", "# W\n" + entry(1).replace("T-", "IN-"))
+        self.put("inner/.soul/settings.md", "lead: ..\n")
+        self.assertNotIn("plan.md", run("save.py", "--check", os.path.join(self.d, "inner")).stdout)
         self.put(".soul/settings.md", "plan: Notes/Roadmap.md\n")
         self.assertIn("Notes/Roadmap.md, and nothing is there", self.check())
         self.put("Notes/Roadmap.md", "x")
@@ -607,6 +748,7 @@ class LongProject(Case):
             self.assertIn(want, said)
 
     def test_a_long_handoff_keeps_its_foot(self):
+        self.put(".soul/witness.md", "# W\n" + entry(1, "The park has a path.").replace("2026-12-20", datetime.date.today().isoformat()))
         self.save("NOW: a\nASK: which colour?\nOWED:\n" + "".join("- item {} {}\n".format(i, "word " * 20) for i in range(80)) +
                   "RUNNING: a render\nWATCH OUT: the pump is loud\n")
         said = run("brief.py", self.d).stdout
@@ -915,6 +1057,55 @@ class Note(Case):
             with open(os.path.join(other, "ideas.md")) as f:
                 self.assertEqual(f.read(), "my own ideas\n")
             self.assertEqual(os.listdir(other), ["ideas.md"])
+
+    def test_a_soul_project_with_no_record_file_yet_keeps_the_capture(self):
+        """Refused with exit 3, "say nothing", so what the AI kept there was lost (review, 2026-12-22)."""
+        os.remove(os.path.join(self.d, ".soul/witness.md"))
+        self.put(".claude/rules/soul.md", self.get_rules())
+        for mode, text in (("witness", "WHAT: y.\nTYPE: Work\n"), ("idea", "A pump\n")):
+            said = self.note(mode, text)
+            self.assertEqual((said.returncode, "ask the owner" in said.stderr), (1, True), said.stderr)
+        self.assertIn("Added PARK-001 to .soul/witness.md", self.note("witness", "WHAT: y.\nTYPE: Work\n", "--code", "PARK").stdout)
+        self.assertIn("Added PARK-I001 to .soul/ideas.md", self.note("idea", "A pump\n").stdout)
+
+    def get_rules(self):
+        made = tempfile.mkdtemp(dir=self.d)
+        os.makedirs(os.path.join(made, ".soul"))
+        run("rules-copy.py", "write", made)
+        with open(os.path.join(made, ".claude/rules/soul.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_a_broken_link_and_a_root_ideas_file(self):
+        import shutil
+        shutil.rmtree(os.path.join(self.d, ".soul"))
+        os.symlink(os.path.join(self.d, "gone"), os.path.join(self.d, ".soul"))
+        self.assertEqual(self.note("idea", "x\n").returncode, 1)
+        self.put("ideas.md", "# Ideas\n\n## T-I001 \u2014 x\nSTATUS:    Raw\n")
+        r = self.note("idea", "A pump\n")
+        self.assertIn("Added T-I002 to ideas.md", r.stdout + r.stderr)
+        self.assertIn("link here is broken", r.stdout)
+
+    def test_older_logs_it_cannot_add_to_say_why(self):
+        log = "# W\n\n## W001 \u2014 a\nwords\n"
+        self.put(".soul/witness.md", log)
+        self.assertIn("its own way (W001)", self.note("witness", "WHAT: y.\nTYPE: Work\n").stderr)
+        log = "# W\n\n## HL-W001 \u2014 a\n- **WHEN:** session 1\n- **STATUS:** Open\n"
+        self.put(".soul/witness.md", log)
+        self.assertIn("a heading with the id HL-W002", self.note("witness", "WHAT: y.\nTYPE: Work\n").stderr)
+        self.assertEqual(self.get(".soul/witness.md"), log)
+        self.put(".soul/witness.md", "# W\n" + entry(1))
+        self.assertIn("second STATUS", self.note("witness", "WHAT: y.\n  STATUS: odd\nTYPE: Work\n").stderr)
+
+    def test_a_vault_on_another_drive(self):
+        sys.path.insert(0, TOOLS)
+        import note
+        def other_drive(*a):
+            raise ValueError("path is on mount 'D:', start on mount 'C:'")
+        real, os.path.relpath = os.path.relpath, other_drive
+        try:
+            self.assertEqual(note.add(self.d, "witness", "WHAT: y.\nTYPE: Work\n")[:2], ("T-002", ".soul/witness.md"))
+        finally:
+            os.path.relpath = real
 
     def test_a_new_project_needs_a_code_once(self):
         self.put(".soul/witness.md", "# Witness log\n")

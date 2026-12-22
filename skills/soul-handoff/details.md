@@ -60,7 +60,8 @@ below, then reports in step 5.
 2026-11-12; the amendment had guessed hooks might not). A long headless run in a Soul
 project with a cursor is blocked once per 200,000 tokens, and its final result text
 becomes the refresh line, not the run's answer. A measurement arm or scripted run that
-must not be steered: record `upkeep: off`, or run without the plugin —
+must not be steered: run it without the plugin (`upkeep: off` stops this check, not the start page
+or the promises, which can end a run with a question) —
 `tools/dispatch.py` starts its workers with `--setting-sources ""`, which skips the
 settings that switch the plugin on. Writing the cursor before a long unattended run
 (above) still holds.

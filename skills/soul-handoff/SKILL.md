@@ -1,6 +1,6 @@
 ---
 name: soul-handoff
-description: Write the handoff note (.soul/handoff.md) so the next session resumes without working the state out again; it saves what would be lost to the record first.
+description: "Write the handoff note (.soul/handoff.md) so the next session resumes without working the state out again; it saves what would be lost to the record first. Use when the user stops for now (\"that's it for today\") or asks for a handoff."
 ---
 
 # /soul-handoff: save where things stand
@@ -17,7 +17,8 @@ not yours to do.
    accepted, and silence keeps it). Do not hold a draft for a go: the owner is usually leaving.
    A design settled in chat only goes into a spec or ADR (`docs/adr/`). Can you name the file of
    Soul's own that a lesson would change? Then it goes [upstream, step 1b](details.md); if not, it is
-   an ordinary record entry.
+   an ordinary record entry. A rule this session leaned on goes with the incident behind it, or the next
+   session explains it away. Bring your own task list up to date.
 
 2. **Save**, in one command. Plain words, no transcript, nothing a file already says:
 
@@ -32,11 +33,12 @@ not yours to do.
    NOTES
    ```
 
-   Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
+   Words typed after `/soul-handoff` say what the next session is for: put that first in `NEXT`, quoted.
+   A design still open goes in `NOW`: what is settled, what may still vary. Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
    write replaces the whole old one, so include every line that still holds, and write `none`
    when it is over. The command prints each old line that is not in the new file (`NOW` aside: it is replaced): save again if
    one still holds. The owner reads `ASK` on their own page (`.ai/soul-home.html`). `DETAILS:`
-   takes paths worth opening. Write a claim only if you checked it in this session; otherwise say
+   takes paths worth opening, and a skill the next session should use. Write a claim only if you checked it in this session; otherwise say
    it is unchecked. After the save it prints what to settle in the record: settle each line
    (a STATUS to set, an entry to mark, a promise heard), and save again only if the note changes.
    Give the command that shows a number, not the number, when it will change by
@@ -54,8 +56,8 @@ not yours to do.
 runs, what its result decides, and the next step for each way it can end. A run that makes choices
 alone lists each one and its reason in `.ai/runs/<date>-<run>-decisions.md`; name that file there.
 
-Open [details.md](details.md) when: a vault sync reports an exit code; `--check` says to offer a
-plan; the repo sits inside a lead repo; or `--check` names something you cannot settle.
+Open [details.md](details.md) when: a vault sync reports an exit code; the save says to offer a
+plan; the repo sits inside a lead repo; or it names something you cannot settle.
 
 ---
 

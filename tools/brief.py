@@ -87,7 +87,8 @@ def witness(project):
     ws, text = record.load("tools/witness-status.py"), record.text_of(path)
     found = ws.entries(text)
     still = len(ws.report(path, text, datetime.date.today())["open"])
-    return still, [(e["id"], cut(e["what_full"] or e["what"] or "", 170)) for e in found[-3:]]
+    return still, [(e["id"], ("[{}] ".format(record.standing(e)) if record.standing(e) else "") +
+                    cut(e["what_full"] or e["what"] or "", 170)) for e in found[-3:]]
 
 
 def gather(project, at=None):
@@ -125,6 +126,8 @@ def gather(project, at=None):
     mind = record.store(project, "mind.md")
     f["mind"] = mind and (os.path.relpath(mind, project).replace(os.sep, "/"),
                           (re.findall(r"Last distilled:\*\*\s*(\d{4}-\d\d-\d\d)", record.text_of(mind)) or ["no date"])[0])
+    stage = re.match(r"\*\*Stage:[^\n]*", record.load("tools/options.py").stage(project) or "")
+    f["stage"] = cut(re.sub(r"\*\*(?:Stage:)?", "", stage[0]), 120) if stage else ""
     plan = record.plan_of(keeper)
     f["plan"] = []
     f["plan_at"] = None if plan else record.vault().answer(keeper, "plan")
@@ -177,6 +180,12 @@ def context(f):
         out.append("Newest record entries{}:\n{}".format(
             " ({} still open in all)".format(f["open"]) if f["open"] else "",
             "\n".join("  {} {}".format(*e) for e in f["last"])))
+    if f["new"]:
+        out.append("The owner was asked to say no to any entry added last time. On a no, never delete it: "
+                   "`tools/note.py . status <id>` with `Declined by the owner <date>` (an idea: `Declined "
+                   "\u2014 by the owner <date>`) on stdin.")
+    if f["stage"]:
+        out.append("Stage: " + f["stage"])
     if f["mind"]:
         out.append("The project's Mind, {}, was last distilled {}. Its text loads by itself; if it is not in "
                    "your context, read it and say in one line that it did not load.".format(*f["mind"]))
@@ -185,7 +194,10 @@ def context(f):
         room = min(HANDOFF, CAP - len("\n\n".join(out)) - 200)
         hand = shorter(hand, room)
         if len(hand) > room:
+            step = record.part(hand, "NEXT")
             hand = hand[:room].rsplit("\n", 1)[0] + "\n(cut here: read the rest of {})".format(f["shown"])
+            if step and step[:60] not in hand:  # in an older, longer file it comes late
+                out.append("Its next step: " + cut(step, 600))
         out.append("The handoff, {}:\n{}".format(f["shown"], hand))
     elif f["link"]:
         out.append("{} is a link to a file elsewhere, so it was not read: tell the owner.".format(f["shown"]))

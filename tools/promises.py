@@ -18,7 +18,7 @@ afterwards. The words were on screen before the build, but only as a comment in 
 record held them as a promise, and nothing asked for the comparison when the request came. So
 the list sits beside the request, and the order is stated: compare, ask, then change.
 
-The hook is silent outside a Soul project, for slash commands and for harness messages, and it
+The hook is silent outside a Soul project, for a slash command with at most two words after it and for harness messages, and it
 fails open: an error never holds up a request. A list that cannot be read is said out loud.
 """
 import datetime
@@ -62,6 +62,8 @@ def parse(text):
 
 def current(project):
     path = path_of(project)
+    if record.broken_link(project):
+        raise Refuse(1, "the .soul link is broken, so the list is out of reach; /soul-init says how to repair it")
     if record.steps_out(path):
         raise Refuse(1, ".soul/promises.md is a link to a file elsewhere; it is not read")
     return record.exact(path)
@@ -73,7 +75,10 @@ def read(project):
 
 
 def _clean(words):
-    return re.sub(r"\s+", " ", words).strip().strip('"\u201c\u201d').strip()
+    """One line, without quote marks put round the whole; a quoted name inside keeps its own."""
+    words = re.sub(r"\s+", " ", words).strip()
+    m = re.fullmatch(r'["\u201c]([^"\u201c\u201d]*)["\u201d]', words)
+    return (m[1] if m else words).strip()
 
 
 def _bare(promise):
@@ -93,7 +98,7 @@ def add(project, words):
         text = current(project)
         live, gone = parse(text)
         for n, (_, _, p) in enumerate(live, 1):
-            if _bare(p) == words.lower():
+            if _bare(p) == _bare(words):
                 return "already on the list, as promise {}".format(n)
         eol = record.eol_of(text)
         lines = (text or HEAD).replace("\r\n", "\n").split("\n")
@@ -106,8 +111,28 @@ def add(project, words):
             while lines and not lines[-1].strip():
                 lines.pop()
             lines += ["", new, ""]
+        note = keep_private(project)
         record.write(path_of(project), eol.join(lines if lines[-1] == "" else lines + [""]))
-    return "promise {} added to {}: {}".format(len(live) + 1, path_of(project), words)
+    return "promise {} added to {}: {}{}".format(len(live) + 1, path_of(project), words, "" if text or not note else "\n" + note)
+
+
+def keep_private(project):
+    """Where git ignores the record, have it ignore this list too: an older .gitignore names the
+    files one by one, and `git add -A` then took the owner's words (review, 2026-12-22). Where the
+    record is in the project's git, a line for the owner."""
+    v, soul = record.vault(), os.path.join(project, ".soul")
+    ignored = lambda path: v._git(os.path.dirname(path), "check-ignore", os.path.basename(path))
+    beside = record.store(project, "witness.md") or record.store(project, "ideas.md")
+    if v.is_link(soul) or not beside or not v._git(project, "rev-parse", "--git-dir") or ignored(path_of(project)):
+        return None
+    if ignored(beside):
+        try:
+            v._add_exclude(soul, v.exclude_line(soul, "promises.md"))
+        except OSError:
+            pass
+        return None if ignored(path_of(project)) else (
+            "git does not ignore .soul/promises.md here, though it ignores the record: tell the owner before anything is committed.")
+    return "Like the rest of the record here, this list is in the project's git, in the owner's words: say so once."
 
 
 def drop(project, number, words):
@@ -175,12 +200,17 @@ def beside_request(project):
 def prompt_hook(data):
     prompt = (data.get("prompt") or "").strip()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
-    if (not prompt or re.match(r"/[A-Za-z][\w:-]*(?:\s|$)|<(?:task-notification|command-|local-command)", prompt)
+    # A bare command (/soul-next, /soul-capture idea) asks for no change; "/soul-discuss put a pond in
+    # the middle" may, so words after a command are a request like any other (review, 2026-12-22).
+    if (not prompt or re.match(r"/[A-Za-z][\w:-]*(?:\s+\S+){0,2}$|<(?:task-notification|command-|local-command)", prompt)
             or not os.path.isdir(project)
             or not record.load("hooks/pre-completion-verify.py")._is_soul_project(project)):
         return None
-    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                   "additionalContext": beside_request(record.home(project) or project)}}
+    try:
+        project = record.home(project) or project
+    except Refuse:
+        pass  # a broken .soul link: beside_request says so
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": beside_request(project)}}
 
 
 def agent_hook(data):

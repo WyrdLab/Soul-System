@@ -12,6 +12,7 @@ project stands` came with the session. **If you have it, read nothing more.** An
 - where things stand, and the next step, in two or three lines;
 - one line for anything it flags: commits or record entries after the handoff, files not found,
   background work that was running (see whether it ended), work it names that is settled now;
+- the stage, in one phrase, when it gives one;
 - its `NEW ENTRIES`, if any, as *"☀  Last session added THERMAL-231 — say no to strike any."*
   (`☀  ` marks something Soul did on its own). A no is recorded on the entry (`/soul-capture`);
   silence keeps it.
@@ -21,8 +22,10 @@ want to do. Ask first when it is a large build or a choice only the owner can
 make, or when the notes say a word's meaning is unknown.
 
 **If you do not have it**, run `sh <root>/tools/py.sh tools/brief.py .` (`<root>` is two levels
-above this skill's base directory) and answer from that. Say in one line that it did not load by
-itself: Soul's hooks are not running here, and `/soul-init` finds out why.
+above this skill's base directory) and answer from that. It is not given in a project with nothing
+recorded yet, in a resumed conversation, after a summary, or with `mode: notes`. In a new conversation that is
+none of these, say in one line that it did not load by itself: Soul's hooks may not be running
+here, and `/soul-init` finds out why.
 
 **Are Soul's rules loaded?** From memory, without opening a file: how many numbered rules does
 the contract have, and what does rule 3 require? If you are not certain, they did not load. Say

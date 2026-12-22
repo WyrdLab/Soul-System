@@ -12,7 +12,9 @@ import importlib.util
 import os
 import re
 import tempfile
+import textwrap
 import time
+import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _loaded = {}
@@ -64,10 +66,10 @@ def home(folder):
     folder = os.path.abspath(folder)
     main = vault().main_project(folder) if os.path.isdir(folder) else None
     for d in _up(folder) + (_up(main) if main else []):
-        if broken_link(d) and not has_record(d):
+        if broken_link(d) and not has_record(d) and not entry_ids("ideas", text_of(os.path.join(d, "ideas.md"))):
             raise Refuse(1, "the .soul link in {} is broken: its folder is missing. /soul-init says how "
                             "to repair it".format(d))
-        if has_record(d):
+        if has_record(d) or broken_link(d):
             return d
     return folder if load("hooks/pre-completion-verify.py")._is_soul_project(folder) else None
 
@@ -199,6 +201,17 @@ def same_session(hand):
     return not saved_by(hand) and (written(hand) or "")[:10] == time.strftime("%Y-%m-%d")
 
 
+def standing(entry):
+    """"" for an entry that stands and is settled, else what its STATUS says, short: a struck or
+    replaced entry shown bare reads as if it still held (review, 2026-12-22)."""
+    said = re.split(r";\s*before:", entry["status_full"] or "")[0].strip()
+    m = re.search(r"(?i)superseded in part:.*", said)
+    said = m[0] if m else said
+    if not said or re.match(r"(?i)(?:resolved|closed)\b", said):
+        return ""
+    return said if len(said) <= 90 else said[:87].rsplit(" ", 1)[0] + " ..."
+
+
 def struck(project):
     """Ids the owner struck (STATUS Declined): never announced as new again."""
     out = set()
@@ -229,7 +242,13 @@ def later_entries(project, hand, repo=""):
                 return [i for i in got[n] if m and re.fullmatch(re.escape(m[1]) + r"\d+", i) and int(i[len(m[1]):]) > int(m[2])]
             return [i for n in ("witness", "ideas") for i in after(n)]
     if not hand.strip():
-        return got["witness"] + got["ideas"]
+        # A first save, also the first in a fresh clone (git ignores the handoff file): only today's
+        # entries can be this session's. A whole log was announced as new (review, 2026-12-22). An
+        # idea has no date: it counts when nothing in the record is older than today.
+        path, today = store(project, "witness.md"), time.strftime("%Y-%m-%d")
+        found = load("tools/witness-status.py").entries(text_of(path)) if path else []
+        new = [e["id"] for e in found if (e["when"] or "").startswith(today)]
+        return new + (got["ideas"] if len(new) == len(found) and len(got["ideas"]) <= 12 else [])
     if repo:
         return []  # the lead's file, and this repo's first save into it: nothing to compare with
     when = written(hand) or "9999"
@@ -296,7 +315,7 @@ def parts(text):
     aside, and text a hand added under the last line code writes come as the part ''. Nothing in
     the file is left out of some part."""
     mine = ours(text)
-    out, name, tag, body, level = [], "", "", [], 0
+    out, name, tag, body, level, at = [], "", "", [], 0, 0
     for i, line in enumerate(text.replace("\r\n", "\n").split("\n")):
         if not out and not name and not body and line.startswith("# "):
             continue
@@ -307,15 +326,37 @@ def parts(text):
         if not h:
             body.append(line)
             continue
-        out.append((name, tag, "\n".join(body).strip()))
-        name, tag, body, level = h[0], h[1], [h[2]], deep
+        out.append((name, tag, block(body, at)))
+        name, tag, body, level, at = h[0], h[1], [h[2]], deep, len(line) - len(h[2])
         if mine and name in ("NEW ENTRIES", "RECORD UP TO"):  # one line each
             out.append((name, tag, h[2].strip()))
             name, tag, body = "", "", []
         elif re.search(r"[^\W\d]", _PROVENANCE.sub("", tag)):  # words in brackets are content
             body = [_PROVENANCE.sub("", tag).strip() + " " + h[2]]
-    out.append((name, tag, "\n".join(body).strip()))
+    out.append((name, tag, block(body, at)))
     return [p for p in out if p[0] or p[2]]
+
+
+_BULLET = r"(?:[-*]|\d+[.)]|\(\d+\))\s"
+
+
+def block(lines, at):
+    """A part's text, moved left as one block, so a list indented under its heading (or begun on
+    the heading's line, at column `at`) keeps every item an item. Stripping the first line alone
+    made the others look nested under it: three open gates read as one (review, 2026-12-22)."""
+    lines = list(lines)
+    while lines and not lines[0].strip():
+        lines.pop(0)
+        at = 0
+    if not lines:
+        return ""
+    if at:  # text on the heading's own line: only a list goes on below it at the same place
+        rest = [len(ln) - len(ln.lstrip()) for ln in lines[1:] if re.match(r"\s*" + _BULLET, ln)]
+        if re.match(_BULLET, lines[0]) and rest and min(rest) <= at:
+            n = min(rest)
+            lines[1:] = [ln[n:] if not ln[:n].strip() else ln.lstrip() for ln in lines[1:]]
+        return "\n".join(lines).strip()
+    return textwrap.dedent("\n".join(lines)).strip()
 
 
 def is_empty(body):
@@ -347,30 +388,32 @@ TMP = ".soul-{}.tmp"  # every file written beside the record for a moment has th
 def _hidden(folder):
     """Have git ignore those files: one left by a killed save holds private words."""
     v = vault()
-    if v._git(folder, "rev-parse", "--git-dir") and not v._git(folder, "check-ignore", TMP.format("x")):
-        v._add_exclude(folder, v.exclude_line(folder, TMP.format("*")))
+    with contextlib.suppress(OSError):  # Codex's sandbox makes .git read-only: the write itself still goes on
+        if v._git(folder, "rev-parse", "--git-dir") and not v._git(folder, "check-ignore", TMP.format("x")):
+            v._add_exclude(folder, v.exclude_line(folder, TMP.format("*")))
 
 
 @contextlib.contextmanager
 def lock(path):
-    """One writer at a time. A lock older than a minute is a crashed writer's."""
+    """One writer at a time. A lock older than a minute is a crashed writer's. It is cleared under a
+    lock of its own, its age read again there: two writers that both saw it old removed each
+    other's new lock, and one entry was lost (review, 2026-12-22)."""
     folder = os.path.dirname(path)
     name = os.path.join(folder, TMP.format(os.path.basename(path) + ".lock"))
     os.makedirs(folder, exist_ok=True)
     _hidden(folder)
+    mine = uuid.uuid4().hex.encode()
     for _ in range(100):
         try:
-            os.close(os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            fd = os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, mine)
+            os.close(fd)
             break
         except (FileExistsError, PermissionError) as e:
             if isinstance(e, PermissionError) and os.name != "nt":  # Windows answers it while one closes
                 raise Refuse(1, "{} cannot be written ({})".format(folder, e.strerror))
-            try:
-                if time.time() - os.path.getmtime(name) > 60:
-                    os.remove(name)
-                    continue
-            except OSError:
-                pass
+            if _old(name) and _clear(name):
+                continue
             time.sleep(0.1)
     else:
         raise Refuse(1, "another session is writing {}; try again in a minute".format(os.path.basename(path)))
@@ -378,7 +421,39 @@ def lock(path):
         yield
     finally:
         with contextlib.suppress(OSError):
+            with open(name, "rb") as f:
+                still = f.read() == mine  # another writer's, when this one took over a minute
+            if still:
+                os.remove(name)
+
+
+def _old(name):
+    try:
+        return time.time() - os.path.getmtime(name) > 60
+    except OSError:
+        return False
+
+
+def _clear(name):
+    """Remove a crashed writer's lock; False when another writer is doing so. A clearing lock left
+    by a crash of its own goes with the other old files, at the next write()."""
+    guard = name[:-len(".tmp")] + "-old.tmp"
+    try:
+        os.close(os.open(guard, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except OSError:
+        if _old(guard):
+            with contextlib.suppress(OSError):
+                os.remove(guard)
+        return False
+    try:
+        if _old(name):
             os.remove(name)
+        return True
+    except OSError:
+        return False
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(guard)
 
 
 def write(path, text):
@@ -388,7 +463,7 @@ def write(path, text):
     folder = os.path.dirname(path)
     os.makedirs(folder, exist_ok=True)
     for old in os.listdir(folder):
-        if old.startswith(TMP.split("{")[0]) and old.endswith(".tmp"):
+        if old.startswith(TMP.split("{")[0]) and old.endswith(".tmp") and not old.endswith(".lock.tmp"):
             with contextlib.suppress(OSError):
                 if time.time() - os.path.getmtime(os.path.join(folder, old)) > 60:
                     os.remove(os.path.join(folder, old))
@@ -418,6 +493,7 @@ def private(project, name):
     rel = ".ai/" + name
     ignored = lambda: v._git(project, "check-ignore", rel)
     if not ignored():
-        os.makedirs(os.path.join(project, ".ai"), exist_ok=True)
-        v._add_exclude(project, v.exclude_line(project, ".ai/"))
+        with contextlib.suppress(OSError):  # a read-only .git (Codex's sandbox): then it is not private
+            os.makedirs(os.path.join(project, ".ai"), exist_ok=True)
+            v._add_exclude(project, v.exclude_line(project, ".ai/"))
     return bool(ignored())

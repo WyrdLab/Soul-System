@@ -24,9 +24,15 @@ were not checked; everything else works.
 | `.soul/mind.md` | The few facts a new session cannot work out for itself. It comes later, if the project needs it. | Your choice |
 | `.soul/plan.md` | The agreed work, in order, if you want one | Your choice |
 | `.soul/settings.md` | Your setup answers | Your choice |
+| `.soul/promises.md` | What you asked to keep true, in your own words. It comes with the first promise. | Your choice |
 | `.soul/handoff.md` | Where the last session stopped, and what comes next | No. In a private vault it is kept with the rest |
 
 "Your choice" is one answer for all of them: the project's git, a private vault, or only on your computer.
+With the project's git, your promises are kept there word for word, like the other notes.
+
+Soul also makes two things in `.ai/`, which it has git ignore and which you can delete at any time:
+`.ai/soul-home.html`, a page with what waits for you and where things stand, and `.ai/handoff-before/`,
+the last five handoff files.
 
 These are the main files. Setup also adds lines to `.gitignore`, and can add a `.gitattributes` file and fix line endings
 in one commit; its plan shows this first. If you list private names, they go in `.soul/private-names.txt`, which the
@@ -37,7 +43,8 @@ edited one stops updating. In Claude Code, Soul adds nothing to your `CLAUDE.md`
 `/soul-stage` or during setup. Each setup choice is explained in [Setup choices](setup-choices.md).
 
 **What the AI reads each session:** about a thousand words of rules, a short description of the commands it may start
-itself, and `mind.md` if there is one. The other notes are opened when they are needed.
+itself, `mind.md` if there is one, and where the project stands: the handoff file, the plan's current items and the
+newest three entries. Your promises come with each request. The other notes are opened when they are needed.
 
 **What goes over the network:** Soul has no server and collects nothing. By itself it uses the network for two things:
 if you have GitHub's `gh` tool, Soul asks it about your repo (whether it is private, and whether GitHub's own password

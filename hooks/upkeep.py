@@ -119,7 +119,7 @@ the lead's.
 Headless runs: the check fires under `claude -p` too (seen in a live trial, 2026-11-12,
 entrypoint sdk-cli). A long headless run in a Soul project with a cursor is blocked once
 per GROWTH_TOKENS, and its final result text becomes the refresh line. Measurement arms
-turn it off with `upkeep: off`, or run without the plugin.
+turn it off with `upkeep: off` (the start page and the promises still come), or run without the plugin.
 Codex: the Stop check is not wired — hooks/codex.py reads no transcripts by design, and
 where Codex records the context size has not been checked (operations/codex.md says what
 a Codex session does instead). The --start line needs no transcript, so hooks/codex.py

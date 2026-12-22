@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +59,7 @@ def tool(project, name, *args):
 
 
 def stage(project):
-    for rel in ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md", "AGENTS.md"):
+    for rel in ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "CLAUDE.local.md", "AGENTS.override.md", "AGENTS.md"):
         m = re.search(r"(?m)^\*\*Stage:.*(?:\n(?!\s*$|#).*)*", record.text_of(os.path.join(project, rel)))
         if m:
             last = re.match(r"\*\*Stage:\W*released", m[0], re.I)
@@ -98,7 +99,9 @@ def gather(project):
             project, ".soul", "findings", "open")) else ""))
     due = up.mind_due(project)
     out += [("STAGE", stage(project)), ("HELD FOR A YES", up.held_note(project, True)),
-            ("MIND", "due: {} new record entries since it was last distilled, {}".format(*due) if due else None)]
+            ("MIND", "due: {} new record entries since it was last distilled, {}".format(*due) if due else
+             "refreshed today" if re.search(r"Last distilled:\*\*\s*" + time.strftime("%Y-%m-%d"),
+                                            record.text_of(record.store(project, "mind.md") or "")) else None)]
     return [(h, s) for h, s in out if s]
 
 

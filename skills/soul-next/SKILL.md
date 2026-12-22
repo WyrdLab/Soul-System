@@ -17,12 +17,13 @@ description: "List grounded next options (now / next / later) from the project's
      work the owner accepted: do not rebuild or repeat it below.
    - **Now**: what waits for the owner, then work in hand.
    - **Next**: what is ripe. The stage in one line (`Stage: <stage> since <date> · next stage
-     when: <trigger> — met?`; if it is, point at `/soul-stage`, do not run it). `MIND due` or `HELD FOR A YES` as one line each. Flags as one line:
+     when: <trigger> — met?`; if it is, point at `/soul-stage`, do not run it). `MIND due`, `HELD FOR A YES` or a Mind refreshed today
+     as one line each. Flags as one line:
      what they are, fixed at the next save.
    - **Later**: the ideas worth a look, not the whole list; *"N entries open over 30 days: close or
      keep"*.
 
-   Point at each item's id or file. An idea marked `Raw` gets "not discussed yet; `/soul-discuss`
+   Point at each item's id or file, with its value against its effort in a word or two where that helps. An idea marked `Raw` gets "not discussed yet; `/soul-discuss`
    first?" when you put it in Now or Next. A plan kept outside Soul is named with its place, not
    fetched.
 

@@ -50,21 +50,21 @@ ROOM = 8000  # characters of left-out text printed; the rest is named by its fil
 
 def parse(text):
     """{field: text} from the notes. Refuse names what is wrong."""
-    out, cur = {}, None
+    out, at, cur = {}, {}, None
     for line in text.replace("\r\n", "\n").split("\n"):
         m = _FIELD.match(line)
         if m:
             cur = m[1]
             if cur in out:
                 raise Refuse(1, "{}: is there twice".format(cur))
-            out[cur] = [m[2]]
+            out[cur], at[cur] = [m[2]], len(line) - len(m[2])
         elif re.match(r"(NEW ENTRIES|RECORD UP TO)\b", line):
             raise Refuse(1, "leave out {}: code writes it".format(line.split(":")[0]))
         elif cur:
             out[cur].append(line)
         elif line.strip():
             raise Refuse(1, "text before the first heading: {!r}".format(line[:60]))
-    out = {k: "\n".join(v).strip("\n").strip() for k, v in out.items()}
+    out = {k: record.block(v, at[k]) for k, v in out.items()}
     if not out.get("NOW"):
         raise Refuse(1, "NOW: is missing: two or three sentences on where things stand")
     return out
@@ -140,7 +140,7 @@ def aged(body, old):
     def mark(text):
         m = _AGE.search(text)
         if same:  # this session wrote it, or looked at it: nothing is older
-            return text
+            return text.rstrip()  # the join adds the line break: with both, each save added a blank line
         since, n = (m[1], int(m[2]) + 1) if m else (today, 1)
         return "{} [unchecked since {}, {} save{}]".format(_AGE.sub("", text).rstrip(), since, n, "" if n == 1 else "s")
 
@@ -223,7 +223,9 @@ def plan_lines(project, keeper):
                     "ask once where it went and record it (`init-status.py record . plan '<x>'`, or `off`); in any "
                     "other, name it under OWED.".format(where)]
         return []
-    if up.upkeep_answer(project) == "off" or os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0":
+    # `upkeep: off` stops what Soul starts by itself; the offer is made only in a save the owner typed.
+    # In a repo inside a lead repo the plan is the lead's: nothing is offered from here.
+    if os.path.realpath(keeper) != os.path.realpath(project) or os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0":
         return []
     own = os.path.isfile(os.path.join(keeper, "plan.md"))
     return ["- " + ("Soul keeps no plan here (the plan.md at the root is the project's own, never edited: the owner "
@@ -285,7 +287,10 @@ def keep_replaced(keeper, old):
         return None
     folder = os.path.join(keeper, ".ai", "handoff-before")
     name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f.md")
-    record.write(os.path.join(folder, name), old)
+    try:
+        record.write(os.path.join(folder, name), old)
+    except OSError:  # a folder it may not write: the save itself still goes on
+        return None
     for n in sorted(n for n in os.listdir(folder) if re.fullmatch(r"\d{8}-\d{6}-\d{6}\.md", n))[:-KEEP]:
         os.remove(os.path.join(folder, n))
     return os.path.join(folder, name)
@@ -312,14 +317,15 @@ def save(project, text):
     out = ["saved {} ({} lines){}".format(cursor, n,
                                           "; it replaced the one of " + record.written(old) if record.written(old) else "")]
     if old.strip() and not where:
-        out.append("the replaced file was not kept: git does not ignore .ai/ here")
+        out.append("the replaced file was not kept: .ai/ cannot be written here, or git does not ignore it")
     out += told(left, gone, where)
     lost = brief.missing(keeper, body)
     if lost:
         out.append("named but not found: " + ", ".join(lost))
     if new:
         out.append("tell the owner: \u2600  Added {} \u2014 say no to strike any. (Leave out those they "
-                   "dictated.)".format(", ".join(new)))
+                   "dictated.) On a no, mark it, never delete it: `note.py . status <id>` with `Declined by the owner "
+                   "<date>` (an idea: `Declined \u2014 by the owner <date>`).".format(", ".join(new)))
     for part, most in LONG.items():
         size = len(record.part(body, part))
         if size > most:

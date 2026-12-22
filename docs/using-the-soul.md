@@ -89,7 +89,8 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   happens in headless runs (`claude -p`): a long scripted run is stopped once per
   200,000 tokens to refresh the note, and its final answer becomes the "cursor
   refreshed" line. For a run that must not be steered — a measurement, a scripted
-  pipeline — set `upkeep: off`, or run it without the plugin.
+  pipeline — run it without the plugin. (`upkeep: off` stops these reminders only: a session
+  still starts with where things stand and your promises, and may stop to ask about one.)
 
 **What you do:**
 
@@ -99,7 +100,8 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   `/soul-handoff`, and it leaves the note for the next one; in long sessions it also runs by
   itself. Ask "what's next?" with `/soul-next`.
 - Say what must stay true, once: "no blue flowers", "leave room here for later". Soul keeps
-  your words in `.soul/promises.md` and puts them beside every request, so a later request that
+  your words in `.soul/promises.md` and puts them beside every request (a bare command such as
+  `/soul-next` aside), so a later request that
   would break one gets a question before anything changes. The list is yours to edit: one
   bullet, one promise. Say so when a promise is over, and it moves under *Let go*.
 - Look for yourself: `.ai/soul-home.html` is one page with what waits for you, what is next,

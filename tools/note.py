@@ -12,9 +12,9 @@ keeps the file's own layout and line endings, checks what a reporting pipeline r
 TYPE word, the headline's length), and reads the entry back. It refuses rather than writes a
 bad entry. REPLACES: <id>, or <id> (<the part>), marks the older entry as replaced and lists
 the files that still cite it; a Decision without it is shown the older decisions it looks
-like. In the long-project test the shortened skill marked the replaced decision in 0 of 3
-runs, the old 4,900 words in 3 of 3 (2026-12-20). It never starts a record in a project that has none (exit 3: what to do then
-is in skills/soul-capture/details.md).
+like. It starts the file it needs in a project that uses Soul and has none yet. In the long-project test the shortened skill marked the replaced decision in 0 of 3
+runs, the old 4,900 words in 3 of 3 (2026-12-20). A project that does not use Soul gets no
+file (exit 3: what to do then is in skills/soul-capture/details.md).
 """
 import datetime
 import os
@@ -160,10 +160,15 @@ def _same_but(mode, old, new, changed, added=None):
     """Refuse unless `new` reads as `old` with only these STATUS values changed and `added` last."""
     was, now = _entries(mode, old), _entries(mode, new)
     if added:
+        if mode == "witness" and was and all(e["shape"] == "heading" for e in was) and len(now) < len(was) + 1:
+            raise Refuse(1, "this older log has entries under headings with no date, and a new-style entry would hide "
+                            "them from Soul's status tool. Add it by hand in the log's own layout: a heading with the "
+                            "id {}, then `- **WHEN:** <today>`, `- **TYPE:**` and `- **STATUS:**` lines".format(added))
         if [e["id"] for e in now[len(was):]] != [added]:
             raise Refuse(1, "the new entry would not read back: is a ``` fence left open in {}.md?".format(
                 "ideas" if mode == "idea" else mode))
-        now.pop()
+        if now.pop()["count"] > 1:
+            raise Refuse(1, "a line in the text reads as a second STATUS: reword it")
     good = len(was) == len(now) and all(
         a["id"] == b["id"] and a["rest"] == b["rest"] and
         (b["says"].startswith(changed[a["id"]]) if a["id"] in changed else a["says"] == b["says"])
@@ -291,8 +296,12 @@ def add(project, mode, text, code=None):
             r"(?m)^(?:ID:\s+|- \*\*|#{2,4} )[A-Z][A-Z0-9_-]*-I\d+", record.exact(path)):
         path = None  # a root ideas.md with no Soul ids may be the owner's own file
     if not path and not beside:
-        raise Refuse(3, "this project has no Soul record here; see skills/soul-capture/details.md, "
-                        "Where it writes")
+        # main() found that the project uses Soul (its rules copy, its settings): a missing file is
+        # started, never a reason to say nothing. Refused until 2026-12-22, so a capture there was lost.
+        elsewhere = record.vault().check(project)
+        if elsewhere["vault_has"]:
+            raise Refuse(1, record.vault().check_line(elsewhere))
+        path = os.path.join(project, ".soul", name)
     if not path:
         path = os.path.join(os.path.dirname(beside), name)
     path = os.path.realpath(path)  # a store that is itself a link: the real file gets the entry
@@ -301,6 +310,10 @@ def add(project, mode, text, code=None):
         mine = record.exact(path)
         mark = "-I" if mode == "idea" else "-"
         start = record.prefix_of(name, mine, record.exact(beside) if beside else "") or (code and code + mark)
+        own = None if start else re.search(r"(?m)^#{1,6}\s+([A-Z]+\d{2,})\b", mine)
+        if own:
+            raise Refuse(1, "this file numbers its entries its own way ({}), which this tool does not read: add the "
+                            "entry by hand in that layout, with the next number".format(own[1]))
         if not start:
             raise Refuse(1, "no short code yet: ask the owner for one, suggesting one from the "
                             "folder name (never SOUL), and pass --code")
@@ -338,7 +351,10 @@ def add(project, mode, text, code=None):
             new = restate("witness", new, old, value)
             done.append((old, value))
         record.write(path, new)
-    inside = os.path.relpath(path, os.path.realpath(project)).replace(os.sep, "/")
+    try:
+        inside = os.path.relpath(path, os.path.realpath(project)).replace(os.sep, "/")
+    except ValueError:  # Windows, a vault on another drive: the entry is written by now
+        inside = ".."
     after = []
     for old, value in done:
         after += ["{} is now: {}".format(old, value)] + cites(project, old)

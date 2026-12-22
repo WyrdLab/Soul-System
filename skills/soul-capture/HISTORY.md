@@ -42,3 +42,4 @@ record is missing or behind a broken link is told that.
 capture the owner types in a project without Soul is no longer refused: one dialog offers *Just keep
 notes* (`init-status.py keep-notes` writes `mode: notes` first, so no hook turns on) or *Set up Soul*. A
 capture the model starts there still saves nothing. The id code is asked in that same dialog.
+**Amended:** 2026-12-22 (4.4.0) — `SKILL.md` keeps what every capture needs and `details.md` the full earlier text; `tools/note.py` takes the id, date, layout and read-back. A Soul project with no record file yet gets one (a draft of 4.4.0 refused it in silence).

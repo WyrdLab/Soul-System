@@ -81,10 +81,10 @@ def section(title, inner, cls=""):
 
 
 def story(project):
-    """[(date, id, text)] newest first."""
+    """[(date, id and what its STATUS says when it no longer stands or is open, text)] newest first."""
     path = record.store(project, "witness.md")
     found = record.load("tools/witness-status.py").entries(record.text_of(path)) if path else []
-    return [((re.match(r"\d{4}-\d\d-\d\d", e["when"] or "") or [""])[0], e["id"],
+    return [((re.match(r"\d{4}-\d\d-\d\d", e["when"] or "") or [""])[0], e["id"] + (" \u00b7 " + clean(record.standing(e)) if record.standing(e) else ""),
              clean(e["what_full"] or e["what"] or "")) for e in found[::-1]]
 
 

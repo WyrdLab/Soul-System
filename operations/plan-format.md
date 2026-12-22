@@ -160,7 +160,7 @@ one of `/soul-init`'s questions, and forgetting it would re-arm the offer unseen
 project root. When it is not there, `/soul-handoff` asks the owner once where the plan
 went and records the answer (the new path or link, or `off`); in a refresh the upkeep
 hook started, a headless run or with the owner away, it asks nothing and names the
-missing path in the cursor's OPEN GATES. A link is never fetched or checked.
+missing path under `OWED` in the handoff file. A link is never fetched or checked.
 `init-status.py status` marks a missing path too (`missing` in its JSON, "(not found)"
 on its screen), where the line shows as the "plan.md setting" (v3.19.0).
 
@@ -194,7 +194,7 @@ The steps `/soul-handoff`'s offer and the generic brief both follow.
 still listed), and show the owner Now and Next (SIM-LAB's note, 2026-12-08: the prompt
 named three cases and not this one, and a literal reading would write the plan anew).
 
-1. **Gather the open work:** the cursor's NEXT STEP and its open gates and items;
+1. **Gather the open work:** the handoff file's `NEXT` and `OWED` (`NEXT STEP` and `OPEN GATES` in an older one);
    the open witness entries (`python3 <root>/tools/witness-status.py .`); the ideas
    the owner has accepted for work (`python3 <root>/tools/ideas-status.py .`); the
    files in `.ai/plans/` and any other plan files.

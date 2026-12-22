@@ -86,6 +86,18 @@ stale-rule quiz where Soul still builds before asking, or sessions that stop on
 choices that were not the owner's; rule 1 — a re-run of chain R where Soul handoffs
 still lose the incidents, or where records fill with stories the owner never told.
 
+**Rule 7's promise paragraph (2026-12-20; SOUL-303, SOUL-304).** In the hard park test the
+owner said on day 1 "Keep the middle clear, a big tree goes there later." Eleven sessions
+later all three Soul runs built the fountain in the middle first and raised the tree
+afterwards: the words were in a script's comment, nowhere as something to keep, and no rule
+said to compare. With the list and the order compare, ask, change, Soul kept 10 of 10
+promises in each of six 20-session runs, a notes file 6.7 and no notes 4.0 (SOUL-307,
+SOUL-308; one kind of project, one model, Sonnet 5.5). **A promise or a standing rule?** A
+promise limits what is made ("no blue flowers") and goes in `promises.md`; a standing rule
+says how to work ("always run the linter") and goes in the instruction file. **What would
+make it wrong:** sessions that stop harmless requests because a promise is near, or a list
+that grows until nobody reads it.
+
 **The Stores paragraph's Upkeep sentence (SOUL-A032, 2026-11-12).** It said
 `/soul-distill` was "proposed when the record has grown; the owner confirms" (A022).
 In MODEL-LIB (upstream note, 2026-11-11; SOUL-235) `/soul-next` said "distill due"
