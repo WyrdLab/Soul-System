@@ -84,6 +84,7 @@ def main() -> None:
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not cwd:
         cwd = os.getcwd()
+    cwd = _soul_root(cwd) or cwd
 
     # Loop guard: never block twice in one stop cycle. This is the stop AFTER a
     # block, so it is also the one place the reply to the checklist can be read:
@@ -371,6 +372,31 @@ def _git_file(cwd: str) -> bool:
             return False
         d = os.path.dirname(d)
     return os.path.isfile(os.path.join(d, ".git"))
+
+
+def _soul_root(cwd: str):
+    """The Soul project that work in `cwd` belongs to: the nearest folder up to the top of its
+    repo (outside a repo, `cwd` alone), or None. A session started in a subfolder, or one that
+    has moved into it, got no promises, no start page and no finish check, and nothing said so
+    (review, 2026-12-22). A project that only keeps notes ends the search."""
+    d, chain = os.path.abspath(cwd), []
+    while True:
+        chain.append(d)
+        above = os.path.dirname(d)
+        if os.path.lexists(os.path.join(d, ".git")):
+            break
+        if above == d:
+            chain = chain[:1]
+            break
+        d = above
+    for d in chain:
+        if _is_soul_project(d):
+            return d
+        if os.path.isdir(os.path.join(d, ".soul")):
+            vault = _vault()
+            if vault is not None and vault.notes_only(d):
+                return None
+    return None
 
 
 def _is_soul_project(cwd: str) -> bool:

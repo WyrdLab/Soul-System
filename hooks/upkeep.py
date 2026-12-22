@@ -781,6 +781,8 @@ def main(argv):
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
             return 0
+        if isinstance(data.get("cwd"), str) and os.path.isdir(data["cwd"]):
+            data["cwd"] = _gate()._soul_root(data["cwd"]) or data["cwd"]
         if "--compact" in argv:
             out = compact(data)
         elif "--start" in argv:

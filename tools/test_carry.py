@@ -306,6 +306,33 @@ class Promises(Case):
         self.assertIn("more in .soul/promises.md", text)
 
 
+    def test_a_session_started_in_a_subfolder_is_a_soul_session(self):
+        """Promises, start page and helper agents were silent there, and nothing said so."""
+        self.git("init", "-q")
+        self.put("src/deep/x.py", "")
+        run("promises.py", "add", self.d, stdin=TREE)
+        sub = os.path.join(self.d, "src", "deep")
+        for tool, arg, data in (("promises.py", "prompt-hook", {"prompt": "add a fountain"}), ("promises.py", "agent-hook", {}),
+                                ("brief.py", "session-start", {"source": "startup"})):
+            said = run(tool, arg, stdin=json.dumps(dict(data, cwd=sub)), env={"CLAUDE_PROJECT_DIR": sub}).stdout
+            self.assertIn("big tree" if tool == "promises.py" else "1 promise", said, arg)
+        self.put("src/deep/.soul/settings.md", "mode: notes\n")  # a project inside that only keeps notes stays quiet
+        self.assertEqual(run("promises.py", "prompt-hook", stdin=json.dumps({"prompt": "add a fountain", "cwd": sub})).stdout, "")
+
+    def test_a_line_added_by_hand_under_let_go_is_not_lost(self):
+        run("promises.py", "add", self.d, stdin=TREE)
+        run("promises.py", "add", self.d, stdin="No blue flowers.")
+        run("promises.py", "drop", self.d, "2", stdin="blue is fine now")
+        ask = lambda: json.loads(run("promises.py", "prompt-hook", stdin=json.dumps({"prompt": "go on", "cwd": self.d})).stdout)[
+            "hookSpecificOutput"]["additionalContext"]
+        self.assertNotIn("blue", ask())
+        self.put(".soul/promises.md", self.get(".soul/promises.md") + '- "Never email customers."\n')
+        self.assertIn("Never email customers", ask())
+        self.assertIn("ask the owner once", ask())
+        self.assertNotIn("blue", ask())
+        self.assertIn("Never email", run("promises.py", "list", self.d).stderr)
+
+
 class Brief(Case):
     def start(self, source="startup"):
         return self.hook("brief.py", "session-start", source=source)
@@ -401,6 +428,26 @@ class Save(Case):
         self.assertIn("the pump is loud", self.get(".soul/handoff.md"))
         self.assertIn("refund Mrs Hill", run("save.py", "--check", self.d).stdout + self.before())
         self.assertIn("how tall is the wall?", run("save.py", "--check", self.d).stdout)
+
+    def test_the_last_sessions_now_is_said_when_another_replaces_it(self):
+        run("save.py", self.d, stdin="NOW: half migrated; do not deploy until step 3\nNEXT: step 3\n")
+        env = {"CLAUDE_CODE_SESSION_ID": "bbbbbbbb2"}
+        r = run("save.py", self.d, stdin="NOW: Fixed the footer.\nNEXT: none\n", env=env)
+        self.assertIn("do not deploy", r.stdout)
+        r = run("save.py", self.d, stdin="NOW: Fixed the header.\nNEXT: none\n", env=env)
+        self.assertNotIn("footer", r.stdout)  # its own words, said again
+
+    def test_a_heading_in_another_dress_or_of_another_name(self):
+        r = run("save.py", self.d, stdin="NOW: parser built\n## ASK: Delete the old table?\n**OWED:** the migration test\n**NEXT**: go\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = self.get(".soul/handoff.md")
+        for line in ("ASK: Delete the old table?", "OWED: the migration test", "NEXT: go"):
+            self.assertIn("\n" + line, text)
+        for bad in ("BLOCKED: waiting on the key", "## Question: which key?".upper(), "OPEN GATES: x"):
+            r = run("save.py", self.d, stdin="NOW: a\n" + bad + "\n")
+            self.assertNotEqual(r.returncode, 0, bad)
+            self.assertEqual(self.get(".soul/handoff.md"), text)
+        self.assertEqual(run("save.py", self.d, stdin="NOW: a\nDETAILS: x.md\nREADME: how to run it\n").returncode, 0)
 
     def test_a_long_watch_out_or_ask_is_told_never_refused(self):
         r = self.save("NOW: x\nWATCH OUT: " + "the pump is loud. " * 100 + "\nASK: short\n")

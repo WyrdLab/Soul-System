@@ -60,6 +60,16 @@ def parse(text):
     return live, gone
 
 
+def loose(text):
+    """The bullets under "## Let go" with no word on how they ended. A line added by hand at the
+    foot of the file lands there, and was dropped without a word (review, 2026-12-22)."""
+    _, gone = parse(text)
+    if gone is None:
+        return []
+    below = "\n".join((text or "").lstrip("\ufeff").split("\n")[gone + 1:])
+    return [w for _, _, w in parse(below)[0] if not re.search(r"\bEnded \d{4}-\d\d-\d\d", w)]
+
+
 def current(project):
     path = path_of(project)
     if record.broken_link(project):
@@ -180,9 +190,14 @@ def beside_request(project):
     except Refuse as e:
         return ("[Soul] The owner's promises could not be read: {}. Tell the owner before you "
                 "change anything.".format(e.args[1]))
+    unsure = loose(current(project))
+    ask = ("[Soul] Under \"Let go\" in .soul/promises.md, with no word on how it ended:\n" + numbered(unsure) +
+           "\nIt may have been added at the foot of the file by hand. Keep it as a promise for now, and ask the owner once "
+           "whether it still holds: if so, move the line above \"## Let go\"; if not, add ` Ended <date>` to it.\n"
+           if unsure else "")
     if not live:
-        return "[Soul] No promises are kept yet in .soul/promises.md. " + keep
-    return ("[Soul] Promises the owner asked to keep (.soul/promises.md):\n" + numbered(live) + "\n"
+        return ask + "[Soul] No promises are kept yet in .soul/promises.md. " + keep
+    return ask + ("[Soul] Promises the owner asked to keep (.soul/promises.md):\n" + numbered(live) + "\n"
             "Before you change anything for this message, compare it with each promise.\n"
             "- It can be done as asked with every promise kept: do it that way, without a question. "
             "Being near a promise is not breaking it.\n"
@@ -203,13 +218,15 @@ def prompt_hook(data):
     # A bare command (/soul-next, /soul-capture idea) asks for no change; "/soul-discuss put a pond in
     # the middle" may, so words after a command are a request like any other (review, 2026-12-22).
     if (not prompt or re.match(r"/[A-Za-z][\w:-]*(?:\s+\S+){0,2}$|<(?:task-notification|command-|local-command)", prompt)
-            or not os.path.isdir(project)
-            or not record.load("hooks/pre-completion-verify.py")._is_soul_project(project)):
+            or not os.path.isdir(project)):
+        return None
+    top = record.load("hooks/pre-completion-verify.py")._soul_root(project)
+    if not top:
         return None
     try:
-        project = record.home(project) or project
+        project = record.home(project) or top
     except Refuse:
-        pass  # a broken .soul link: beside_request says so
+        project = top  # a broken .soul link: beside_request says so
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": beside_request(project)}}
 
 
@@ -217,10 +234,11 @@ def agent_hook(data):
     """SubagentStart: a helper agent sees no CLAUDE.md of Soul's and no prompt hook, so it would
     not know what the owner asked to keep. It cannot ask the owner; its caller can."""
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
-    if not os.path.isdir(project) or not record.load("hooks/pre-completion-verify.py")._is_soul_project(project):
+    top = os.path.isdir(project) and record.load("hooks/pre-completion-verify.py")._soul_root(project)
+    if not top:
         return None
     try:
-        live = read(record.home(project) or project)
+        live = read(record.home(project) or top)
     except Refuse as e:
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
                 "[Soul] The owner's promises in this project could not be read ({}): change nothing that moves, "
@@ -252,6 +270,9 @@ def main(argv):
     try:
         project = record.need_home(rest[0] if rest else ".")
         if cmd == "list":
+            unsure = loose(current(project))
+            if unsure:
+                print("under \"Let go\" with no word on how it ended (still a promise?):\n" + numbered(unsure), file=sys.stderr)
             print("\n".join("{}. {}".format(n, p) for n, p in enumerate(read(project), 1)) or "no promises yet")
         else:
             words = sys.stdin.read()

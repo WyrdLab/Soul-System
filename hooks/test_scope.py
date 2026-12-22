@@ -267,11 +267,25 @@ def main():
             else:
                 os.environ["HOME"] = old_home
 
+        # 20. Work in a subfolder belongs to the Soul project above it, up to the top of the repo and no
+        # further, and never past a project that only keeps notes (review, 2026-12-22).
+        repo = os.path.join(tmp, "subrepo")
+        sub, notes, other = (os.path.join(repo, *q) for q in (("src", "deep"), ("notes",), ("vendored", "lib")))
+        for q in (os.path.join(repo, ".git"), os.path.join(repo, ".soul"), sub, os.path.join(notes, ".soul"),
+                  other, os.path.join(repo, "vendored", ".git")):
+            os.makedirs(q)
+        open(os.path.join(repo, ".soul", "witness.md"), "w").close()
+        with open(os.path.join(notes, ".soul", "settings.md"), "w") as f:
+            f.write("mode: notes\n")
+        for d, want in ((repo, repo), (sub, repo), (notes, None), (other, None)):
+            if _mod._soul_root(d) != want:
+                failures.append(f"ROOT: {d} goes by {_mod._soul_root(d)}, not {want}")
+
     if failures:
         for f in failures:
             print(f"FAIL  {f}")
         sys.exit(1)
-    print("PASS  19/19 — the scope fence holds, both store layouts scope, $HOME excluded, "
+    print("PASS  20/20 — the scope fence holds, both store layouts scope, $HOME excluded, "
           "AGENTS.md scopes only on wired-Soul markers")
 
 

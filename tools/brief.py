@@ -248,9 +248,10 @@ def session_start(data):
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ""
     if not os.path.isdir(project) or data.get("source") in ("resume", "compact"):
         return None  # a resumed chat holds it; after a summary, upkeep.py speaks
-    if not record.load("hooks/pre-completion-verify.py")._is_soul_project(project):
+    top = record.load("hooks/pre-completion-verify.py")._soul_root(project)
+    if not top:
         return None
-    f = gather(record.home(project) or project, project)
+    f = gather(record.home(project) or top, project)
     if not f["handoff"] and not f["last"]:
         return None
     return {"systemMessage": for_owner(f),

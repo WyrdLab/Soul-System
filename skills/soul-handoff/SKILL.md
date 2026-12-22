@@ -36,7 +36,7 @@ not yours to do.
    Words typed after `/soul-handoff` say what the next session is for: put that first in `NEXT`, quoted.
    A design still open goes in `NOW`: what is settled, what may still vary. Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
    write replaces the whole old one, so include every line that still holds, and write `none`
-   when it is over. The command prints each old line that is not in the new file (`NOW` aside: it is replaced): save again if
+   when it is over. The command prints each old line that is not in the new file: save again if
    one still holds. The owner reads `ASK` on their own page (`.ai/soul-home.html`). `DETAILS:`
    takes paths worth opening, and a skill the next session should use. Write a claim only if you checked it in this session; otherwise say
    it is unchecked. After the save it prints what to settle in the record: settle each line

@@ -39,8 +39,15 @@ CARRIED = ("ASK", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
 MAX_LINES = 150
 KEEP = 5  # replaced files
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
-# Written anew each time, or found by code: the old text of these goes without a word.
-_SILENT = {"NOW", "WHERE WE ARE", "NEW ENTRIES", "RECORD UP TO"}
+# Found by code: the old text of these goes without a word.
+_SILENT = {"NEW ENTRIES", "RECORD UP TO"}
+_NOW = ("NOW", "WHERE WE ARE")
+# A heading in another dress ("## ASK:", "**OWED:**") is the heading. Any other label that asks for a
+# place of its own is refused under NOW and NEXT: it became part of the text above it, and the next save dropped it
+# (review, 2026-12-22). Not every capital word: "README: ..." is a line of DETAILS.
+_DRESSED = re.compile(r"^ {{0,3}}(?:#{{1,6}}[ \t]+)?(?:\*\*|__)?({})(?::(?:\*\*|__)?|(?:\*\*|__):)[ \t]*(.*)$".format("|".join(FIELDS)))
+_STRAY = re.compile(r"^ {{0,3}}(?:#{{1,6}}[ \t]+)?(?:\*\*|__)?({}|BLOCKED|BLOCKERS?|TODO|QUESTIONS?|WAITING|PENDING|DECIDE)(?:\*\*|__)?:".format(
+    "|".join(a for k in record.ALIAS.values() for a in k)))
 # Every later session reads the handoff on every turn (the start page carries it): in the ten-promise park
 # (2026-12-20) one note's WATCH OUT reached 3,000 characters, most of it rules park.py's check already held,
 # and ASK 1,900, a pile of "say if you want". A note past these is told so; it is never refused.
@@ -52,7 +59,7 @@ def parse(text):
     """{field: text} from the notes. Refuse names what is wrong."""
     out, at, cur = {}, {}, None
     for line in text.replace("\r\n", "\n").split("\n"):
-        m = _FIELD.match(line)
+        m = _FIELD.match(line) or _DRESSED.match(line)
         if m:
             cur = m[1]
             if cur in out:
@@ -60,6 +67,9 @@ def parse(text):
             out[cur], at[cur] = [m[2]], len(line) - len(m[2])
         elif re.match(r"(NEW ENTRIES|RECORD UP TO)\b", line):
             raise Refuse(1, "leave out {}: code writes it".format(line.split(":")[0]))
+        elif cur in ("NOW", "NEXT") and _STRAY.match(line):  # in a list it is a line of the list, and carries
+            raise Refuse(1, "{}: is not a heading here. What waits for the owner goes under ASK, open work under OWED, a "
+                            "warning under WATCH OUT".format(_STRAY.match(line)[1]))
         elif cur:
             out[cur].append(line)
         elif line.strip():
@@ -90,6 +100,8 @@ def merge(notes, old):
     there = {_same(i) for v in notes.values() for i in record.items(v) + v.split("\n")}
     for name, _, body in record.parts(old):
         if name not in _SILENT and not record.is_empty(body):
+            if name in _NOW and record.same_session(old):
+                continue  # this session's own words, said again
             gone += [(name or "a line outside every heading", i) for i in record.items(body) if _same(i) not in there]
     return notes, kept, gone
 
@@ -100,6 +112,12 @@ def told(kept, gone, where):
     if kept:
         out.append("carried over, not checked again. Save again without what is over:")
         out += ["  {}: {}".format(k, brief.cut(i, 200)) for k, i in kept]
+    was = [i for k, i in gone if k in _NOW]
+    gone = [(k, i) for k, i in gone if k not in _NOW]
+    if was:
+        out.append("the last session's NOW, now replaced. Something in it that still holds (a warning, an open choice) goes "
+                   "under WATCH OUT, ASK or OWED: save again with it.")
+        out += ["  " + i for i in was]
     if gone:
         out.append("in the old file and not in this one. Save again with any that still holds:")
         room = ROOM

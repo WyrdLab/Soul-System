@@ -246,7 +246,10 @@ def _carry_note(cwd, source):
 
 def _handle(data):
     cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not Path(cwd).is_dir() or not gate._is_soul_project(cwd):
+    if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        return 0
+    cwd = gate._soul_root(cwd)  # a subfolder works for the project it is in
+    if not cwd:
         return 0
     event = data.get("hook_event_name")
     if event == "SessionStart":
