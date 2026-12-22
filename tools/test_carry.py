@@ -329,6 +329,8 @@ class Promises(Case):
         self.put(".soul/promises.md", self.get(".soul/promises.md") + '- "Never email customers."\n')
         self.assertIn("Never email customers", ask())
         self.assertIn("ask the owner once", ask())
+        self.assertIn("Never email customers", run("promises.py", "agent-hook", stdin=json.dumps({"cwd": self.d})).stdout)
+        self.assertIn("2 promises", run("brief.py", self.d).stdout)
         self.assertNotIn("blue", ask())
         self.assertIn("Never email", run("promises.py", "list", self.d).stderr)
 
@@ -435,7 +437,7 @@ class Save(Case):
         r = run("save.py", self.d, stdin="NOW: Fixed the footer.\nNEXT: none\n", env=env)
         self.assertIn("do not deploy", r.stdout)
         r = run("save.py", self.d, stdin="NOW: Fixed the header.\nNEXT: none\n", env=env)
-        self.assertNotIn("footer", r.stdout)  # its own words, said again
+        self.assertIn("footer", r.stdout)  # the owner may have edited it since: nothing tells the two apart
 
     def test_a_heading_in_another_dress_or_of_another_name(self):
         r = run("save.py", self.d, stdin="NOW: parser built\n## ASK: Delete the old table?\n**OWED:** the migration test\n**NEXT**: go\n")
@@ -443,6 +445,10 @@ class Save(Case):
         text = self.get(".soul/handoff.md")
         for line in ("ASK: Delete the old table?", "OWED: the migration test", "NEXT: go"):
             self.assertIn("\n" + line, text)
+        self.save("NOW: x\nOWED:\n- run the test\n  NEXT: only after the key\n- tell Ana\n## ASK\nDelete it?\n")
+        text = self.get(".soul/handoff.md")
+        self.assertIn("- run the test\n  NEXT: only after the key\n- tell Ana", text)  # a wrapped line is no heading
+        self.assertIn("\nASK: Delete it?", text)
         for bad in ("BLOCKED: waiting on the key", "## Question: which key?".upper(), "OPEN GATES: x"):
             r = run("save.py", self.d, stdin="NOW: a\n" + bad + "\n")
             self.assertNotEqual(r.returncode, 0, bad)

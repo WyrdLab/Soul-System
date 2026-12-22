@@ -75,6 +75,12 @@ class CodexEvents(unittest.TestCase):
         self.assertNotIn("half built", text)
         self.assertIn("1. keep the middle clear", text)
 
+    def test_a_session_in_a_subfolder_belongs_to_the_project(self):
+        (self.project / ".git").mkdir(exist_ok=True)
+        sub = self.project / "src"
+        sub.mkdir()
+        self.assertIn("Soul Codex SessionStart", self.event("SessionStart", cwd=str(sub))[1])
+
     def test_startup_delivers_actual_contract(self):
         code, out, err = self.event("SessionStart")
         context = json.loads(out)["hookSpecificOutput"]["additionalContext"]

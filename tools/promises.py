@@ -67,7 +67,7 @@ def loose(text):
     if gone is None:
         return []
     below = "\n".join((text or "").lstrip("\ufeff").split("\n")[gone + 1:])
-    return [w for _, _, w in parse(below)[0] if not re.search(r"\bEnded \d{4}-\d\d-\d\d", w)]
+    return [w for _, _, w in parse(below)[0] if not re.search(r"(?i)\bended\b", w)]
 
 
 def current(project):
@@ -82,6 +82,11 @@ def current(project):
 def read(project):
     """The promises still in force, in file order."""
     return [w for _, _, w in parse(current(project))[0]]
+
+
+def kept(project):
+    """Those in force, and those below "Let go" that nobody ended: what to go by when the owner cannot be asked."""
+    return read(project) + loose(current(project))
 
 
 def _clean(words):
@@ -238,7 +243,7 @@ def agent_hook(data):
     if not top:
         return None
     try:
-        live = read(record.home(project) or top)
+        live = kept(record.home(project) or top)
     except Refuse as e:
         return {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext":
                 "[Soul] The owner's promises in this project could not be read ({}): change nothing that moves, "

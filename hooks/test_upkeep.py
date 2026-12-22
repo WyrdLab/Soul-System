@@ -203,6 +203,13 @@ class Upkeep(unittest.TestCase):
         self.add(user(), size(START + 402000))
         self.assertEqual(self.run_hook()["decision"], "block")
 
+    def test_a_session_in_a_subfolder_is_reminded_too(self):
+        os.makedirs(os.path.join(self.project, ".git"))
+        sub = os.path.join(self.project, "src")
+        os.makedirs(sub)
+        self.add(user(), size(START, write=self.cursor), user(), size(START + 201000))
+        self.assertEqual(self.run_hook(cwd=sub)["decision"], "block")
+
     def test_growth_counts_from_the_cursor_write(self):
         # 199k after the write is fresh, even though the session is 349k past its start.
         self.add(user(), size(START), size(START + 150000, write=self.cursor), user(),

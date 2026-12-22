@@ -137,7 +137,7 @@ def gather(project, at=None):
         f["plan"] = [re.sub(r"\s{2,}", "  ", ps._item_line(i, 6).strip()) for i in rep["now"][:4]]
         f["plan"] += ["then: " + re.sub(r"\s{2,}", "  ", ps._item_line(i, 6).strip()) for i in rep["next"][:1]]
     try:
-        f["promises"] = record.load("tools/promises.py").read(project)
+        f["promises"] = record.load("tools/promises.py").kept(project)
     except record.Refuse:
         f["promises"] = []  # the prompt hook says it cannot be read
     return f

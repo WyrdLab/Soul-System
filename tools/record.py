@@ -80,10 +80,10 @@ def home(folder):
                             "to repair it".format(d))
         if has_record(d) or broken_link(d):
             return d
-    soul = load("hooks/pre-completion-verify.py")._is_soul_project
-    if main and soul(main):  # a record begun in a linked worktree goes when the worktree is removed
+    gate = load("hooks/pre-completion-verify.py")
+    if main and gate._is_soul_project(main):  # a record begun in a linked worktree goes when the worktree is removed
         return main
-    return folder if soul(folder) else None
+    return gate._soul_root(folder)
 
 
 def broken_link(project):
