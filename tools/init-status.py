@@ -1579,7 +1579,7 @@ PLAN = {
         "default": "on",
         "values": {
             "on": ("On", "On|: refreshed on their own; one line says so each time.", None),
-            "off": ("Off", "Off|: nothing is saved or refreshed by itself; you run them.", None),
+            "off": ("Off", "Off|: no save by itself; you run them.", None),
         },
         "more": "",
     },

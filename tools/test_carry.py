@@ -652,13 +652,17 @@ class LongProject(Case):
         self.assertIn("Its next step: weld the gate", said)
         self.assertIn("Stage: prototype since 2026-12-01", said)
         self.put(".soul/witness.md", "# W\n" + "".join(entry(i, "w " * 90, "Open \u2014 " + "s " * 60) for i in range(1, 4)))
-        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nWHERE WE ARE: " + "word " * 1800 + "\nNEXT STEP: weld " + "the gate " * 90 + "\n")
-        for size in (0, 2500):  # with little room left, too
-            self.put("CLAUDE.md", "**Stage: prototype.**\n"); self.put(".soul/plan.md", "# Plan\n\n## Now\n" + "".join(
-                "- [PL{:02d}] {} \u2014 Todo\n".format(i, "p " * (size // 8)) for i in range(4)))
-            said = run("brief.py", self.d).stdout
-            self.assertIn("Its next step: weld", said)
-            self.assertTrue(said.rstrip().endswith("(cut here: read the rest of .soul/handoff.md)"), said[-200:])
+        self.put(".soul/handoff.md", "# Handoff cursor \u2014 2026-12-19\nWHERE WE ARE: " + ("word " * 15 + "\n") * 120 + "NEXT STEP: weld " + "the gate " * 90 + "\n")
+        sys.path.insert(0, TOOLS)
+        import brief
+        facts, cap = brief.gather(self.d), brief.CAP
+        try:
+            for brief.CAP in (cap, 5000, 3600):  # as when plan, commits and entries fill the page
+                said = brief.context(facts)
+                self.assertIn("Its next step: weld", said)
+                self.assertTrue(said.endswith("(cut here: read the rest of .soul/handoff.md)"), (brief.CAP, said[-200:]))
+        finally:
+            brief.CAP = cap
 
     def test_unchecked_work_shows_its_age_and_comes_due(self):
         self.save("NOW: a\nOWED:\n- the flood height\n  at the bridge\n- the colour\n", "a0000001")

@@ -165,8 +165,8 @@ one; the first draft arriving is how you find out yours does.
 
 **Turning upkeep off.** `/soul-init`'s plan shows whether the handoff note and the
 Mind keep themselves up to date; the default is on, and *Modify setup* turns it off
-(the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing runs by itself, and
-`/soul-next` reminds you instead. Change it with `/soul-init revisit upkeep`.
+(the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing is saved or
+refreshed by itself, and `/soul-next` reminds you instead; a session still starts with where things stand and your promises. Change it with `/soul-init revisit upkeep`.
 
 **Plans.** When you agree to work that takes more than one session, the AI can keep
 it as a plan: `.soul/plan.md`, a short list of what is in hand now, what comes next
