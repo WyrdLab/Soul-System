@@ -8,7 +8,7 @@
 The notes are these headings, each optional but the first; anything else is refused:
 
     NOW:        where things stand, two or three sentences
-    NEXT:       the next action, or "nothing owed"
+    NEXT:       the next action, a line for each piece of work in hand, or "nothing owed"
     ASK:        what only the owner can do: a question, a thing to look at. Written to them
     OWED:       an open check, work not done
     RUNNING:    background work: what, where its output goes, what to do when it ends
@@ -38,6 +38,7 @@ from record import FIELDS, Refuse  # noqa: E402
 CARRIED = ("ASK", "OWED", "RUNNING", "WATCH OUT", "DETAILS")
 MAX_LINES = 150
 KEEP = 5  # replaced files
+NOTHING = re.compile(r"(?i)(?:none|nothing)\b")
 _FIELD = re.compile(r"^({}):[ \t]*(.*)$".format("|".join(FIELDS)))
 # Found by code: the old text of these goes without a word.
 _SILENT = {"NEW ENTRIES", "RECORD UP TO"}
@@ -316,13 +317,17 @@ def keep_replaced(keeper, old):
 
 
 def beside(notes, old):
-    """Another session saved here after this one began: its place is not this one's to replace, so its
-    NOW and NEXT go on as a line of OWED (SOUL-324, Q146). Where no start is known: as before."""
+    """Another session saved here after this one began: its next step is not this one's to replace, so
+    it stays in NEXT, a line of its own (SOUL-324, Q146). Where no start is known: as before."""
     began, when = record.began(), record.written(old)
     if not began or not when or len(when) < 16 or when < began or record.same_session(old) or not record.saved_by(old):
         return
-    said = " ".join("{}: {}".format(k, re.sub(r"\s+", " ", record.part(old, k))) for k in ("NOW", "NEXT") if record.part(old, k))
-    notes["OWED"] = "{}\n- Another session, saved {}: {}".format(notes.get("OWED", ""), when, said).strip()
+    mine = notes.get("NEXT", "")
+    there = {_same(i) for i in record.items(mine)}
+    more = [i for i in record.items(record.part(old, "NEXT")) if _same(i) not in there and not NOTHING.match(i)]
+    if more:
+        first = [] if NOTHING.match(mine.strip() or "none") else record.items(mine)
+        notes["NEXT"] = "\n".join("- " + re.sub(r"\s*\n\s*", " ", i) for i in first + more)
 
 
 def save(project, text):

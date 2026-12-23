@@ -251,7 +251,7 @@ def shorter(hand, room):
 def next_step(hand):
     got = record.items(re.sub(r"\[(?:read|inherited)\]", "", record.part(hand, "NEXT")))
     got = [g for g in got if g]
-    return "" if not got or re.match(r"(?i)(none|nothing)\b", got[0]) else cut(got[0], 130)
+    return "" if not got or re.match(r"(?i)(none|nothing)\b", got[0]) else cut(" / ".join(got), 160)
 
 
 def for_owner(f):
