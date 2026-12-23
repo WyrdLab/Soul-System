@@ -202,27 +202,61 @@ def _upkeep_note(cwd, source):
     soul-distill holds for the owner's yes, as Claude Code's `upkeep.py --start` says
     them. A Codex session runs soul-distill too (operations/codex.md), so a held file
     must reach the owner here as well: "a held draft is not a question" (field report,
-    SOUL-243). After a compaction (source "compact"): only a reminder to re-read an
-    existing .soul/handoff.md, unless upkeep is off; the held note already went out at
-    the session's start. Reads no transcript. Never raises: the contract context must
+    SOUL-243). After a compaction: nothing, it already went out at the session's start. Reads no transcript. Never raises: the contract context must
     still go out. Fence: hooks/test_codex.py."""
+    if source == "compact":
+        return ""
     try:
         spec = importlib.util.spec_from_file_location("soul_upkeep", ROOT / "hooks" / "upkeep.py")
         upkeep = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(upkeep)
-        if source == "compact":
-            if (Path(cwd, upkeep.CURSOR).is_file() and upkeep.upkeep_answer(cwd) != "off"):
-                return "Context was compacted. Before other work, re-read .soul/handoff.md."
-            return ""
         note = upkeep.held_note(cwd)
         return f"Tell the owner this line, as it is, in your first reply: {note}" if note else ""
     except Exception:
         return ""
 
 
+def _carry_note(cwd, source):
+    """Where the project stands and the owner's promises, as Claude Code's own hooks give
+    them (tools/brief.py, tools/promises.py). Codex gets the promises at the start and
+    after a compaction: this adapter has no hook at each request. Never
+    raises: the contract context must still go out."""
+    out, home = [], cwd
+    try:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import record
+        home = record.home(cwd) or cwd
+    except Exception:
+        pass
+
+    def page(m):
+        if source == "resume":
+            return ""
+        try:
+            facts = m.gather(home, cwd)
+        except Exception as e:
+            return m.failed(e)
+        return m.context(facts, "" if source == "compact" else None).replace(
+            "when the Stop check or the owner asks", "unasked when much was done since it was written")
+
+    for rel, make in (("brief.py", page),
+                      ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
+        try:
+            spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            out.append(make(mod))
+        except Exception:
+            pass
+    return "\n\n".join(x for x in out if x)
+
+
 def _handle(data):
     cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not Path(cwd).is_dir() or not gate._is_soul_project(cwd):
+    if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        return 0
+    cwd = gate._soul_root(cwd)  # a subfolder works for the project it is in
+    if not cwd:
         return 0
     event = data.get("hook_event_name")
     if event == "SessionStart":
@@ -237,6 +271,7 @@ def _handle(data):
             "Use $soul-system:soul-resume to check stale project wiring.\n\n" + contract
             + (f"\n\n{note}" if source != "compact" and (note := _guard_session_note(cwd)) else "")
             + (f"\n\n{upkeep}" if (upkeep := _upkeep_note(cwd, source)) else "")
+            + (f"\n\n{carry}" if (carry := _carry_note(cwd, source)) else "")
         ))
         return 0
     if event not in ("PreToolUse", "PostToolUse", "Stop"):

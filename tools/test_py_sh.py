@@ -136,7 +136,7 @@ class Launcher(unittest.TestCase):
             path = os.path.join(ROOT, "skills", name, "SKILL.md")
             if name != "soul-workflow" and os.path.isfile(path):
                 with open(path, encoding="utf-8") as f:
-                    named.update(re.findall(r"root>/tools/([a-z-]+\.py)", f.read()))
+                    named.update(re.findall(r"(?:root>/|py\.sh )tools/([a-z-]+\.py)", f.read()))
         named.discard("x.py")  # the Windows note's stand-in
         self.assertGreater(len(named), 7)
         for tool in sorted(named):

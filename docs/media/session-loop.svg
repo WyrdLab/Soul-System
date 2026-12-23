@@ -2,7 +2,7 @@
   <!-- The colours follow the computer's theme, not GitHub's: this keeps the lines readable when the two differ. -->
   <rect class="paper" x="0" y="0" width="700" height="500" rx="14"/>
 <title id="t">The Soul session loop</title>
-<desc id="d">A ring: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back to /soul-resume in a new session. The work and the handoff write to the record in the middle (witness, ideas, plan). Your other tools and skills plug into the work.</desc>
+<desc id="d">A ring: the start page, which tells the AI where you stopped, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back to the start page in a new session. The work and the handoff write to the record in the middle (decisions, promises, ideas, plan). Your other tools and skills plug into the work.</desc>
 <style>
   .ink{fill:#16130f}.line{stroke:#16130f}.node{fill:#f6f4f0}.panel{fill:#ffffff}.paper{fill:#ffffff}
   .ext{fill:#c8371e}.extl{stroke:#c8371e}
@@ -38,7 +38,7 @@
 </g>
 <g class="ink" text-anchor="middle">
   <text class="b" x="300" y="90" font-size="15">/soul-next</text>
-  <text class="b" x="135" y="255" font-size="15">/soul-resume</text>
+  <text class="b" x="135" y="255" font-size="15">start page</text>
   <text class="b" x="300" y="420" font-size="15">/soul-handoff</text>
   <text class="b" x="465" y="236" font-size="15">the work</text>
   <text x="465" y="257" font-size="12.5">capture · discuss</text>
@@ -50,7 +50,7 @@
 </g>
 <g class="ink" text-anchor="middle">
   <text class="b" x="300" y="258" font-size="14">the record</text>
-  <text x="300" y="277" font-size="12">witness · ideas · plan</text>
+  <text x="300" y="277" font-size="12">decisions · promises</text>
 </g>
 <g class="line" stroke-width="1.5" stroke-dasharray="4 3" fill="none">
   <line x1="380" y1="262" x2="366" y2="258" marker-end="url(#ah)"/>

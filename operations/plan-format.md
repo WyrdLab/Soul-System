@@ -97,7 +97,7 @@ A section may be empty. Next is in order: the first item is the one to do next.
 
 `/soul-handoff` updates the plan before it writes the cursor: status words, new
 follow-ups with their source, finished items out, replaced decisions marked. The
-cursor carries a `PLAN:` pointer to the file for as long as it exists.
+next session's start page (`tools/brief.py`) finds the file by itself and shows what is in hand.
 
 - **Done items leave the file** at the handoff that finishes them, once a witness
   entry records the result. There is no Done section: the witness log is the
@@ -140,7 +140,7 @@ about a plan. It takes three forms:
   never in an automatic refresh or a headless run.
 - **`plan: off`:** this project keeps no plan. No offer.
 - **`plan: <path or link>`:** the plan lives outside Soul (a `ROADMAP.md`, a tracker
-  link). The cursor's `PLAN:` points there. Soul never edits it, `plan-status.py`
+  link). The start page says where. Soul never edits it, `plan-status.py`
   cannot read it, and `/soul-next` cannot build its lists from it: it says where the
   plan is instead.
 
@@ -160,7 +160,7 @@ one of `/soul-init`'s questions, and forgetting it would re-arm the offer unseen
 project root. When it is not there, `/soul-handoff` asks the owner once where the plan
 went and records the answer (the new path or link, or `off`); in a refresh the upkeep
 hook started, a headless run or with the owner away, it asks nothing and names the
-missing path in the cursor's OPEN GATES. A link is never fetched or checked.
+missing path under `OWED` in the handoff file. A link is never fetched or checked.
 `init-status.py status` marks a missing path too (`missing` in its JSON, "(not found)"
 on its screen), where the line shows as the "plan.md setting" (v3.19.0).
 
@@ -194,7 +194,7 @@ The steps `/soul-handoff`'s offer and the generic brief both follow.
 still listed), and show the owner Now and Next (SIM-LAB's note, 2026-12-08: the prompt
 named three cases and not this one, and a literal reading would write the plan anew).
 
-1. **Gather the open work:** the cursor's NEXT STEP and its open gates and items;
+1. **Gather the open work:** the handoff file's `NEXT` and `OWED` (`NEXT STEP` and `OPEN GATES` in an older one);
    the open witness entries (`python3 <root>/tools/witness-status.py .`); the ideas
    the owner has accepted for work (`python3 <root>/tools/ideas-status.py .`); the
    files in `.ai/plans/` and any other plan files.
@@ -206,8 +206,7 @@ named three cases and not this one, and a literal reading would write the plan a
    The plan holds accepted work, so it is not final until they say yes. A **no**:
    delete the draft `plan.md` (an unaccepted plan left on disk would be read as
    accepted work), then ask once whether to record `plan: off`.
-5. **Keep it:** from the handoff that carries the accepted plan on, the cursor holds
-   `PLAN:` and each `/soul-handoff` keeps the plan current.
+5. **Keep it:** each `/soul-handoff` keeps the accepted plan current.
 
 ## Reading it
 

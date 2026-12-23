@@ -10,9 +10,12 @@ Run: python3 hooks/test_scope.py  (exit 0 = fence holds)
 """
 
 import importlib.util
+import json
 import os
+import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
@@ -267,11 +270,62 @@ def main():
             else:
                 os.environ["HOME"] = old_home
 
+        # 20. Work in a subfolder belongs to the Soul project above it, up to the top of the repo and no
+        # further, and never past a project that only keeps notes (review, 2026-12-22).
+        repo = os.path.join(tmp, "subrepo")
+        sub, notes, other = (os.path.join(repo, *q) for q in (("src", "deep"), ("notes",), ("vendored", "lib")))
+        for q in (os.path.join(repo, ".git"), os.path.join(repo, ".soul"), sub, os.path.join(notes, ".soul"),
+                  other, os.path.join(repo, "vendored", ".git")):
+            os.makedirs(q)
+        open(os.path.join(repo, ".soul", "witness.md"), "w").close()
+        with open(os.path.join(notes, ".soul", "settings.md"), "w") as f:
+            f.write("mode: notes\n")
+        for d, want in ((repo, repo), (sub, repo), (notes, None), (other, None)):
+            if _mod._soul_root(d) != want:
+                failures.append(f"ROOT: {d} goes by {_mod._soul_root(d)}, not {want}")
+
+        # ...outside a repo it is the folder alone, a broken .soul link ends the search, and the folders inside
+        # ~/.claude are nobody's project, though ~ may be a git repo.
+        loose, broken = os.path.join(tmp, "loose"), os.path.join(repo, "inner")
+        fake = os.path.join(tmp, "fakehome")
+        for q in (os.path.join(loose, ".soul"), os.path.join(loose, "a"), broken, os.path.join(fake, ".git"),
+                  os.path.join(fake, ".claude", "skills", "x"), os.path.join(fake, ".soul"), os.path.join(fake, "work")):
+            os.makedirs(q)
+        for q in (loose, fake):
+            open(os.path.join(q, ".soul", "witness.md"), "w").close()
+        wants = [(loose, loose), (os.path.join(loose, "a"), None)]
+        try:
+            os.symlink(os.path.join(tmp, "gone"), os.path.join(broken, ".soul"))
+            wants.append((broken, None))
+        except OSError:
+            pass  # Windows without the right to make links
+        with mock.patch.dict(os.environ, {"HOME": fake, "USERPROFILE": fake}):
+            for d, want in wants + [(fake, fake), (os.path.join(fake, "work"), None),
+                                    (os.path.join(fake, ".claude", "skills", "x"), None)]:
+                if _mod._soul_root(d) != want:
+                    failures.append(f"ROOT: {d} goes by {_mod._soul_root(d)}, not {want}")
+
+        # 21. The finish check itself acts from a subfolder.
+        log = os.path.join(tmp, "t.jsonl")
+        with open(log, "w") as f:
+            for r in ({"type": "user", "message": {"role": "user", "content": "fix it"}},
+                      {"type": "assistant", "message": {"role": "assistant", "content": [
+                          {"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "x.py"}}]}},
+                      {"type": "assistant", "message": {"role": "assistant", "content": [
+                          {"type": "text", "text": "The task is complete."}]}}):
+                f.write(json.dumps(r) + "\n")
+        for d, want in ((sub, 2), (other, 0)):
+            r = subprocess.run([sys.executable, os.path.join(_HERE, "pre-completion-verify.py")], capture_output=True, text=True,
+                               input=json.dumps({"cwd": d, "transcript_path": log, "session_id": "s"}),
+                               env=dict(os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp))
+            if r.returncode != want:
+                failures.append(f"FINISH: from {d} the check exits {r.returncode}, not {want}: {r.stderr[:200]}")
+
     if failures:
         for f in failures:
             print(f"FAIL  {f}")
         sys.exit(1)
-    print("PASS  19/19 — the scope fence holds, both store layouts scope, $HOME excluded, "
+    print("PASS  21/21 — the scope fence holds, both store layouts scope, $HOME excluded, "
           "AGENTS.md scopes only on wired-Soul markers")
 
 

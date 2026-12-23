@@ -1,6 +1,6 @@
 ---
 name: soul-grill
-description: "Interview the user about a plan, decision or idea until nothing important is left assumed: numbered rounds, a recommended answer with each question, and the settled answers kept in the project's notes. Use when the user asks to be grilled, wants questions in a grilling format, or types /soul-grill. Otherwise only offer it."
+description: "Interview the user about a plan, decision or idea until nothing important is left assumed: numbered rounds, a recommended answer with each question. Use when the user asks to be grilled or for the grilling format, or types /soul-grill. Otherwise only offer it."
 ---
 
 # /soul-grill — settle the open questions together

@@ -84,8 +84,8 @@ edits the user's instruction files.
 rules are inside the project and ask for nothing. The Mind's import then resolves outside
 the project, and Claude Code shows a one-time approval dialog. Per its documentation:
 *"If you decline, the imports stay disabled and the dialog doesn't appear again."* One
-mis-click keeps the Mind out for good, with no warning (`/soul-resume` step 0 catches
-it). Headless runs (`claude -p`) never get the dialog; an import from outside the project
+mis-click keeps the Mind out for good, with no warning (step 0 of
+`../soul-resume/details.md` catches it). Headless runs (`claude -p`) never get the dialog; an import from outside the project
 did not load in 3 of 3 such runs (2026-10-19, Claude Code 2.1.303).
 
 ## What to do

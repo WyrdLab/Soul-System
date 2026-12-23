@@ -35,9 +35,10 @@ next session knows what this one learned.
   to know what to do next.
 
 🌅 **Every session**
-- `/soul-resume` pick up where you left off
+- `/soul-resume` hear where you left off (the AI already knows; or ask "where were we?")
 - `/soul-next` see what to do next
-- `/soul-handoff` leave a note for next time
+- `/soul-handoff` leave a note for next time (or just say "that's it for today")
+- Say once what must stay true. Soul asks before it breaks it.
 
 💡 **While you work**
 - `/soul-capture` keep an idea or a decision

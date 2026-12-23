@@ -1,6 +1,6 @@
 ---
 name: soul-distill
-description: "Refresh the project's Mind (mind.md): compress the record (witness, findings, ideas, amendments) into the few things a later session could not work out again. Use when the user asks, or run it unasked when the record has grown (about 15 new witness entries since its Last-distilled date, or a finding closed or an amendment accepted), checked when the handoff file is refreshed, at most once a day. Grades every change: minor ones (a new item, new evidence, a fixed citation, a rewording that keeps the rule) are applied on their own with a one-line notice and the undo; major ones (a cut, a changed rule, a dropped incident, a merge) wait in .ai/distill/ for the user's yes, and tools/mind-guard.py is the brake. With upkeep off in .soul/settings.md, propose it and wait instead."
+description: Refresh the project's Mind (mind.md) from the record. Use when the user asks, or run it unasked, at most once a day, when the record has grown (about 15 new witness entries since its Last-distilled date, or a finding closed or an amendment accepted). Minor changes are applied with a one-line notice; a cut or a changed rule waits for the user's yes. With upkeep off in .soul/settings.md, propose it and wait.
 ---
 
 # /soul-distill — refresh the Mind
@@ -56,7 +56,7 @@ Mind is still held for the user's yes (step 8).
    - **The user asks:** run it now. Step 8's grading still applies; the user is
      there, so show the held changes at once.
    - **By itself:** at the growth signal, checked when the handoff cursor refreshes
-     (`/soul-handoff`, step 1c), at most once a calendar day — a session cannot see
+     (`../soul-handoff/details.md`, step 1c), at most once a calendar day — a session cannot see
      the one before it, so the date is the test. It already ran today if the `Last
      distilled` stamp is today, or `.ai/distill/` holds a `mind-held-<today>.md` or a
      `mind-declined-<today>.md`: skip it then. No question first; the notice comes
@@ -342,7 +342,7 @@ Mind is still held for the user's yes (step 8).
      Then one line to the user: *"☀  Mind refreshed: <what changed> — say no to undo"*.
      Tracked in this repo, it says what is left to do: *"☀  Mind refreshed: <what
      changed> — commit it with your work, or say no to undo"* (`☀  ` marks a line about
-     something the Soul did on its own: `/soul-handoff` step 5; a distill the user asked
+     something the Soul did on its own: `/soul-handoff` step 3; a distill the user asked
      for carries no mark). The first such line in a project that has no `upkeep:` answer
      adds "to turn this off: /soul-init revisit upkeep".
    - **The undo, on a no,** takes out this refresh and keeps every edit made since:

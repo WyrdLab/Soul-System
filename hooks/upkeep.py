@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Soul upkeep hook: tells a session when its handoff cursor needs upkeep (SOUL-A032).
 
-Three modes, all Claude Code only:
+Two modes, both Claude Code only (after a summary, tools/brief.py speaks):
 
   upkeep.py              Stop hook. When one or more upkeep reasons are due, block the
                          stop once with {"decision": "block", "reason": ...}: one line
                          per due reason, highest first, then one tail — tell the owner in
                          one line that starts with the sun mark; the reply before this
                          stays the answer. Silent otherwise.
-  upkeep.py --compact    SessionStart hook, matcher `compact`. One line of context: a
-                         summary just happened, re-read the cursor (the Stop check decides
-                         whether it also needs a refresh).
   upkeep.py --start      SessionStart hook, matcher `startup|resume`. When soul-distill
                          left major Mind changes waiting (.ai/distill/mind-held-*.md),
                          one context line naming them, every session until answered:
@@ -111,7 +108,7 @@ gate's verdict reader skips such records (_is_hook_feedback) — before that fix
 upkeep block landing after the gate's checklist lost the gate's verdict event.
 
 A repo inside a lead repo (v3.21.0, SOUL-I107: a `lead:` line in .soul/settings.md) keeps
-the lead's cursor: every check above, and the --compact line, use the lead's
+the lead's cursor: every check above uses the lead's
 .soul/handoff.md; an old cursor in the inner repo is ignored, never deleted. The Mind
 checked is still the inner repo's own, and its once-a-day reminder is kept apart from
 the lead's.
@@ -119,7 +116,7 @@ the lead's.
 Headless runs: the check fires under `claude -p` too (seen in a live trial, 2026-11-12,
 entrypoint sdk-cli). A long headless run in a Soul project with a cursor is blocked once
 per GROWTH_TOKENS, and its final result text becomes the refresh line. Measurement arms
-turn it off with `upkeep: off`, or run without the plugin.
+turn it off with `upkeep: off` (the start page and the promises still come), or run without the plugin.
 Codex: the Stop check is not wired — hooks/codex.py reads no transcripts by design, and
 where Codex records the context size has not been checked (operations/codex.md says what
 a Codex session does instead). The --start line needs no transcript, so hooks/codex.py
@@ -163,6 +160,10 @@ _ENDED = {"completed", "failed", "killed", "stopped"}  # seen in real transcript
 _ANSWERS_HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
                    "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
 _AGENT_ID_RE = re.compile(r"agentId: ([\w-]+)")
+# tools/save.py's first line of output: the handoff file was written by that command. Seen here
+# because a session's first stop has no earlier hash to compare with, and a save in a first
+# turn was answered with "241k tokens stale" (review, 2026-12-20).
+_SAVED_RE = re.compile(r"(?m)^saved (\S.*?handoff\.md) \(\d+ lines\)")
 _BASH_ID_RE = re.compile(r"^\s*Command running in background with ID: ([\w-]+)")
 _NOTICE_RE = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID_RE = re.compile(r"<task-id>\s*([^<\s]+)\s*</task-id>")
@@ -289,7 +290,8 @@ def read_transcript(path, cwd, cursor_real):
             elif "<task-notification>" in ln:
                 kind = "notice"
             elif '"tool_result"' in ln and ("agentId" in ln or "running in background" in ln
-                                            or "stopped task" in ln or "is not running" in ln):
+                                            or "stopped task" in ln or "is not running" in ln
+                                            or "handoff.md (" in ln):
                 kind = "result"
             else:
                 continue
@@ -329,6 +331,11 @@ def read_transcript(path, cwd, cursor_real):
                     desc = inp.get("description") if isinstance(
                         inp.get("description"), str) else ""
                     m = None
+                    said = _SAVED_RE.search(text) if "save.py" in str(inp.get("command") or "") else None
+                    if said and os.path.realpath(os.path.join(cwd, said.group(1))) == cursor_real:
+                        at = [e[2] for e in events if e[0] in ("size", "write")]
+                        if at:
+                            events.append(("write", n, at[-1]))
                     if name in _LAUNCH_TOOLS and "Async agent launched" in text:
                         m = _AGENT_ID_RE.search(text)
                     elif name == "Bash":
@@ -345,7 +352,7 @@ def read_transcript(path, cwd, cursor_real):
                 continue
             for b in (rec.get("message") or {}).get("content") or []:
                 if (isinstance(b, dict) and b.get("type") == "tool_use"
-                        and b.get("name") in (_LAUNCH_TOOLS | _STOP_TOOLS | {"Bash"})):
+                        and b.get("name") in (_LAUNCH_TOOLS | _STOP_TOOLS | {"Bash", "PowerShell"})):
                     inp = b.get("input")
                     calls[b.get("id")] = (b.get("name"), inp if isinstance(inp, dict) else {})
             size = _context_size(rec)
@@ -551,7 +558,9 @@ def _reason(items, answer, recorded, shown=".soul/handoff.md", settings=""):
             # v3.20.0 (SENSOR-BED): the cursor has a RUNNING field; "add a line" grew a
             # prose block that the next request added beside instead of replacing.
             lines.append("- background work is running that the handoff file does not mention: "
-                         "set its RUNNING field ({}{}).".format(names, more))
+                         "set its RUNNING field ({}{}): what its result decides, and the next step "
+                         "for each way it can end. A run that chooses things alone lists them in "
+                         ".ai/runs/<date>-<run>-decisions.md, named there too.".format(names, more))
         elif kind in ("compact", "growth"):
             what = ("a summary (compaction) happened since it was last written"
                     if kind == "compact" else
@@ -687,20 +696,6 @@ def stop(data):
         due, answer, recorded, shown, _vault().settings_file(cwd).replace(os.sep, "/"))}
 
 
-def compact(data):
-    cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not os.path.isdir(cwd) or not _applies(cwd):
-        return None
-    return {"hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": (
-            "{} A summary just happened. Before other work, re-read {} "
-            "(contract rule 6). Refresh it with /soul-handoff only when the Stop check asks "
-            "(it does when enough work came between its last write and the summary)."
-            .format(_MARK, cursor_of(cwd)[1])),
-    }}
-
-
 def _held_count(path):
     """The changes a held file lists: the top-level list items under its heading
     `## Changes` (any case), where soul-distill writes one `- ` line per waiting
@@ -724,10 +719,10 @@ def _held_count(path):
     return items or None
 
 
-def held_note(cwd):
+def held_note(cwd, asked=False):
     """The --start line ("☀  N Mind changes wait for your yes: <path>"), or None:
     no held file, not a Soul project, or upkeep off."""
-    if not _gate()._is_soul_project(cwd) or upkeep_answer(cwd) == "off":
+    if not _gate()._is_soul_project(cwd) or (upkeep_answer(cwd) == "off" and not asked):
         return None
     try:
         names = sorted(n for n in os.listdir(os.path.join(cwd, HELD_DIR))
@@ -769,9 +764,9 @@ def main(argv):
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
             return 0
-        if "--compact" in argv:
-            out = compact(data)
-        elif "--start" in argv:
+        if isinstance(data.get("cwd"), str) and os.path.isdir(data["cwd"]):
+            data["cwd"] = _gate()._soul_root(data["cwd"]) or data["cwd"]
+        if "--start" in argv:
             out = start(data)
         else:
             out = stop(data)

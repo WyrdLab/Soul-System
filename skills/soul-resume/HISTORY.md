@@ -32,3 +32,4 @@ names it.
 recognised?", and a clean check says "rules loaded, project recognised", not "wiring ok": the check
 reads files, so it cannot say a hook has run (found by an outside review). A root `witness.md`
 alone no longer counts.
+**Amended:** 2026-12-22 (4.4.0) — the start page (`tools/brief.py`) does the reading before the first message; the full earlier text is in `details.md`.

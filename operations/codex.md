@@ -95,7 +95,7 @@ that workflow; they do not change the contract's obligations.
 
 ## soul-resume: Codex wiring check
 
-Replace shared resume step 0 with this check, then follow its steps 1 onward:
+Run this check first, then follow the shared skill (it starts from `tools/brief.py`):
 
 1. From context alone, perform the shared contract sentinel (rule count and rule
    3); do not read this report or the contract to manufacture a passing sentinel.
@@ -158,18 +158,24 @@ shared rule that an inherited pointer is a claim to verify.
   available, say the check is unrun (untested under Codex).
 - **soul-help:** describe Codex invocation and actual hook readiness; do not repeat
   the Claude guide's automatic-gate claim when hooks are untrusted or unexercised.
-- **soul-handoff:** preserve the shared cursor and provenance. When running in the
+- **soul-handoff:** the save prints what to settle in the record, the same under Codex: settle
+  each line it names. Preserve the shared cursor and provenance. When running in the
   Soul System source repo, route system lessons to its existing witness/ideas
   stores, not to an `upstream.md` aimed back at itself (known SOUL-187 gap).
-- **Upkeep:** the Codex adapter reports held Mind changes at startup. On a
-  compacted session it reminds the model to re-read an existing `.soul/handoff.md`
+- **Start page and promises:** the Codex adapter gives the start page (`tools/brief.py`) and the
+  owner's promises (`.soul/promises.md`) at session start, and both again after
+  a compaction. Claude Code also puts the promises beside every request; Codex does not, so
+  re-read the list before a change that moves, removes or replaces something.
+- **Upkeep:** the Codex adapter reports held Mind changes at startup
   unless the project opted out with `upkeep: off`. That is one shared line in
   `.soul/settings.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
   `soul-distill`'s self-runs and `soul-handoff`, so `init-status.py --codex` asks
-  Claude's upkeep question and only adds the compaction re-read to its choices.
+  Claude's upkeep question.
   Claude's transcript-based
   Stop checks for a stale cursor, background work, cursor length, and Mind
-  upkeep remain Claude-only. Use `$soul-system:soul-handoff` at the end of work.
+  upkeep remain Claude-only. Use `$soul-system:soul-handoff` unasked after a summary, after a long
+  stretch of work, before a long run you will not watch, and at the end of work. A helper agent is
+  not handed the promises either: put the ones that bear on its task into its brief.
 
 ## Detector boundaries
 

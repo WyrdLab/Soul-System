@@ -27,3 +27,4 @@ by the stamp or the saved `mind-before-<today>*.md`, since `/soul-distill` no lo
 **Amended:** 2026-12-14 (for 4.0.0, docs/release-decision.md, blocker 9) — the saved answers file is
 `.soul/settings.md`; `.soul/init.md`, its older name, is still read until `/soul-init` renames it.
 **Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.
+**Amended:** 2026-12-22 (4.4.0) — `tools/options.py` reads every source in one command; the full earlier text is in `details.md`.

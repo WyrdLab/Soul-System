@@ -5,7 +5,7 @@ plus a notebook your project keeps. This page is the whole lifecycle; every link
 goes deeper.
 
 <p align="center">
-  <img src="media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); your other tools and skills plug into the work." width="70%">
+  <img src="media/session-loop.svg" alt="The session loop: the start page tells the AI where you stopped, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (decisions, promises, ideas, plan); your other tools and skills plug into the work." width="70%">
 </p>
 
 A session's loop. Other tools and skills you use plug into the work.
@@ -89,15 +89,24 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
   happens in headless runs (`claude -p`): a long scripted run is stopped once per
   200,000 tokens to refresh the note, and its final answer becomes the "cursor
   refreshed" line. For a run that must not be steered — a measurement, a scripted
-  pipeline — set `upkeep: off`, or run it without the plugin.
+  pipeline — run it without the plugin. (`upkeep: off` stops these reminders only: a session
+  still starts with where things stand and your promises, and may stop to ask about one.)
 
 **What you do:**
 
 - Say no to any new entry you don't want kept (silence is a yes).
-- Start a session with `/soul-resume` (picks up where the last one left off) and
-  end one with `/soul-handoff` (leaves the cursor for the next; in long sessions it
-  also runs by itself). Ask "what's
-  next?" with `/soul-next`. The handoff also closes the entries in `witness.md`
+- Just start. A new session is given where things stand before your first message, and a long
+  one is given it again, with your promises, each time Claude Code shortens the chat to a summary; ask
+  "where were we?" to hear it. When you stop, say so ("that's it for today") or type
+  `/soul-handoff`, and it leaves the note for the next one; in long sessions it also runs by
+  itself. Ask "what's next?" with `/soul-next`.
+- Say what must stay true, once: "no blue flowers", "leave room here for later". Soul keeps
+  your words in `.soul/promises.md` and puts them beside every request (a bare command such as
+  `/soul-next` aside), so a later request that
+  would break one gets a question before anything changes. The list is yours to edit: one
+  bullet, one promise. Say so when a promise is over, and it moves under *Let go*.
+- Look for yourself: `.ai/soul-home.html` is one page with what waits for you, what is next,
+  your promises and the story so far. Every handoff remakes it. Nothing leaves your computer. The handoff also closes the entries in `witness.md`
   that the session resolved, and `/soul-next` adds one line when entries have
   stayed open over 30 days (`tools/witness-status.py` lists the open ones).
 - Want the story of a week, a version or a long run? `/soul-debrief` writes one page in
@@ -157,8 +166,8 @@ one; the first draft arriving is how you find out yours does.
 
 **Turning upkeep off.** `/soul-init`'s plan shows whether the handoff note and the
 Mind keep themselves up to date; the default is on, and *Modify setup* turns it off
-(the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing runs by itself, and
-`/soul-next` reminds you instead. Change it with `/soul-init revisit upkeep`.
+(the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing is saved or
+refreshed by itself, and `/soul-next` reminds you instead; a session still starts with where things stand and your promises. Change it with `/soul-init revisit upkeep`.
 
 **Plans.** When you agree to work that takes more than one session, the AI can keep
 it as a plan: `.soul/plan.md`, a short list of what is in hand now, what comes next

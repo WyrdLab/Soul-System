@@ -95,7 +95,9 @@ STATUS:       [Open / Resolved / Escalated to Council / Declined by the owner <d
                same line; never a second STATUS line. <id> is the full id of a
                witness entry, never a file path or a shortened id.
                tools/witness-status.py flags an id it cannot find and a mark in
-               neither form (operations/plan-format.md)]
+               neither form (operations/plan-format.md). When tools/note.py
+               sets a new word on a STATUS that had a note, the note stays:
+               `<new>; before: <what the line said>`]
 ```
 
 The fenced block, one field per line, is the only shape. FILES and MATTERS are left out
