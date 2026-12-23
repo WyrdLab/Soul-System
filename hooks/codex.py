@@ -251,9 +251,25 @@ def _carry_note(cwd, source):
     return "\n\n".join(x for x in out if x)
 
 
+def _settings_list(data):
+    """A typed $soul-system:soul-init, or a question about Soul's settings: the list on screen
+    before the model answers, as in Claude Code (tools/init-status.py). Codex shows a hook's
+    message as plain text."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location("soul_init_status", ROOT / "tools" / "init-status.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    out = tool.prompt_hook(dict(data, cwd=gate._soul_root(data["cwd"]) or data["cwd"]), codex=True)
+    if out:
+        print(json.dumps(out))
+
+
 def _handle(data):
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        return 0
+    if data.get("hook_event_name") == "UserPromptSubmit":  # also where Soul is not set up yet
+        _settings_list(data)
         return 0
     cwd = gate._soul_root(cwd)  # a subfolder works for the project it is in
     if not cwd:

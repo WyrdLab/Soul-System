@@ -6,3 +6,7 @@ __pycache__/
 # claude plugin eval output
 evals/results/
 .ai/
+
+# Claude Code writes these beside a plugin it runs from a folder (--plugin-dir)
+/tsconfig.json
+/.claude-plugin/types/

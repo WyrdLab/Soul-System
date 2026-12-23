@@ -28,7 +28,7 @@ not yours to do.
    ```
    sh <root>/tools/py.sh tools/save.py . <<'NOTES'
    NOW: where things stand, two or three sentences
-   NEXT: the next action, or "nothing owed"
+   NEXT: the next action, a line for each piece of work in hand, or "nothing owed"
    ASK: what only the owner can do, a question or a thing to look at, written to them
    OWED: an open check, work not done
    RUNNING: background work: what, where its output goes, what to do when it ends
@@ -36,6 +36,9 @@ not yours to do.
    NOTES
    ```
 
+   **A next step the owner named is agreed**, also with "not now" or "next time": that means not in this
+   session. It goes in `NEXT`, in their words, after the name of the piece of work it belongs to; never only
+   among the ideas, and never as "waits for your go". Another session may be at work here too: its line in `NEXT` stays until that step is done.
    Words typed after `/soul-handoff` say what the next session is for: put that first in `NEXT`, quoted.
    A design still open goes in `NOW`: what is settled, what may still vary. Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
    write replaces the whole old one, so include every line that still holds, and write `none`

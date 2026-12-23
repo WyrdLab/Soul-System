@@ -1333,5 +1333,37 @@ class Options(Case):
             self.assertIn("Nothing is recorded yet", self.options(d))
 
 
+class SideBySide(Case):
+    """Several sessions in one folder (SOUL-324, Q146)."""
+
+    def began(self, sid, minutes):
+        when = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minutes)
+        self.put("cfg/projects/p/{}.jsonl".format(sid), json.dumps({"type": "mode"}) + "\n" + json.dumps(
+            {"timestamp": when.strftime("%Y-%m-%dT%H:%M:%S.000Z")}) + "\n")
+        return {"CLAUDE_CODE_SESSION_ID": sid, "CLAUDE_CONFIG_DIR": os.path.join(self.d, "cfg")}
+
+    def save(self, text, env):
+        r = run("save.py", self.d, stdin=text, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(self.d, ".soul", "handoff.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_a_save_keeps_the_next_step_of_a_session_beside_it(self):
+        hall, side, bath, next_day = (self.began(x * 8 + "-1", m) for x, m in (("a", -60), ("b", -30), ("d", -20), ("c", 2)))
+        self.save("NOW: painting the hall.\nNEXT: hall: the second coat.", hall)
+        got = self.save("NOW: a side question answered.\nNEXT: nothing owed", side)
+        self.assertIn("NEXT: - hall: the second coat.", got.replace("NEXT:\n", "NEXT: "))
+        got = self.save("NOW: tiles are up.\nNEXT: bath: the grout.", bath)
+        self.assertRegex(got, r"NEXT:\s*- bath: the grout\.\n- hall: the second coat\.")
+        r = run("brief.py", "session-start", cwd=self.d, stdin=json.dumps({"cwd": self.d, "source": "startup"}))
+        self.assertIn("next: bath: the grout. / hall: the second coat.", json.loads(r.stdout)["systemMessage"])
+        got = self.save("NOW: the hall is done.\nNEXT: bath: the grout.", next_day)  # it began after, and picked all up
+        self.assertNotIn("second coat", got)
+
+    def test_where_the_start_is_not_known_nothing_changes(self):
+        self.save("NOW: one.\nNEXT: go on.", {"CLAUDE_CODE_SESSION_ID": "aaaaaaaa-1"})
+        self.assertNotIn("NEXT", self.save("NOW: two.", {"CLAUDE_CODE_SESSION_ID": "../../x"}))
+
+
 if __name__ == "__main__":
     unittest.main()

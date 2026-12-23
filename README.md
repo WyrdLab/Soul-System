@@ -121,7 +121,7 @@ So I wrote down how I like to work. Soul brings that into each project and keeps
 - [How we tested](docs/park-example.md), with a second, smaller example.
 - [Installing, updating and removing](docs/install.md): Windows, Codex, what Soul writes and where, and
   [upgrading a project set up before 4.0.0](docs/install.md#upgrading-a-project-set-up-before-400).
-- [Setup choices](docs/setup-choices.md): each question `/soul-init` can ask.
+- [Setup choices](docs/setup-choices.md): every setting `/soul-init` shows, and what each choice does.
 - [The rules the AI reads](operations/CLAUDE.md): one page.
 - [The book](philosophy/the-soul.md): the longer why, for people. The AI never reads it.
 - [Contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md) and the [license](LICENSE) (MIT).

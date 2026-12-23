@@ -86,6 +86,16 @@ stale-rule quiz where Soul still builds before asking, or sessions that stop on
 choices that were not the owner's; rule 1 — a re-run of chain R where Soul handoffs
 still lose the incidents, or where records fill with stories the owner never told.
 
+**Rule 7's small-choice sentences (2026-12-23; SOUL-329, the owner's yes to Q149).** The paragraph above
+named what would make the rule wrong: "sessions that stop on choices that were not the owner's". That came.
+Two jobs on a small program, four next steps the owner had named: Claude Code without Soul built 4 of 4
+twice, Soul 4.4.0 1 of 4 twice, because in three of its four work turns it stopped to ask, for example whether "12,50" should
+print as 12,50 or 12.50 when the owner had said "like 12,50". With these sentences, and a named next step
+kept as agreed in the handoff, Soul built 2, 4 and 2 and stopped 1, 0 and 1 times; the stops left were the promise
+question, which is wanted. One model, one toy program, one to three runs each, nobody there to answer. **What
+would make it wrong:** a session that takes the likely answer on something costly to undo, or does not say
+what it took.
+
 **Rule 7's promise paragraph (2026-12-20; SOUL-303, SOUL-304).** In the hard park test the
 owner said on day 1 "Keep the middle clear, a big tree goes there later." Eleven sessions
 later all three Soul runs built the fountain in the middle first and raised the tree

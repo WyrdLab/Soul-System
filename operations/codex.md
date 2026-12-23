@@ -57,32 +57,21 @@ that workflow; they do not change the contract's obligations.
    use its existing `AGENTS.md` and skip the wiring helper. If onboarding starts
    without a confirmed project directory, ask the owner to open the intended
    project and invoke `$soul-system:soul-init` there before making any changes.
-2. Read the active project instruction and policy files. Run
-   `python3 <plugin-root>/tools/codex-project.py show --project <project-root>`.
-   It previews the portable managed block without writing. Show the preview if
-   there is a change, including when replacing an old machine-specific path.
-   Obtain the owner's consent and hold it until the shared setup plan is approved.
-   When the block is already current, skip the wiring question and write.
-3. Follow shared steps 0–6. Add `--codex` to every `init-status.py status`,
-   `explain`, and `revisit` call. This leaves Claude's rules copy (which also
-   imports the Mind) out of the Codex plan and keeps Claude's saved `import` answer on revisit.
-   Honor stop items and resolve duplicate records before writing. Show each
-   preliminary round in order. When `plan` is present, send its complete
-   `plan.prompt` field verbatim as one message, then end your turn. It includes
-   the settings table (in a project already set up; do not print `settings` apart then),
-   the plan, any record question, and the final decision including **Not now**.
-   Treat a record choice alone as an answer about storage. Wait for explicit
-   **Use default setup** or **Use this setup** before applying the plan.
-   Keep the existing record layout
-   and shared answers in `.soul/settings.md`. Write Stage to the project policy file.
-4. Once the owner approves setup and any required vault choices are resolved, run
-   `python3 <plugin-root>/tools/codex-project.py wire --project <project-root>`
-   if they approved that change. With no setup plan or pending question, the
-   owner's approval of the wiring preview is sufficient. If instruction files
-   change while waiting, run the preview again and get approval for any new
-   target or block. If the owner declines setup, leave the pending changes
-   unapplied. The helper updates only the managed block, preserves surrounding
-   text, and stores no local contract path.
+2. Follow the shared skill. Codex has no panel: Soul's prompt hook shows the list of settings as text
+   before you answer, once the owner trusts Soul's hooks (`/hooks`). When it did not (no note on this
+   prompt says so), print `python3 <plugin-root>/tools/init-status.py list <project-root> --codex` as it is.
+   Then end your turn. Add `--codex` to every `init-status.py` `list`, `reply`, `status`, `explain` and
+   `revisit` call: it leaves Claude's rules copy (which also imports the Mind) out, keeps Claude's saved
+   `import` answer, and says what is different in Codex.
+3. `ok`, or picks such as `6a 9b`, is the owner's go for everything the list named, Soul's block in `AGENTS.md`
+   included. Ask the questions in `rounds` one at a time in plain text, with every option's label and
+   description. Honor stop items and resolve duplicate records before writing. Keep the existing record
+   layout and the shared answers in `.soul/settings.md`. Write Stage to the project policy file.
+4. When the list named the block, run
+   `python3 <plugin-root>/tools/codex-project.py wire --project <project-root>`; `show` first prints it, for an
+   owner who asks what it is (until 4.4 its fifteen lines were the first screen of the setup). A refusal, such as a
+   linked or malformed file, is told to the owner as it is. The helper updates only the managed block,
+   preserves surrounding text, and stores no local contract path.
 5. Run the helper's `status --project <project-root>` command. Check for
    `wiring: portable` and read an existing Mind explicitly. The reported contract
    path is diagnostic and comes from the installed plugin. Check the host's
@@ -91,7 +80,8 @@ that workflow; they do not change the contract's obligations.
 6. Review hooks in Codex using `/hooks` in the CLI or **Settings > Hooks** in
    desktop. Changed bundled scripts may require a new review after an upgrade.
    Without a demonstrated gate, use manual verification. Init does not configure
-   hook trust or enable the Git secret guard.
+   hook trust or enable the Git secret guard. Asked for "the lines that turn on Soul's commit check":
+   the SessionStart context prints them; show them, and say which file they go in.
 
 ## soul-resume: Codex wiring check
 

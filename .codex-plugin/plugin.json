@@ -1,6 +1,6 @@
 {
   "name": "soul-system",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Project memory, handoff workflows, a verification reminder, and an opt-in secret guard on git commit/push for human–AI collaboration. Codex support is an experimental local integration; run $soul-system:soul-init to wire project instructions.",
   "skills": "./skills/",
   "hooks": "./hooks/codex.json",

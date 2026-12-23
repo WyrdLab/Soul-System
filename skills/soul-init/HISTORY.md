@@ -75,3 +75,16 @@ Claude Code shows a hook's message as plain text, so the hook's list is plain li
 table is look A (Q88): an emoji per setting, the other choices, ⭐ the default, ⚠️ what needs a look.
 The hook skips the line-endings check (19.5 s of a 21 s status on a large repo on /mnt/d): 1.8 s.
 Tested in an interactive session (Claude Code 2.1.352, Opus 5.5): the list showed before the dialog.
+**Amended:** 2026-12-23 (PL57, the owner's Q142-Q144: "Yes") — every setting on one screen. Run live in Claude Code
+and Codex with a picture of each step: the setup plan sat in a question's side box, which Claude Code took away
+in 2.1.339, so the question was refused once and one of two runs never showed the plan it spoke
+of; "line endings" was recommended but came unticked; good defaults had a warning sign; Codex needed seven
+replies, and its list left out that the check of the AI's commits is off there. The owner: "We need to have all the options
+visible. People need to know what's on and off and what the different options are when they turn on. And this can be
+particularly important if we ever get more features". Now `tools/setup_list.py` holds every setting once; Claude Code draws it as a
+panel (`hooks/panel.tsx`), Codex, the phone and older versions as a numbered list answered in one reply. Code writes
+the plain answers; the skill carries out the rest from `go key=value …`. Gone: the plan, *Use default setup /
+Modify setup / Explain a line*, the settings table with ⭐ and ⚠️ (look A, Q88), and the shell loop for the lead question, which
+the tool now asks. The step at which Soul saves again can be set (`upkeep-step`, Q112). The reasons above that
+speak of the plan are history; the rule they stand for is kept: nothing is written before the owner saves, and
+no choice is made for them where only they can know.

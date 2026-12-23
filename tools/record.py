@@ -8,6 +8,8 @@ once lost one of them, private notes in .ai/ were staged by `git add -A`, and ol
 files were read as holding nothing.
 """
 import contextlib
+import datetime
+import glob
 import importlib.util
 import os
 import re
@@ -192,6 +194,24 @@ def ids_of(project):
 def session():
     """This session's short name, or '' where the app gives none."""
     return re.sub(r"\W", "", os.environ.get("CLAUDE_CODE_SESSION_ID", ""))[:8]
+
+
+def began():
+    """When this session's conversation began, 'YYYY-MM-DD HH:MM' in local time, from Claude Code's own
+    file of it; '' where that is not known (Codex)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not re.fullmatch(r"[\w-]+", sid):
+        return ""
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    for p in glob.glob(os.path.join(glob.escape(home), "projects", "*", sid + ".jsonl")):
+        with contextlib.suppress(OSError), open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.search(r'"timestamp":\s*"([^"]+)"', line)
+                if m:
+                    with contextlib.suppress(ValueError):
+                        at = datetime.datetime.fromisoformat(m[1].replace("Z", "+00:00"))
+                        return at.astimezone().strftime("%Y-%m-%d %H:%M")
+    return ""
 
 
 def written(text):

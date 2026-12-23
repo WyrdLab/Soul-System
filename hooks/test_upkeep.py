@@ -229,6 +229,21 @@ class Upkeep(unittest.TestCase):
         self.add(*launch("a2", tokens=START + 206000))  # started after it: still asked for
         self.assertIn("what its result decides", self.run_hook()["reason"])
 
+    def test_another_sessions_save_is_not_this_ones(self):
+        # Two sessions in one folder: B's save stopped A's reminder (SOUL-324).
+        for who, due in (("bbbbbbbb", True), ("s1", False)):
+            with self.subTest(who=who):
+                self.records = []
+                self.transcript = os.path.join(self.base, who + ".jsonl")
+                self.add(user(), size(START))
+                self.assertIsNone(self.run_hook())
+                with open(self.cursor, "w") as f:
+                    f.write("# Handoff\n\nNOW: {0}\n\nRECORD UP TO: witness X-1, session {0}\n".format(who))
+                self.add(user(), size(START + 190000))
+                self.assertIsNone(self.run_hook())
+                self.add(user(), size(START + 210000))
+                self.assertEqual(bool(self.run_hook()), due)
+
     def test_a_refused_save_does_not_count(self):
         self.add(user(), size(START), *self.saved("save.py: nothing written. NOW: is missing (handoff.md (9 lines))"))
         self.assertEqual(self.run_hook()["decision"], "block")
@@ -249,6 +264,14 @@ class Upkeep(unittest.TestCase):
         self.assertIsNone(self.run_hook())
         self.answer("upkeep:       no           2026-11-12")
         self.assertEqual(self.run_hook()["decision"], "block")
+
+    def test_the_step_can_be_set(self):
+        # `upkeep-step:` (Q112): the project's own number; under 50,000 counts as 50,000, and what is
+        # no number as the usual 200,000.
+        self.add(user(), size(START, write=self.cursor), user(), size(START + 60000))
+        for said, due in (("300000", False), ("soon", False), ("61000", False), ("10", True)):
+            self.answer("upkeep-step:   {}       2026-12-23".format(said))
+            self.assertEqual(bool(self.run_hook()), due, said)
 
     def test_no_block_when_the_block_cannot_be_remembered(self):
         # Unremembered, a block would come back every turn (F063): make the state file
