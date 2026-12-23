@@ -228,9 +228,18 @@ def _carry_note(cwd, source):
         home = record.home(cwd) or cwd
     except Exception:
         pass
-    for rel, make in (("brief.py", lambda m: "" if source == "resume" else m.context(
-                          m.gather(home, cwd), "" if source == "compact" else None).replace(
-                          "when the Stop check or the owner asks", "unasked when much was done since it was written")),
+
+    def page(m):
+        if source == "resume":
+            return ""
+        try:
+            facts = m.gather(home, cwd)
+        except Exception as e:
+            return m.failed(e)
+        return m.context(facts, "" if source == "compact" else None).replace(
+            "when the Stop check or the owner asks", "unasked when much was done since it was written")
+
+    for rel, make in (("brief.py", page),
                       ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
         try:
             spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)

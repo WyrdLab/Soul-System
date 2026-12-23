@@ -408,6 +408,7 @@ class Brief(Case):
         self.put(".soul/settings.md", "lead: ../no-such-repo\n")
         self.assertIn(TREE.strip(), page())
         self.assertIn("could not be gathered", page())
+        self.assertNotIn("Read .soul/handoff.md", page())  # the lead keeps it; the one here is an old one
         os.remove(os.path.join(self.d, ".soul", "settings.md"))
         os.rename(os.path.join(self.d, ".soul", "promises.md"), os.path.join(self.d, "p.md"))
         os.symlink("../p.md", os.path.join(self.d, ".soul", "promises.md"))

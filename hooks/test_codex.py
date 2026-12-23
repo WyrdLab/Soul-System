@@ -75,6 +75,10 @@ class CodexEvents(unittest.TestCase):
         self.assertIn("NOW: half built.", text)
         self.assertIn("1. keep the middle clear", text)
         self.assertNotIn("the Stop check", text)  # Codex has none for the handoff (operations/codex.md)
+        (soul / "settings.md").write_text("lead: ../no-such-repo\n", encoding="utf-8")
+        text = json.loads(self.event("SessionStart", source="compact")[1])["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("could not be gathered (the lead repo", text)
+        self.assertIn("1. keep the middle clear", text)
 
     def test_a_session_in_a_subfolder_belongs_to_the_project(self):
         (self.project / ".git").mkdir(exist_ok=True)

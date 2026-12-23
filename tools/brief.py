@@ -275,6 +275,14 @@ def for_owner(f):
 SHORTENED = "\u2600  The chat was shortened to a summary; the AI has the project's notes again"
 
 
+def failed(e):
+    """What to say when the facts cannot be gathered. A lead repo that is gone (Refuse) keeps the handoff: the one in
+    this folder is then an old one, and naming it would send the AI there."""
+    known = isinstance(e, record.Refuse)
+    return "[Soul] Where this project stands could not be gathered ({}). {} the owner what is wrong before other work.".format(
+        cut(e.args[1] if known else "{}: {}".format(type(e).__name__, e), 300), "Tell" if known else "Read .soul/handoff.md, and tell")
+
+
 def session_start(data):
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ""
     if not os.path.isdir(project) or data.get("source") == "resume":
@@ -288,10 +296,8 @@ def session_start(data):
     try:
         f = gather(home, project)
     except Exception as e:
-        why = e.args[1] if isinstance(e, record.Refuse) else "{}: {}".format(type(e).__name__, e)
-        return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(filter(None, [
-            "[Soul] {}Where this project stands could not be gathered ({}). Read its handoff file, .soul/handoff.md, before "
-            "other work, and tell the owner what is wrong.".format("A summary just happened. " if after else "", cut(why, 300)), promises]))}}
+        return {"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                       "additionalContext": "\n\n".join(filter(None, [failed(e), promises]))}}
     if not (f["handoff"] or f["last"] or f["unread"] or promises):
         return None
     return {"systemMessage": SHORTENED if after else for_owner(f),
