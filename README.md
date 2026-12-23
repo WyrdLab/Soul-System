@@ -4,48 +4,39 @@
 no counts or prices, no list of other people's tools (2026-12-16). A rewrite of 2026-12-22 that broke these was taken
 back: "really ruined it" (2026-12-23). Numbers go in docs/park-example.md. Show the owner any rewrite first. -->
 
-Notes and working rules for your AI coding sessions, so the next one knows what you decided and why.
-It adds to the AI tool you already use; it doesn't replace it.
-
-[Quick start](#quick-start) · [What it does](#what-it-does) · [Requirements](#requirements) · [Commands](#commands) · [When you don't need it](#when-you-dont-need-it)
+Soul keeps notes on your project while you work with an AI, so you don't have to explain it all again tomorrow. It also
+gets the AI to talk an idea through before building it, and to tell you what it really tested.
 
 ## Why I built it
 
-I kept ending long AI coding sessions and then having to explain everything again in the next one: where
-things stood, and why we had made a choice. The next session could read the code. It could not read what I had
-said the day before.
+Every new AI session meant explaining the project again: where we were, and why we'd picked one thing over another. The
+AI could read the code, but it had no idea what I'd told it the day before.
 
-Other things kept happening too:
+A few other things kept bugging me:
 
-- I asked a design question, and the AI started editing.
-- It said "done", and I was left wondering what had actually been tested.
-- Every project needed the same setup and the same instructions, by hand, again.
+- I'd ask a question about the design, and it would start editing files.
+- It would say "done", and I couldn't tell what it had tested.
+- I had to set up every project by hand, with the same instructions.
 
-So I wrote down how I like to work. Soul brings that into each project and keeps the project's notes there.
+So I wrote down how I like to work and turned it into a plugin.
 
 ## A small example
 
-You ask an AI to build a small park, and to keep the middle clear because a big tree goes there later. The next
-day, in a new session, you add a picnic table. On the third day you say: "The big tree is here. Plant it."
+You're building a small park with an AI. On day one you ask it to keep the middle clear, because a big tree is going
+there. On day two, in a new session, you add a picnic table. On day three you say: "The big tree is here. Plant it."
 
 <p align="center">
   <img src="docs/media/tree.png" alt="Day 1: build a small park, keep the middle clear, a big tree goes there later. Day 2, a new session: add a picnic table. Day 3, a new session: the big tree is here, plant it. Without notes, the AI answers that it can't find the big tree. With Soul's notes, the tree stands in the middle of the park." width="100%">
 </p>
 
-The reason the middle is empty is often written nowhere. You said it once, in a chat the new session never sees. With
-Soul's notes, the AI put the tree in the middle almost every time we tried it. Without notes, it usually didn't.
-([How we tested this](docs/park-example.md))
-
-## Requirements
-
-- **An AI coding tool.** Soul is made for Claude Code. [Codex](docs/install.md#codex-preview) works too, but that part is
-  newer and less tested. The rules and notes are plain files, so other tools may be able to use them; we haven't
-  tried.
-- **[Python](https://www.python.org/downloads/) 3.8 or newer**, on Linux or Windows. macOS should work but is untested.
-  On Windows without WSL, [read this first](docs/install.md#what-you-need).
-- **Optional: [gitleaks](https://github.com/gitleaks/gitleaks)**, for the check that keeps passwords out of commits.
+That third session never saw what you said on day one. With Soul's notes, the tree ended up in the middle almost every
+time we tried it. Without them, it usually didn't. ([How we tested](docs/park-example.md))
 
 ## Quick start
+
+You need Claude Code and [Python](https://www.python.org/downloads/) 3.8 or newer, on Linux or Windows
+([read this first](docs/install.md#what-you-need) if you're on Windows without WSL). It should work on a Mac, but nobody
+has tested that. It also works in [Codex](docs/install.md#codex-preview), with less testing behind it.
 
 In Claude Code:
 
@@ -60,10 +51,10 @@ Then, in your project:
 /soul-init
 ```
 
-It shows every setting on one screen and writes nothing before you save. Only one needs an answer from you: where
-your notes should live. They can go in the project's git, in a private repo of yours, or stay only on your computer.
+You get one screen with all the settings. The only one you have to answer is where to keep the notes: in the project's
+git, in a private repo, or just on your computer. Nothing is written until you save.
 
-After that, work as usual. When you stop, say "that's it for today". The next session already knows where you were.
+Then work the way you normally do. When you're finished, say "that's it for today". The next session picks up from there.
 
 ## What it does
 
@@ -71,77 +62,50 @@ After that, work as usual. When you stop, say "that's it for today". The next se
   <img src="docs/media/glance.png" alt="What Soul helps with, in four groups of six lines: memory between sessions, checking the work, staying in charge, and the same setup in every project." width="100%">
 </p>
 
-- **While you work**, the AI writes down decisions and the reasons for them, and tells you when it does. Say no,
-  and the note is marked as declined.
-- **When you say "always" or "never"**, it goes on a short list of promises. Ask for something that would break one,
-  and the AI is told to ask you first.
-- **When you stop**, it leaves a note: where you are and what comes next.
-- **When you come back**, the new session has read that note before you type. Ask "where were we?" to hear it.
-- **When the AI says "done"**, a reminder asks what was really checked. It misses some, and it does not test the
-  work itself.
-- **When the AI commits**, a check looks for passwords and for names you listed as private.
+Most of this happens by itself:
 
-The notes are plain text files in a `.soul` folder. You can read them, edit them, and keep them if you remove Soul.
+- It writes down what you decide and why, and tells you each time. If you don't want it, say no.
+- Tell it something must always or never happen and it goes on a list. The AI is told to check with you before it breaks
+  one.
+- When the AI says it's done, a reminder asks what it checked. It misses some, and it won't run the tests for you.
+- When the AI commits, a check looks for names you've marked private, and for passwords if you have
+  [gitleaks](https://github.com/gitleaks/gitleaks).
+
+The notes are plain text files in a `.soul` folder. You can read and edit them, and they stay if you remove Soul.
 
 ### Commands
 
-You need only the first one. These five are enough to start:
+`/soul-init` is the only one you need. These are good ones to try next:
 
-| Command | When |
+| Command | What it does |
 |---|---|
-| `/soul-init` | Once per project; again any time to see or change the settings, or to repair |
-| `/soul-resume` | Where were we? The new session already knows; this asks it to tell you |
-| `/soul-handoff` | Ending a session: leave the next one a note, like "that's it for today" |
-| `/soul-capture` | Keep an idea, or a record of what happened |
-| `/soul-next` | What to do next, from the record |
+| `/soul-discuss` | Argues with your idea before you build it, and looks at what else is out there |
+| `/soul-grill` | Asks you questions about a plan until nothing is left open. I use this one a lot |
+| `/soul-next` | Shows what you could work on next |
+| `/soul-capture` | Saves an idea, or something that happened |
+
+There are [eleven more](docs/commands.md).
 
 <p align="center">
   <img src="docs/media/session-loop.svg" alt="The session loop: a new session starts knowing where you stopped, then /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (decisions, promises); your other tools and skills plug into the work." width="70%">
 </p>
 
-<details>
-<summary>The other eleven</summary>
-
-| Command | When |
-|---|---|
-| `/soul-discuss` | Test an idea against rivals and objections before building it |
-| `/soul-grill` | Let the AI question you about a plan until nothing is left open |
-| `/soul-explain` | Explain where things stand, without deciding anything |
-| `/soul-restate` | Turn a rough or rambling message into a clear version of what you meant; if it asks for work, wait for your yes |
-| `/soul-debrief` | Tell the story of a stretch of work in plain language: one page with pictures, for a team update or after time away |
-| `/soul-distill` | Compress a grown record into `mind.md` |
-| `/soul-stage` | Declare prototype, pre-release or released |
-| `/soul-prompt` | Turn a rough prompt into a clear one |
-| `/soul-workflow` | Have other models (Claude, Codex, a local model) build or review; checks and judgment stay here — [how to use it](docs/workflows.md) |
-| `/soul-move` | Move a project to another computer |
-| `/soul-help` | A short tour |
-
-</details>
-
-In Claude Code the full names start with the plugin's name, such as `/soul-system:soul-init`.
-
-Only want to write something down? Type `/soul-capture` in a project without Soul and pick *Just keep notes*.
-Nothing else is turned on.
-
 ## When you don't need it
 
-- The job fits in one session. The AI alone does fine then, and uses less.
-- You already keep a careful page of rules and notes, and it works. In our tests that did nearly as well. Soul saves
-  you setting it up and keeping it up to date.
-- You are short on usage. Soul makes the AI read and write more.
+- The job fits in one session.
+- You already keep good notes and rules, and keep them up to date. That did nearly as well in our tests.
+- You're watching your usage. Soul makes the AI read and write more.
 
-It does not make the AI better at the work itself.
+It won't make the AI any better at the work itself.
 
 ## More
 
-- [Using Soul day to day](docs/using-the-soul.md): what happens by itself, and what you do.
-- [How we tested](docs/park-example.md): the numbers, and where Soul did not help.
-- [Installing, updating and removing](docs/install.md): Windows, Codex, what Soul writes and where, and
-  [upgrading a project set up before 4.0.0](docs/install.md#upgrading-a-project-set-up-before-400).
-- [Setup choices](docs/setup-choices.md): every setting `/soul-init` shows, and what each choice does.
-- [The rules the AI reads](operations/CLAUDE.md): one page.
-- [The book](philosophy/the-soul.md): the longer why, for people. The AI never reads it.
-- [Contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md) and the [license](LICENSE) (MIT).
+- [Using Soul day to day](docs/using-the-soul.md)
+- [Installing, updating and removing](docs/install.md), and [upgrading a project from before 4.0.0](docs/install.md#upgrading-a-project-set-up-before-400)
+- [All the settings](docs/setup-choices.md)
+- [The rules the AI reads](operations/CLAUDE.md), one page
+- [The book](philosophy/the-soul.md), if you want the long version of why
+- [Contributing](CONTRIBUTING.md), [governance](GOVERNANCE.md) and the [license](LICENSE) (MIT)
 
-This is how I work, not a claim that it's the best way. Take all of it, or borrow one idea. If you have a better way
-to solve one of these problems, I want to hear about it: [open an issue](https://github.com/WyrdLab/Soul-System/issues).
+This is how I work, and it may not suit you. Take the parts you like. If you've found a better way to do any of it,
+[tell me](https://github.com/WyrdLab/Soul-System/issues).
