@@ -367,7 +367,7 @@ def step_of(cwd):
     """The project's own step: `upkeep-step: <tokens>` in .soul/settings.md (Q112), never under
     50,000; anything that is no number is the usual one, as tools/init-status.py says it."""
     value = upkeep_answer(cwd, "upkeep-step") or ""
-    return max(int(value), 50000) if value.isdigit() else GROWTH_TOKENS
+    return max(int(value), 50000) if value.isdecimal() else GROWTH_TOKENS
 
 
 def staleness(events, since_line=-1, step=GROWTH_TOKENS):

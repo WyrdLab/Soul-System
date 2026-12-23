@@ -102,10 +102,10 @@ Its line in `.soul/settings.md` starts with `history-scan:`; up to version 4.4 i
 
 Names that must never be committed: clients, employers, people.
 
-- **None** (the default): No names are watched for in this project.
+- **None** (the default): No names beyond the list you keep for all your projects, if you have one.
 - **Type them**: You get a warning when a commit holds one of them.
 
-They are kept in .soul/private-names.txt, which is never committed. Names for every project go in ~/.claude/soul-private-names.txt, which is always read.
+They are kept in .soul/private-names.txt, which this repo never commits. Names for every project go in ~/.claude/soul-private-names.txt, which is always read.
 
 Its line in `.soul/settings.md` starts with `names:`; up to version 4.4 it was called private names.
 

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -244,6 +245,70 @@ class Save(unittest.TestCase):
         self.assertNotIn("systemMessage", json.loads(ask("/soul-init show")))
         for quiet in ("/soul-init go record=git", "/soul-init revisit stage", "paint the wall", "see /soul-init"):
             self.assertEqual(ask(quiet), "")
+
+    def view(self, p):
+        return json.loads(self.run_tool("list", "--json", p).stdout)
+
+    def row(self, p, key):
+        return next(r for r in self.view(p)["rows"] if r["key"] == key)
+
+    def test_an_off_is_carried_out_or_kept(self):  # review, 2026-12-23
+        p = self.project("off", set_up=True)
+        self.put(p, ".gitattributes", "* text=auto eol=lf\n")
+        self.git(p, "add", "-A")
+        self.git(p, "commit", "-qm", "rule")
+        self.put(p, "README.md", "# x\r\n")
+        self.run_tool("save", p, "line-endings=no")
+        self.assertIn("line-endings", self.answers(p))
+        self.assertEqual(self.row(p, "line-endings")["shown"], 1)
+        self.assertFalse(self.row(p, "line-endings")["repair"])
+        for name in ("pre-commit", "commit-msg", "pre-push"):
+            self.put(p, ".git/hooks/" + name, "#!/bin/sh\n# {}\n".format(T.HOOK_MARK))
+        self.assertIn("hand-hooks=no", json.loads(self.run_tool("save", p, "hand-hooks=no").stdout)["go"])
+
+    def test_the_save_says_each_answer_it_wrote(self):
+        p = self.project("said", set_up=True)
+        self.put(p, ".soul/settings.md", "record:  git  2026-12-23\n")
+        out = json.loads(self.run_tool("save", p).stdout)
+        kept = [k for k in self.answers(p) if k != "record"]
+        self.assertTrue(kept)
+        self.assertEqual(len([x for x in out["said"] if ": commit it" not in x]), len(kept), out)
+
+    def test_an_answer_not_understood_is_replaced(self):
+        p = self.project("odd", set_up=True)
+        odd = {"guard": "no", "upkeep-step": "200k", "names": "maybe", "stage": "beta" + "x" * 300}
+        self.put(p, ".soul/settings.md", "record:  git  2026-12-23\n" + "".join(
+            "{}:  {}  2026-12-23\n".format(k, v) for k, v in odd.items()))
+        self.assertIn("not understood", self.row(p, "stage")["note"])
+        self.assertLess(len(self.row(p, "stage")["note"]), 200)
+        self.assertNotIn("your own Stage line", self.row(p, "stage")["note"])
+        self.run_tool("save", p)
+        for r in self.view(p)["rows"]:
+            self.assertNotIn("not understood", r["note"], r["key"])
+        self.put(p, ".soul/settings.md", "record:  git  2026-12-23\nupkeep:  OFF  2026-12-23\nupkeep-step:  30000  2026-12-23\n")
+        self.assertNotIn("not understood", self.row(p, "upkeep")["note"] + self.row(p, "upkeep-step")["note"])
+        self.put(p, ".soul/settings.md", "record:  git  2026-12-23\nupkeep-step:  \u00b2  2026-12-23\n")
+        self.assertEqual(self.run_tool("list", p).returncode, 0)
+
+    def test_pasted_html_does_not_hold_a_prompt_up(self):
+        at = time.monotonic()
+        for text in ("<tr>" + "<td></td>" * 5000 + "</tr> why does /soul-init", "<" * 50000, "<a>" * 20000):
+            self.assertIsNone(T.typed_init(text))
+        self.assertLess(time.monotonic() - at, 1)
+        for text in ("/soul-init", "$soul-init show", "<command-name>/soul-system:soul-init</command-name>",
+                     "<command-message>soul-init</command-message>\n<command-name>/soul-init</command-name>"):
+            self.assertTrue(T.typed_init(text), text)
+        self.assertEqual(T.typed_init("/soul-init revisit stage")["args"], "revisit stage")
+
+    def test_a_reason_nobody_saw_is_told(self):
+        p = self.project("broken")
+        os.symlink("/nowhere/at/all", os.path.join(p, ".soul"))
+        r = subprocess.run([sys.executable, TOOL, "prompt-hook"], input=json.dumps({"prompt": "/soul-init show", "cwd": p}),
+                           capture_output=True, text=True, env=GIT)
+        out = json.loads(r.stdout)
+        self.assertNotIn("systemMessage", out)
+        self.assertNotIn("already shown", out["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("tell them", out["hookSpecificOutput"]["additionalContext"])
 
     def test_codex_shows_the_list_before_the_model(self):
         p = self.project("cx")

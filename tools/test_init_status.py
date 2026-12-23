@@ -1958,7 +1958,7 @@ def list_checks(tmp, env, envl, envv, vroot, mod):
               "record": "git", "upkeep": "on", "upkeep-step": "200000", "plan": "ask", "guard": "on",
               "hand-hooks": "yes", "history-scan": "declined", "names": "listed", "stage": "prototype",
               "line-endings": "yes"}
-          and r["history-scan"]["note"] == "Done 2026-10-23: nothing found." and r["line-endings"]["fixed"]
+          and r["history-scan"]["choices"][1]["help"] == "Done 2026-10-23: nothing found." and r["line-endings"]["fixed"]
           and "The default is Off." in r["hand-hooks"]["note"] and "The default is Not set." in r["stage"]["note"]
           and not v["also"] and not v["look"], v)
     check("no gitleaks: the check says what it still does, and the scan cannot be picked",
@@ -1991,7 +1991,7 @@ def list_checks(tmp, env, envl, envv, vroot, mod):
                "upkeep-step: 150000 2026-11-12\nlead: ../gone 2026-11-12\n")
     r = r1[2]
     check("possible secrets, a plan kept elsewhere, a step of the owner's own, a lead repo",
-          "possible secrets found" in r["history-scan"]["note"] and picked(r["plan"]) is None
+          "possible secrets found" in r["history-scan"]["choices"][1]["help"] and picked(r["plan"]) is None
           and "docs/a|b.md (not found)" in r["plan"]["note"] and "150,000 tokens" in r["upkeep-step"]["note"]
           and "lead repo ../gone (not found)" in " ".join(r1[1]["also"]), (r, r1[1]["also"]))
     p, _, r = state("rec-nogit", up + "record: git 2026-11-01\n")

@@ -13,6 +13,8 @@ export type SoulView = {
     shown: number | null
     note: string
     fixed: string
+    /** Saving the choice shown sets off work, not only an answer. */
+    work: boolean
   }[]
   always: [string, string][]
   also: string[]

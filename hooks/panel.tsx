@@ -63,6 +63,7 @@ export const register: Register = on => {
     const ran = await $.process.run([...way, 'save', project, ...pairs])
     if (ran.exitCode !== 0) return { text: `Nothing was saved. ${ran.stderr.trim()}` }
     const { said, go } = JSON.parse(ran.stdout) as { said: string[]; go: string | null }
+    if (go && said.length > 0) void $.ui.toast(`Saved. ${said.join(' · ')}`)
     if (go) return next({ ...e, args: go })
     return { text: said.length > 0 ? `Saved. ${said.join(' · ')}` : 'Saved. The settings are as they were.' }
   })
@@ -79,6 +80,7 @@ export const register: Register = on => {
     const isChanged = (row: SoulView['rows'][number]) => at(row) !== row.shown
     const missing = shown.rows.find(row => !row.fixed && at(row) === null && row.key === 'record')
     const changes = shown.rows.filter(isChanged).length
+    const also = shown.rows.filter(row => row.work && !isChanged(row)).map(row => row.name.toLowerCase())
     const groups = [['notes', 'NOTES'], ['safety', 'SAFETY'], ['project', 'PROJECT']]
     return (
       <Box flexDirection="column" paddingX={1}>
@@ -150,6 +152,7 @@ export const register: Register = on => {
             </Box>
           )}
         </Box>
+        {!shown.fresh && also.length > 0 && <Text color="yellow">{`Saving also carries out: ${also.join(', ')}`}</Text>}
         <Box flexDirection="row" gap={2} marginTop={1}>
           {missing ? (
             <Text color="yellow">{`Pick ${missing.name.toLowerCase()} first`}</Text>

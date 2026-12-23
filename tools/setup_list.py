@@ -89,10 +89,10 @@ SETTINGS = (
     {"key": "names", "group": "safety", "name": "Private names", "old": ("private names", "names"),
      "what": "Names that must never be committed: clients, employers, people.",
      "choices": (
-         ("none", "None", "No names are watched for in this project."),
+         ("none", "None", "No names beyond the list you keep for all your projects, if you have one."),
          ("listed", "Type them", "You get a warning when a commit holds one of them.")),
      "default": "none",
-     "more": "They are kept in .soul/private-names.txt, which is never committed. Names for every "
+     "more": "They are kept in .soul/private-names.txt, which this repo never commits. Names for every "
              "project go in ~/.claude/soul-private-names.txt, which is always read."},
     {"key": "stage", "group": "project", "name": "How settled it is", "old": ("stage",),
      "what": "How careful the AI is about breaking things.",

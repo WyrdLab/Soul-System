@@ -360,7 +360,7 @@ def validate(key, value):
     if key == "history-scan" and not SCAN_RE.match(value):
         raise InitError("history-scan takes `clean <sha>`, `findings <sha>`, `triaged <sha>` "
                         "or `declined`")
-    if key == "upkeep-step" and not (value.isdigit() and int(value) >= STEP_FLOOR):
+    if key == "upkeep-step" and not (value.isdecimal() and int(value) >= STEP_FLOOR):
         raise InitError("upkeep-step takes a number of tokens from {} up".format(STEP_FLOOR))
     if key in VALUES and value not in VALUES[key]:
         raise InitError("{} takes one of: {} (a vault-link \"Not now\" is not recorded — "
@@ -1120,12 +1120,8 @@ def check_line_endings(c):
         except eol.EolError as exc:
             return _item("line-endings", detail="The line-ending check failed ({}): {}"
                          .format(name, exc))
-    # For the plan's line: how many committed files the fix rewrites, summed over the
-    # repos that need it, and whether it adds the rule file.
     fixing = [n for n, a, _ in needs if a != "none"]
-    c["eol"] = {"files": sum(len(facts[n]["committed"]) for n in fixing),
-                "adds_rule": any(not facts[n]["rule"] for n in fixing),
-                "repos": len(fixing)}
+    c["eol"] = {"files": sum(len(facts[n]["committed"]) for n in fixing)}
     vault = len(repos) > 1
 
     def say(rows):
@@ -1141,7 +1137,7 @@ def check_line_endings(c):
     declined = bool(rec and rec[0] == "no")
     if any(r[1] == "ask" for r in acting) and not declined:
         return _item("line-endings", "ask", detail=say(needs) + which)
-    if any(r[1] == "repair" for r in acting):  # a recorded no never hides a repair
+    if any(r[1] == "repair" for r in acting) and not declined:
         return _item("line-endings", "repair", detail=say(needs) + which)
     return _recorded("line-endings", rec, detail="You chose not to add the rule. "
                      + say(needs) + which)
@@ -1292,7 +1288,7 @@ def check_step(c):
     rec = c["answers"].get("upkeep-step")
     if not rec:
         return None
-    if not rec[0].strip().isdigit():
+    if not rec[0].strip().isdecimal():
         it = _item("upkeep-step", detail="The recorded value {!r} for Save after is not a number, so "
                    "Soul goes by 200,000 tokens.".format(rec[0]))
         it["notice"] = True
@@ -1443,7 +1439,6 @@ VAULT_CONFIRM_OPTIONS = (
     ("cancel", "Cancel", "Nothing moves; the log stays where it is."),
 )
 PAGE = os.path.join("docs", "setup-choices.md")
-PAGE_URL = "https://github.com/WyrdLab/Soul-System/blob/{}/docs/setup-choices.md"
 
 
 def _display(path):
@@ -1494,12 +1489,6 @@ def vault_plan(project):
             "followups": {"vault-which": which, "vault-confirm": confirm}}
 
 
-def _page_url():
-    m = re.search(r"^Current: \*\*([^*\s]+)\*\*",
-                  _read(os.path.join(ROOT, "SYSTEM-VERSION.md")) or "", re.M)
-    return PAGE_URL.format("v" + m.group(1) if m else "main")
-
-
 # ---------------------------------------------------------------- the list: what is set now
 
 # One list on every run, in every project. The owner, 2026-12-15: "when someone runs soul-init in an
@@ -1518,6 +1507,14 @@ def _codex_guard():
     """True when Codex's own config sends git through Soul's hook folder (operations/secret-guard.md)."""
     home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
     return "soul-guard-hooks-" in (_read(os.path.join(home, "config.toml")) or "")
+
+
+PLAIN = ("upkeep", "upkeep-step", "guard", "plan")  # only answers: code writes them
+NO_WORK = {"hand-hooks": "no", "names": "none", "stage": "not-now", "line-endings": "no", "history-scan": "declined"}
+
+
+def cut(text):
+    return text if len(text) <= 40 else text[:40] + "..."
 
 
 def _where(c):
@@ -1541,6 +1538,8 @@ def _state(c, key, item):
         want = v if v in ("git", "vault", "local") else None
         if want and real and want != real and not repair:
             note = "Your saved answer is {}.".format(next(x for w, x, _ in listing.get(key)["choices"] if w == want))
+        if real == "vault" and not repair and not note:
+            return real, "", "In your private vault. Soul has no step for moving them out again; ask the AI if you want that."
         return (want if repair else real or want), note, ""
     if key == "upkeep":
         return "off" if v == "off" else "on", "", ""
@@ -1597,7 +1596,8 @@ def _state(c, key, item):
         known = [x for x, _, _ in listing.get(key)["choices"]]
         if v and v.lower() in known:
             return v.lower(), "The rules block is missing; it is written when you save." if asked else "", ""
-        return (None, "Now {}, from your own Stage line.".format(v), "") if v else ("not-now", "", "")
+        return (None, "Now {}, from your own Stage line.".format(v), "") if v and item["source"] != "recorded" else (
+            "not-now", "", "")
     # line-endings
     if item is None:
         return None, "", NO_GIT
@@ -1634,13 +1634,14 @@ def build_view(c, found, blocked):
     for s in listing.SETTINGS:
         key, item = s["key"], found.get(s["key"])
         now, note, fixed = _state(c, key, item)
-        raw = c["answers"].get(key)
-        if raw and not fixed:
+        raw, bad = c["answers"].get(key), False
+        if raw and not fixed and not (key == "upkeep-step" and raw[0].isdecimal()):
             try:
-                validate(key, raw[0])
+                validate(key, raw[0].lower() if key in ("upkeep", "guard") else raw[0])
             except InitError:
+                bad = True
                 note = " ".join(x for x in (note, "Your earlier answer \"{}\" was not understood; saving "
-                                            "replaces it.".format(raw[0])) if x)
+                                            "replaces it.".format(cut(raw[0]))) if x)
         if key == "record" and now is None and c["public"] == "no":
             now = "git"
         if key == "upkeep-step" and codex:
@@ -1651,16 +1652,21 @@ def build_view(c, found, blocked):
             choices[0]["help"] = "Saved with the code. " + (
                 "This repo is public, so anyone can read them." if c["public"] == "yes" else
                 "This repo is private: only people with access to it can read them.")
+        if key == "history-scan" and note.startswith("Done "):
+            choices[1]["help"], note = note, ""
         shown = next((i for i, x in enumerate(choices) if x["value"] == now), None)
         if s["default"] and not fixed and now != s["default"] and key != "names" and not (
-                key == "history-scan" and note):  # the owner: "not knowing what the default options were"
+                key == "history-scan" and choices[1]["help"].startswith("Done ")):  # the owner: "not knowing what the default options were"
             note = " ".join(x for x in (note, "The default is {}.".format(
                 next(x["label"] for x in choices if x["value"] == s["default"]))) if x)
         if codex and s.get("codex") and not fixed and key != "guard":
             note = " ".join(x for x in (note, "" if key == "stage" else s["codex"]) if x)
         view["rows"].append({"n": listing.number(key), "key": key, "group": s["group"], "name": s["name"],
                              "choices": choices, "shown": shown, "note": note, "fixed": fixed,
-                             "ask": bool(item) and item["action"] == "ask",
+                             "work": not fixed and shown is not None and key not in PLAIN and (
+                                 bool(item) and item["action"] in ("ask", "repair")) and (
+                                     choices[shown]["value"] != NO_WORK.get(key)),
+                             "ask": bad or bool(item) and item["action"] == "ask",
                              "repair": bool(item) and item["action"] == "repair"})
     left = c["answers"].get("import", ("",))[0] == "leave" and not codex
     for a in listing.ALWAYS:
@@ -1744,8 +1750,8 @@ def save_picks(project, picks, *, codex=False):
         if v is None or r["fixed"]:
             continue
         changed = v != was[k]
-        if k in ("upkeep", "upkeep-step", "guard", "plan"):
-            if changed or (k == "upkeep" and r["ask"]):
+        if k in PLAIN:
+            if changed or r["ask"]:
                 write.append((k, v))
         elif k == "record":
             if changed or r["repair"] or r["ask"]:
@@ -1755,7 +1761,7 @@ def save_picks(project, picks, *, codex=False):
                 go.append((k, v))
             elif r["ask"]:
                 write.append((k, v))
-        elif {"hand-hooks": "no", "names": "none", "stage": "not-now", "line-endings": "no"}[k] == v and (
+        elif NO_WORK[k] == v and (
                 was[k] == v or k == "line-endings"):  # nothing is there, and nothing is to be made
             if changed or r["ask"]:
                 write.append((k, v))
@@ -1765,7 +1771,7 @@ def save_picks(project, picks, *, codex=False):
         for k, v in write:
             record(project, k, v)
     said = ["{}: {}".format(rows[k]["name"], next(x["label"] for x in rows[k]["choices"] if x["value"] == v))
-            for k, v in write if k in picks]
+            for k, v in write]
     if said and _where({"project": project, "sidecar": False, "git": True, "stores": [
             os.path.join(".soul", "settings.md")]}) == "git":
         said.append(".soul/settings.md changed: commit it with your work")
@@ -1813,12 +1819,26 @@ def reply(project, text, *, codex=False):
 # 2026-12-17, Opus 5.5); the owner: "no scenarios in which the settings ... are not shown"
 # (2026-12-18, Q87). Both apps show `systemMessage` to the owner as plain text and give the AI none
 # of it (Claude Code tried 2026-12-18), so the list also goes in as context.
-INIT_RE = re.compile(r"^\s*(?:<[^>]*>[^<]*</[^>]*>\s*|<[^>]*>\s*)*"
-                     r"[/$](?:soul-system:)?soul-init(?:\s+(?P<args>\S[^<]*))?\s*(?:<|$)", re.DOTALL)
+INIT_RE = re.compile(r"\s*[/$](?:soul-system:)?soul-init(?:\s+(?P<args>\S[^<]*))?\s*(?:<|$)")
+TAG_RE = re.compile(r"\s*<[^<>]{0,200}>")
+PAIR_RE = re.compile(r"\s*<[^<>]{0,200}>[^<]*</[^<>]{0,200}>")
 ASK_RE = re.compile(r"\bsoul\b.{0,40}\bsettings?\b|\bsettings?\b.{0,40}\bsoul\b",
                     re.IGNORECASE | re.DOTALL)
 QUESTION_RE = re.compile(r"\?|^\s*(?:what|which|show|list|how|tell)\b", re.IGNORECASE)
 SHOWN = "Soul's prompt hook has already shown the owner, for this prompt, "
+
+
+def typed_init(prompt):
+    """The match when the prompt is the command, bare or behind the tags an app puts round it. One
+    pattern for tags and command took twice as long for each empty tag of pasted HTML (review, 2026-12-23)."""
+    at = 0
+    for _ in range(20):
+        tag = TAG_RE.match(prompt, at)
+        found = INIT_RE.match(prompt, at) or tag and INIT_RE.match(prompt, tag.end())
+        if found or not tag:
+            return found
+        at = (PAIR_RE.match(prompt, at) or tag).end()
+    return None
 
 
 def prompt_hook(data, *, codex=False):
@@ -1827,7 +1847,7 @@ def prompt_hook(data, *, codex=False):
     project = (None if codex else os.environ.get("CLAUDE_PROJECT_DIR")) or data.get("cwd") or os.getcwd()
     if not os.path.isdir(project):
         return None
-    typed = INIT_RE.search(prompt)
+    typed = typed_init(prompt)
     args = (typed.group("args") or "").strip() if typed else ""
     if args not in ("", "show"):  # `go ...` carries a save out, `revisit ...` asks one thing
         return None
@@ -1857,6 +1877,7 @@ def prompt_hook(data, *, codex=False):
                 context.replace(SHOWN + "this project's settings as the list below: do not print it again.",
                                 "The owner has not seen this project's Soul settings yet: print the list below as it "
                                 "is, not in a code block, as your whole reply.").replace(
+                                    SHOWN + "why", "The owner has not seen this yet, so tell them: why").replace(
                                     text, listing.render(view, md=True))}}
     return {"systemMessage": text,
             "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
