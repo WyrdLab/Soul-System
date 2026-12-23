@@ -95,7 +95,8 @@ keeps every entry and asks where the record should live. (The setting is `mode: 
 **What you do:**
 
 - Say no to any new entry you don't want kept (silence is a yes).
-- Just start. A new session is given where things stand before your first message; ask
+- Just start. A new session is given where things stand before your first message, and a long
+  one is given it again, with your promises, each time Claude Code shortens the chat to a summary; ask
   "where were we?" to hear it. When you stop, say so ("that's it for today") or type
   `/soul-handoff`, and it leaves the note for the next one; in long sessions it also runs by
   itself. Ask "what's next?" with `/soul-next`.

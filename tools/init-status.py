@@ -1446,27 +1446,8 @@ def check_lead(c):
 
 # ---------------------------------------------------------------- questions and rounds
 
-# What `upkeep` also does under Codex (hooks/codex.py _upkeep_note), added to Claude's
-# own wording. Codex asks Claude's question, never one of its own: the answer is the one
-# `upkeep:` line in .soul/settings.md that Claude's upkeep Stop hook, the held-Mind note,
-# soul-distill's self-runs and soul-handoff read too, so a compaction-only question
-# would set all of those unseen (review of the Codex install branch).
-CODEX_UPKEEP = {"on": "; under Codex, also a reminder to re-read an existing handoff "
-                      "after compaction",
-                "off": "; under Codex, no handoff reminder after compaction"}
-
-
-def _question(key, codex=False):
-    """QUESTIONS[key], with the Codex additions to `upkeep` when codex is set."""
+def render_question(key, public=None, vault=None, path=None, n=None, members=()):
     q = QUESTIONS[key]
-    if codex and key == "upkeep":
-        q = dict(q, options=[dict(o, description=o["description"] + CODEX_UPKEEP[o["value"]])
-                             for o in q["options"]])
-    return q
-
-
-def render_question(key, public=None, vault=None, path=None, n=None, members=(), *, codex=False):
-    q = _question(key, codex)
     text, rec = q["text"], 0
     if key == "stage":  # how settled a project is only the owner knows
         rec = None
@@ -1780,8 +1761,6 @@ def _says(c, key, value):
     """(label, what the plan says it does, what it adds) for one value of a line."""
     label, says, adds = PLAN[key]["values"][value]
     says = says.replace("|", "", 1)
-    if c.get("codex") and key == "upkeep":
-        says = says[:-1] + CODEX_UPKEEP[value] + "."
     if key == "line-endings" and value == "yes":
         e = c.get("eol") or {"files": 0, "adds_rule": True, "repos": 1}
         n = e["files"]
@@ -2216,13 +2195,13 @@ def prompt_hook(data):
 
 # ---------------------------------------------------------------- explanations
 
-def _choices(key, *, codex=False):
+def _choices(key):
     """[(value, label, description)] for the explanations, from the question wording."""
     if key in EXTRAS:
         m = QUESTIONS["extras"]["members"][key]
         return [("yes", m["label"], m["description"]),
                 ("declined" if key == "history-scan" else "no", "No", EXTRA_NO[key])]
-    return [(o["value"], o["label"], o["description"]) for o in _question(key, codex)["options"]]
+    return [(o["value"], o["label"], o["description"]) for o in QUESTIONS[key]["options"]]
 
 
 def _sentence(text):
@@ -2230,19 +2209,19 @@ def _sentence(text):
     return text[0].upper() + text[1:] + "."
 
 
-def explain_parts(key, *, codex=False):
+def explain_parts(key):
     p = PLAN[key]
     opts = [(label + (" (the default)" if value == p["default"] else ""), _sentence(desc))
-            for value, label, desc in _choices(key, codex=codex)]
+            for value, label, desc in _choices(key)]
     return {"name": p["name"], "meaning": p["meaning"], "options": opts,
             "more": p["more"], "revisit": "/soul-init revisit {}".format(key)}
 
 
-def explain_block(key, *, codex=False):
+def explain_block(key):
     """One item's explanation, as Markdown: an icon and a bold name, then a bullet for
     each choice (the owner, at the trial: "needs better formatting or just an icon for
     each item. the white runs together")."""
-    e = explain_parts(key, codex=codex)
+    e = explain_parts(key)
     out = ["{} **{}** \u2014 {}".format(PLAN[key]["icon"], e["name"], e["meaning"])]
     for label, desc in e["options"]:
         base, dflt, _ = label.partition(" (the default)")
@@ -2263,13 +2242,13 @@ def repairs_block(name, keys):
 def explain_text(st, *, codex=False):
     plan = st.get("plan")
     if not (plan and st["fresh"]):  # already set up: every setting, as in the table
-        out = [explain_block(k, codex=codex) for k in TABLE_KEYS
+        out = [explain_block(k) for k in TABLE_KEYS
                if not (k == "guard" and codex)]
         return "\n\n".join(out + [repairs_block(ln["name"], ln["default"]["value"])
                                    for ln in (plan or {"lines": []})["lines"]
                                    if ln["key"] == "repairs"]) + "\n"
     out = [repairs_block(ln["name"], ln["default"]["value"]) if ln["key"] == "repairs"
-           else explain_block(ln["key"], codex=codex) for ln in plan["lines"]]
+           else explain_block(ln["key"]) for ln in plan["lines"]]
     return "\n\n".join(out) + "\n"
 
 
@@ -2455,8 +2434,7 @@ def status(project, force=(), choose=None, *, codex=False, fast=False):
             i["group"] = "extras"
             continue
         i["question"] = render_question(k, public=public["value"], vault=c["vault"],
-                                        path=i.pop("path", None), n=i.pop("count", None),
-                                        codex=codex)
+                                        path=i.pop("path", None), n=i.pop("count", None))
         i["group"] = i["question"]["group"]
     # The single-question rounds come first, as before. A key forced with --ask is asked
     # directly as today's picker (that is how /soul-init revisit asks) and is never a

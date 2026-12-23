@@ -23,7 +23,7 @@ make, or when the notes say a word's meaning is unknown.
 
 **If you do not have it**, run `sh <root>/tools/py.sh tools/brief.py .` (`<root>` is two levels
 above this skill's base directory) and answer from that. It is not given in a project with nothing
-recorded yet, in a resumed conversation, after a summary, or with `mode: notes`. In a new conversation that is
+recorded yet, in a resumed conversation, or with `mode: notes`. In a new conversation that is
 none of these, say in one line that it did not load by itself: Soul's hooks may not be running
 here, and `/soul-init` finds out why.
 

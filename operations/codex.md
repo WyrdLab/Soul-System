@@ -163,15 +163,14 @@ shared rule that an inherited pointer is a claim to verify.
   Soul System source repo, route system lessons to its existing witness/ideas
   stores, not to an `upstream.md` aimed back at itself (known SOUL-187 gap).
 - **Start page and promises:** the Codex adapter gives the start page (`tools/brief.py`) and the
-  owner's promises (`.soul/promises.md`) once, at session start, and the promises again after
+  owner's promises (`.soul/promises.md`) at session start, and both again after
   a compaction. Claude Code also puts the promises beside every request; Codex does not, so
   re-read the list before a change that moves, removes or replaces something.
-- **Upkeep:** the Codex adapter reports held Mind changes at startup. On a
-  compacted session it reminds the model to re-read an existing `.soul/handoff.md`
+- **Upkeep:** the Codex adapter reports held Mind changes at startup
   unless the project opted out with `upkeep: off`. That is one shared line in
   `.soul/settings.md`: it also runs Claude's upkeep Stop hook, the held-Mind note,
   `soul-distill`'s self-runs and `soul-handoff`, so `init-status.py --codex` asks
-  Claude's upkeep question and only adds the compaction re-read to its choices.
+  Claude's upkeep question.
   Claude's transcript-based
   Stop checks for a stale cursor, background work, cursor length, and Mind
   upkeep remain Claude-only. Use `$soul-system:soul-handoff` unasked after a summary, after a long

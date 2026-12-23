@@ -157,21 +157,18 @@ def main():
     prompt = codex_plan.get("prompt", "")
     check("Codex setup prompt includes the storage question and final approval choices",
           prompt.startswith(codex_plan["text"])
-          and "re-read an existing handoff after compaction" in " ".join(prompt.split())
           and "Only on this machine" in prompt
           and "Nothing is written until you say go" in prompt
           and "- Use default setup" in prompt and "- Not now" in prompt
           and "prompt" not in st["plan"], prompt)
     # The answer is the one `upkeep:` line Claude's upkeep hook, held-Mind notes and
-    # soul-distill read too, so Codex asks Claude's question and only adds compaction.
+    # soul-distill read too, so Codex asks Claude's question.
     up = next(i for i in codex["items"] if i["key"] == "upkeep")["question"]
     up_line = next(ln for ln in codex_plan["lines"] if ln["key"] == "upkeep")["default"]
-    check("Codex asks Claude's upkeep question, adding the compaction re-read",
+    check("Codex asks Claude's upkeep question",
           up["text"] == "Should the Soul keep its notes up to date on its own?"
           and "project notes" in up["options"][0]["description"]
-          and "after compaction" in up["options"][0]["description"]
-          and up_line["text"].startswith("On: refreshed on their own")
-          and "after compaction" in up_line["text"], (up, up_line))
+          and up_line["text"].startswith("On: refreshed on their own"), (up, up_line))
     pc = repo(tmp, "codex-revisit", {".soul/settings.md": "import: leave\nupkeep: off\n"})
     reply = run(env, "revisit", pc, "--codex")
     with open(os.path.join(pc, ".soul", "settings.md"), encoding="utf-8") as file:
@@ -1460,7 +1457,7 @@ def notes_only(tmp, env):
     write(os.path.join(tmp, "config", "soul", "vault"), vault + "\n")
     everything = {"SessionStart vault.py session-start", "SessionStart upkeep.py --start",
                   "SessionStart brief.py session-start",
-                  "SessionStart upkeep.py --compact", "PreToolUse secret-guard.py",
+                  "PreToolUse secret-guard.py",
                   "Stop pre-completion-verify.py", "Stop upkeep.py", "SessionStart codex.py",
                   "PreToolUse codex.py", "armed"}
 

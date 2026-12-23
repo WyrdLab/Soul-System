@@ -469,7 +469,6 @@ class Upkeep(unittest.TestCase):
         os.remove(self.cursor)
         self.add(user(), size(START), user(), size(START + 220000))
         self.assertIsNone(self.run_hook(cwd=inner))
-        self.assertIsNone(self.run_hook("--compact", cwd=inner))
 
     def test_inner_and_lead_minds_are_asked_apart(self):
         # The per-day memory is the lead cursor's, but each Mind is its own folder's:
@@ -487,27 +486,6 @@ class Upkeep(unittest.TestCase):
         self.new_session()
         self.add(user(), size(START), user(), size(START + 5000))
         self.assertIsNone(self.run_hook(cwd=inner))
-
-    def test_compact_in_an_inner_repo_names_the_leads_cursor(self):
-        inner = self.inner_with_lead()
-        ctx = self.run_hook("--compact", cwd=inner)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("re-read {} (contract rule 6)".format(self.cursor), ctx)
-
-    # ------------------------------------------------------------- after a summary
-
-    def test_compact_start_says_refresh_first(self):
-        out = self.run_hook("--compact")
-        ctx = out["hookSpecificOutput"]["additionalContext"]
-        self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
-        self.assertIn("re-read .soul/handoff.md", ctx)
-        self.assertIn("only when the Stop check asks", ctx)
-
-    def test_compact_start_silent_when_off_or_no_cursor(self):
-        self.answer("upkeep:       off          2026-11-12")
-        self.assertIsNone(self.run_hook("--compact"))
-        bare = self.make_project("new", cursor=False)
-        self.write(".soul/witness.md", "# Witness\n", bare)  # Soul's, so only the cursor is missing
-        self.assertIsNone(self.run_hook("--compact", cwd=bare))
 
     # ------------------------------------------------------------- SOUL-243
 

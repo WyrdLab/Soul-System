@@ -202,18 +202,14 @@ def _upkeep_note(cwd, source):
     soul-distill holds for the owner's yes, as Claude Code's `upkeep.py --start` says
     them. A Codex session runs soul-distill too (operations/codex.md), so a held file
     must reach the owner here as well: "a held draft is not a question" (field report,
-    SOUL-243). After a compaction (source "compact"): only a reminder to re-read an
-    existing .soul/handoff.md, unless upkeep is off; the held note already went out at
-    the session's start. Reads no transcript. Never raises: the contract context must
+    SOUL-243). After a compaction: nothing, it already went out at the session's start. Reads no transcript. Never raises: the contract context must
     still go out. Fence: hooks/test_codex.py."""
+    if source == "compact":
+        return ""
     try:
         spec = importlib.util.spec_from_file_location("soul_upkeep", ROOT / "hooks" / "upkeep.py")
         upkeep = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(upkeep)
-        if source == "compact":
-            if (Path(cwd, upkeep.CURSOR).is_file() and upkeep.upkeep_answer(cwd) != "off"):
-                return "Context was compacted. Before other work, re-read .soul/handoff.md."
-            return ""
         note = upkeep.held_note(cwd)
         return f"Tell the owner this line, as it is, in your first reply: {note}" if note else ""
     except Exception:
@@ -222,8 +218,8 @@ def _upkeep_note(cwd, source):
 
 def _carry_note(cwd, source):
     """Where the project stands and the owner's promises, as Claude Code's own hooks give
-    them (tools/brief.py, tools/promises.py). Codex gets the promises at the start only:
-    this adapter has no hook at each request. After a compaction, the promises alone. Never
+    them (tools/brief.py, tools/promises.py). Codex gets the promises at the start and
+    after a compaction: this adapter has no hook at each request. Never
     raises: the contract context must still go out."""
     out, home = [], cwd
     try:
@@ -232,7 +228,8 @@ def _carry_note(cwd, source):
         home = record.home(cwd) or cwd
     except Exception:
         pass
-    for rel, make in (("brief.py", lambda m: "" if source in ("compact", "resume") else m.context(m.gather(home, cwd))),
+    for rel, make in (("brief.py", lambda m: "" if source == "resume" else m.context(
+                          m.gather(home, cwd), "" if source == "compact" else None)),
                       ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
         try:
             spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)

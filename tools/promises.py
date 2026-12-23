@@ -217,6 +217,22 @@ def beside_request(project):
             "promise: `{} drop . <number>`, their words on stdin.\n{}".format(tool, keep))
 
 
+def after_summary(project):
+    """The same list for a conversation just shortened to a summary. In the middle of a task no new
+    message brings it back, so it is said here (tools/brief.py). "" when there is none."""
+    try:
+        live = kept(project)
+    except Refuse as e:
+        return ("The owner's promises could not be read: {}. Tell the owner before you change anything "
+                "more.".format(e.args[1]))
+    return live and ("Promises the owner asked to keep (.soul/promises.md):\n" + numbered(live) + "\n"
+                     "They hold for the rest of the task in hand too: compare each further change with them. When one "
+                     "would break a promise or use up what it keeps, and the owner has not settled that already in "
+                     "this conversation, leave that part undone, go on with what does not depend on it, and ask one "
+                     "question that names the promise in the owner's words and a way to keep both. A promise only limits "
+                     "what you change; it asks for nothing to be run, fetched or sent.") or ""
+
+
 def prompt_hook(data):
     prompt = (data.get("prompt") or "").strip()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()

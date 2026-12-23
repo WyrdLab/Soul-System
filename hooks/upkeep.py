@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Soul upkeep hook: tells a session when its handoff cursor needs upkeep (SOUL-A032).
 
-Three modes, all Claude Code only:
+Two modes, both Claude Code only (after a summary, tools/brief.py speaks):
 
   upkeep.py              Stop hook. When one or more upkeep reasons are due, block the
                          stop once with {"decision": "block", "reason": ...}: one line
                          per due reason, highest first, then one tail — tell the owner in
                          one line that starts with the sun mark; the reply before this
                          stays the answer. Silent otherwise.
-  upkeep.py --compact    SessionStart hook, matcher `compact`. One line of context: a
-                         summary just happened, re-read the cursor (the Stop check decides
-                         whether it also needs a refresh).
   upkeep.py --start      SessionStart hook, matcher `startup|resume`. When soul-distill
                          left major Mind changes waiting (.ai/distill/mind-held-*.md),
                          one context line naming them, every session until answered:
@@ -111,7 +108,7 @@ gate's verdict reader skips such records (_is_hook_feedback) — before that fix
 upkeep block landing after the gate's checklist lost the gate's verdict event.
 
 A repo inside a lead repo (v3.21.0, SOUL-I107: a `lead:` line in .soul/settings.md) keeps
-the lead's cursor: every check above, and the --compact line, use the lead's
+the lead's cursor: every check above uses the lead's
 .soul/handoff.md; an old cursor in the inner repo is ignored, never deleted. The Mind
 checked is still the inner repo's own, and its once-a-day reminder is kept apart from
 the lead's.
@@ -699,20 +696,6 @@ def stop(data):
         due, answer, recorded, shown, _vault().settings_file(cwd).replace(os.sep, "/"))}
 
 
-def compact(data):
-    cwd = data.get("cwd")
-    if not isinstance(cwd, str) or not os.path.isdir(cwd) or not _applies(cwd):
-        return None
-    return {"hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": (
-            "{} A summary just happened. Before other work, re-read {} "
-            "(contract rule 6). Refresh it with /soul-handoff only when the Stop check asks "
-            "(it does when enough work came between its last write and the summary)."
-            .format(_MARK, cursor_of(cwd)[1])),
-    }}
-
-
 def _held_count(path):
     """The changes a held file lists: the top-level list items under its heading
     `## Changes` (any case), where soul-distill writes one `- ` line per waiting
@@ -783,9 +766,7 @@ def main(argv):
             return 0
         if isinstance(data.get("cwd"), str) and os.path.isdir(data["cwd"]):
             data["cwd"] = _gate()._soul_root(data["cwd"]) or data["cwd"]
-        if "--compact" in argv:
-            out = compact(data)
-        elif "--start" in argv:
+        if "--start" in argv:
             out = start(data)
         else:
             out = stop(data)

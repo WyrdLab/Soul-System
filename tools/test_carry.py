@@ -355,12 +355,37 @@ class Brief(Case):
         self.assertIn("next: plant the tree", self.start()["systemMessage"])
         self.assertNotIn("FOCUS", self.start()["systemMessage"])
 
-    def test_silent_on_resume_summary_and_elsewhere(self):
+    def test_silent_on_resume_and_elsewhere(self):
         self.assertIsNone(self.start("resume"))
-        self.assertIsNone(self.start("compact"))
         self.assertIsNotNone(self.start("clear"))
         with tempfile.TemporaryDirectory() as other:
             self.assertIsNone(self.hook("brief.py", "session-start", source="startup", cwd=other))
+
+    def test_after_a_summary_the_page_and_the_promises_come_again(self):
+        """In the middle of a task no new request brings the promises back."""
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20 10:00\n\nNOW: The stream is in.\n\nNEXT: build the bridge\n\nNEW ENTRIES: T-001\n")
+        run("promises.py", "add", self.d, stdin=TREE)
+        out = self.start("compact")
+        text = out["hookSpecificOutput"]["additionalContext"]
+        for want in ("A summary just replaced", "written 2026-12-20 10:00", "The stream is in.", "T-001 [Open]", "1. ", TREE.strip().strip('"')):
+            self.assertIn(want, text)
+        for start_only in ("in two or three lines", "say no to any entry"):
+            self.assertNotIn(start_only, text)
+            self.assertIn(start_only, self.text())
+        self.assertNotIn("Picked up", out["systemMessage"])
+        self.put(".soul/settings.md", "upkeep: off\n")
+        self.assertIsNotNone(self.start("compact"))
+        self.put(".soul/settings.md", "mode: notes\n")
+        self.assertIsNone(self.start("compact"))
+
+    def test_after_a_summary_long_promises_push_out_the_handoff_not_the_reverse(self):
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\n" + "NOW: " + ("word " * 20 + "\n") * 400 + "NEXT: " + "step " * 200)
+        self.put(".soul/witness.md", "".join(entry(i, "long " * 400) for i in range(1, 60)))
+        self.put(".soul/promises.md", "".join("- promise {} {}\n".format(i, "keep " * 38) for i in range(20)))
+        text = self.start("compact")["hookSpecificOutput"]["additionalContext"]
+        self.assertLessEqual(len(text), 9500)
+        self.assertIn("promise 18 ", text)
+        self.assertIn("read the rest of .soul/handoff.md)", text)
 
     def test_missing_files_and_later_commits(self):
         git = lambda *a: subprocess.run(["git", "-C", self.d, "-c", "user.name=t", "-c", "user.email=t@example.invalid",

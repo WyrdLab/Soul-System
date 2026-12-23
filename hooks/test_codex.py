@@ -72,7 +72,7 @@ class CodexEvents(unittest.TestCase):
         self.assertIn("NOW: half built.", text)
         self.assertIn("1. keep the middle clear", text)
         text = json.loads(self.event("SessionStart", source="compact")[1])["hookSpecificOutput"]["additionalContext"]
-        self.assertNotIn("half built", text)
+        self.assertIn("NOW: half built.", text)
         self.assertIn("1. keep the middle clear", text)
 
     def test_a_session_in_a_subfolder_belongs_to_the_project(self):
@@ -102,24 +102,8 @@ class CodexEvents(unittest.TestCase):
         context = json.loads(self.event("SessionStart")[1])["hookSpecificOutput"]["additionalContext"]
         self.assertNotIn("Mind change", context)
 
-    def test_compaction_reminds_only_when_cursor_exists_and_upkeep_is_enabled(self):
-        def context():
-            payload = json.loads(self.event("SessionStart", source="compact")[1])
-            return payload["hookSpecificOutput"]["additionalContext"]
-
-        with patch.object(adapter, "_guard_session_note") as guard:
-            self.assertNotIn("Context was compacted.", context())
-            cursor = self.project / ".soul" / "handoff.md"
-            cursor.parent.mkdir()
-            cursor.write_text("Keep the next step here.\n")
-            self.assertIn("Before other work, re-read .soul/handoff.md.", context())
-            (cursor.parent / "settings.md").write_text("upkeep: off\n")
-            self.assertNotIn("Context was compacted.", context())
-            self.assertEqual(cursor.read_text(), "Keep the next step here.\n")
-            guard.assert_not_called()
-
     def test_compaction_does_not_repeat_held_mind_note(self):
-        # The held note goes out at startup; a compaction carries only the re-read.
+        # The held note goes out at startup; a compaction carries the start page only.
         held = self.project / ".ai" / "distill" / "mind-held-2026-11-17.md"
         held.parent.mkdir(parents=True)
         held.write_text("## Changes\n- cut item 4\n")
@@ -127,7 +111,7 @@ class CodexEvents(unittest.TestCase):
         (self.project / ".soul" / "handoff.md").write_text("Next step.\n")
         payload = json.loads(self.event("SessionStart", source="compact")[1])
         context = payload["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("Context was compacted. Before other work, re-read .soul/handoff.md.", context)
+        self.assertIn("Next step.", context)
         self.assertNotIn("Mind change", context)
 
     def test_ordinary_soul_word_does_not_scope(self):

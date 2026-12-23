@@ -34,7 +34,7 @@ SOUL-202).
 first — when the cursor is stale: about 200,000 tokens of new conversation since it
 was last written, or a summary (compaction) since. Soul's hooks notice: a Stop hook
 (`hooks/upkeep.py`) blocks the stop once and asks for the refresh, and after a
-summary the session-start line says to re-read the cursor. The same Stop check, in
+summary the start page comes again, the cursor and the promises in it. The same Stop check, in
 one block with the refresh when both are due, also asks: to set the cursor's `RUNNING`
 field (step 2) when background work (an agent, a background shell) was started since
 the cursor was last written and is still running — the work that dies with the
