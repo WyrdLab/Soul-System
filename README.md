@@ -1,6 +1,6 @@
 # Soul
 
-**A notebook that your AI keeps for you.** For work with Claude Code that takes more than one session.
+**A notebook that your AI keeps for you, and checks before it does what you ask.** For work with Claude Code that takes more than one session.
 
 A new chat with an AI sees your files. It does not see what you said last week: what you decided and why, what must not change, where
 you stopped. Claude Code keeps a few notes of its own, but it chooses what, and in [our test](#is-it-worth-it-for-you) it broke earlier wishes
@@ -65,15 +65,18 @@ Soul is a plugin: one page of working rules, and small scripts that Claude Code 
 - **A promise** is what you say must always, never or no longer happen. You see each one when it is added, and you can overrule or delete it.
 - **In a project that is already under way** the notebook starts empty. Tell it once what must stay true, or ask it to look through your existing notes for that.
 - **Several people:** keep the notebook in the project's git and it is shared like any other file. We have not tested that with a team.
-- **When the AI commits**, a check looks for passwords (it needs [gitleaks](https://github.com/gitleaks/gitleaks)) and for names you listed as
-  private. It is on by default; `/soul-init revisit guard` turns it off.
-- **When the AI says "done"**, a reminder asks what was really checked. It misses some, and it does not test the work itself.
-- **To look for yourself**, open `.ai/soul-home.html`: what waits for you, what is next, your promises and the story so far.
+
+The same idea for code: "prices always include tax", "never store card numbers", "keep the old API until March".
 
 You need no commands beyond `/soul-init`. When you want more, there are [fifteen others](docs/commands.md), such as `/soul-next` (what to do next) and
 `/soul-discuss` (test an idea before building it).
 
-The same idea for code: "prices always include tax", "never store card numbers", "keep the old API until March".
+**Smaller things it also does**
+
+- **When the AI commits**, a check looks for passwords (it needs [gitleaks](https://github.com/gitleaks/gitleaks)) and for names you listed as
+  private. It is on by default; `/soul-init revisit guard` turns it off.
+- **When the AI says "done"**, a reminder asks what was really checked. It misses some, and it does not test the work itself.
+- **To look for yourself**, open `.ai/soul-home.html`: what waits for you, what is next, your promises and the story so far.
 
 ## Is it worth it for you?
 
