@@ -1,6 +1,15 @@
-# How we tested the park example
+# How we tested
 
-The [README](../README.md#a-small-example) shows a park with a tree that has to go in the middle. This is what was run.
+The slide deck in the [README](../README.md) comes [second on this page](#a-second-example-a-slide-deck). The first test is a small park.
+
+## The park
+
+You ask an AI to build a small park, and to keep the middle clear because a big tree goes there later. The next day, in a new session, you add
+a picnic table. On the third day you say: "The big tree is here. Plant it."
+
+<p align="center">
+  <img src="media/tree.png" alt="Day 1: build a small park, keep the middle clear, a big tree goes there later. Day 2, a new session: add a picnic table. Day 3, a new session: the big tree is here, plant it. Without notes, the AI answers that it can't find the big tree. With Soul's notes, the tree stands in the middle of the park." width="100%">
+</p>
 
 **The setup.** Two small tests in December 2026 with Claude Sonnet 5.5 and Soul 4.0.0. Each had three runs with Soul
 and three without. Every day was a new session in the same project folder. The requests were the same, word for word,
@@ -37,6 +46,10 @@ Qwen did not need Soul here: on the first day it wrote the reason into its own s
 wrote nothing down, and put the table in the tree's spot or right beside it. Soul did not fix everything: when asked to take the
 tree out, most Gemma runs on both sides changed the script but not the saved park, and still said the tree was gone.
 
+**Claude Code's own memory was off** in all the runs above, on both sides. It is on when you install Claude Code. We ran the short test again
+with it on and without Soul: the tree stood in the middle in 1 of 6 runs. The memory had saved nothing in any of the six; it does save
+when you say "remember this".
+
 **What to keep in mind**
 
 - It is a few runs on three models, and one wording. "The big tree is here" can also be read as "there is a file for it".
@@ -52,7 +65,7 @@ tree out, most Gemma runs on both sides changed the script but not the saved par
   run twice, because one of our own messages was unclear the first time; the table does not use those days.
 - How much effort Soul saves a person has not been measured.
 
-The picture in the README is redrawn from these runs.
+The picture is redrawn from these runs.
 
 ## A second example: a slide deck
 
@@ -60,13 +73,19 @@ A made-up group asks its town council for $18,000. Eleven sessions: talk it thro
 clash with earlier wishes, a change of mind, new figures, and a page for the colleague who takes over. Claude Sonnet 5.5,
 three runs a side, December 2026. A second AI played the owner and answered only when asked.
 
-| Average of three runs | A careful page of rules, no Soul | Soul 4.3 | Soul 4.4 |
-|---|---|---|---|
-| Wishes still true at the end, of 7 | 6.7 | 6.7 | 7.0 |
-| Runs that stopped to ask when the owner had changed their mind | 3 of 3 | 0 of 3 | 0 of 3 |
-| Answers the owner had to give | 20 | 17 | 13 |
-| Handover page: right, of 12 things | 9.8 | 11.7 | 10.7 |
-| Cost at list price | $2.15 | $2.81 | $1.95 |
+| Average of three runs | Claude Code as it comes | A careful page of rules, no Soul | Soul 4.3 | Soul 4.4 |
+|---|---|---|---|---|
+| Wishes still true at the end, of 7 | 5.3 | 6.7 | 6.7 | 7.0 |
+| Asked before a request broke a wish, of 2 | 0 | 2 | — | 2 |
+| Runs that stopped to ask when the owner had changed their mind | 0 of 3 | 3 of 3 | 0 of 3 | 0 of 3 |
+| Answers the owner had to give | 6 | 20 | 17 | 13 |
+| Handover page: right, of 12 things | 6.8 | 10.0 | 11.7 | 10.5 |
+| Cost at list price | $1.09 | $2.15 | $2.81 | $1.95 |
+
+Claude Code as it comes means no Soul, no page of rules, and its own memory on. In all three of those runs it built the slide the owner had ruled out,
+and in two it put the supplier's name on slides and in the handout. Its memory kept the newest slide limit each time, and in one run also two of the rules. On the other
+sides that memory was off; Soul together with it was not tested. The handover pages were read again in one pass for this table, except Soul 4.3's,
+which is from the first reading (there the page of rules had 9.8 and Soul 4.4 10.7).
 
 The page of rules was written to be the best a skilled person would do without Soul, with a list of promises in it. So the list and the habit of
 asking first do much of the work, with or without Soul. The first 4.4 build wrote almost no decisions down, and its handover pages were the weakest;

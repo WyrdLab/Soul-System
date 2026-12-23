@@ -5,7 +5,7 @@ plus a notebook your project keeps. This page is the whole lifecycle; every link
 goes deeper.
 
 <p align="center">
-  <img src="media/session-loop.svg" alt="The session loop: /soul-resume, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (witness, ideas, plan); your other tools and skills plug into the work." width="70%">
+  <img src="media/session-loop.svg" alt="The session loop: the start page tells the AI where you stopped, /soul-next, the work (capture, discuss, grill, build), /soul-handoff, and back; the work and the handoff write to the record (decisions, promises, ideas, plan); your other tools and skills plug into the work." width="70%">
 </p>
 
 A session's loop. Other tools and skills you use plug into the work.
