@@ -1,6 +1,6 @@
 # How we tested
 
-The slide deck in the [README](../README.md) comes [second on this page](#a-second-example-a-slide-deck). The first test is a small park.
+Two tests: the small park from the [README](../README.md), and [a slide deck](#a-second-example-a-slide-deck).
 
 ## The park
 
@@ -72,6 +72,10 @@ The picture is redrawn from these runs.
 A made-up group asks its town council for $18,000. Eleven sessions: talk it through, decide, build the slides, two requests that
 clash with earlier wishes, a change of mind, new figures, and a page for the colleague who takes over. Claude Sonnet 5.5,
 three runs a side, December 2026. A second AI played the owner and answered only when asked.
+
+<p align="center">
+  <img src="media/how.png" alt="Session 2: you say waste gets one line in the whole deck. Soul's notebook keeps it as a promise. Session 6, a new chat: you ask for a whole slide on waste, and the AI first tells you that this breaks what you asked, and offers another way." width="100%">
+</p>
 
 | Average of three runs | Claude Code as it comes | A careful page of rules, no Soul | Soul 4.3 | Soul 4.4 |
 |---|---|---|---|---|

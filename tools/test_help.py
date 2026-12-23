@@ -3,7 +3,7 @@
 FENCE: `/soul-help` used to build its list by reading the plugin's folder at run time. In a
 user's own project Claude Code asks before reading there; refused, it listed 8 of the 15
 commands (measured 2026-12-14, the installed 3.24.0 and this branch). The list is now written
-into the skill, and this test is what keeps it, and the tables in docs/commands.md, complete.
+into the skill, and this test is what keeps it, and the tables in docs/commands.md and README.md, complete.
 
 Run: python3 tools/test_help.py  (exit 0 = PASS)
 """
@@ -14,7 +14,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROW = {"skills/soul-help/SKILL.md": r"^- `/(soul-[a-z]+)` \S",
-       "docs/commands.md": r"^\| `/(soul-[a-z]+)` \| \S"}
+       "docs/commands.md": r"^\| `/(soul-[a-z]+)` \| \S",
+       "README.md": r"^\| `/(soul-[a-z]+)` \| \S"}
 
 
 def listed(name):
