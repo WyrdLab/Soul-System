@@ -204,6 +204,13 @@ class Save(unittest.TestCase):
         r = self.run_tool("save", p, "record=moon")
         self.assertEqual((r.returncode, "nothing saved" in r.stderr), (2, True))
 
+    def test_windows_line_endings_are_noticed(self):
+        p = self.project("eol", set_up=True)
+        with open(os.path.join(p, "README.md"), "wb") as f:
+            f.write(b"x\r\n")
+        self.assertIn("still have Windows line endings", self.run_tool("list", p).stdout)
+        self.assertEqual(json.loads(self.run_tool("save", p).stdout)["go"], "go line-endings=yes")
+
     def test_nothing_on_no_or_nonsense(self):
         p = self.project("no", set_up=True)
         before = self.answers(p)

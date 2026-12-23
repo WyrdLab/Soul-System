@@ -3,8 +3,8 @@
 
 /soul-init is run by a model, and each run used to re-ask every question, worded
 its own way, because nothing kept the answers. This tool gives every run the same
-list, with fixed question wording (QUESTIONS below; the skill shows it word for
-word), and keeps the owner's answers in `.soul/settings.md`, one dated line per key:
+list (its words are in setup_list.py), and keeps the owner's answers in
+`.soul/settings.md`, one dated line per key:
 
     record:        git          2026-10-23
 
@@ -13,23 +13,17 @@ worked out from the real state of this machine: `hand-hooks: yes` recorded on on
 machine still reads `repair` on a new one where the hooks are missing, and
 `record: local` reads `repair` while the record is tracked.
 
-Since v3.13.0 (SOUL-I092) the decisions never answered are not asked as rounds of
-questions: `status` lays them out as one PLAN, each line saying what the thing is and
-what the default setup does, plus the wording of one dialog to confirm it — so the
-owner sees the whole setup, and where it ends, before anything is written.
-
-  status <project> [--json] [--ask KEY ...] [--choose KEY=VALUE ...]
-                                     gather and report; never writes. --ask puts that
-                                     key's question back this run, even when the answer
-                                     is inferred or recorded (/soul-init revisit), as a
-                                     picker in `rounds`, not a plan line. --choose shows
-                                     the plan with that value in place of the default
-                                     (how "Modify setup" is shown before anything is
-                                     recorded)
-                                     In a project already set up, --json's `settings` is a
-                                     table of every setting, its value now and its choices
-  explain <project>                  one short paragraph per line of the plan (per setting,
-                                     in a project already set up)
+  list <project> [--markdown|--json] every setting, what is picked now, the other choices
+                                     (`settings` is the same command); never writes
+  reply <project> <words...>         the owner's short answer to the list ("6a 9b", "ok",
+                                     "? 9", "no"): saves what is only an answer, and prints
+                                     what is left for the AI
+  save <project> [KEY=VALUE ...]     the same for the panel's Save; prints JSON
+  status <project> [--json] [--ask SETTING ...]
+                                     for the AI: what to repair and what to ask; never
+                                     writes. --ask puts that setting's question back this
+                                     run (/soul-init revisit)
+  explain <project> [setting ...]    one short paragraph per setting
   doc [--check]                      print docs/setup-choices.md (the same texts);
                                      --check exits 1 when the committed page differs
   record <project> <key> <value...>  write or replace that key's line, dated today;
@@ -54,27 +48,23 @@ owner sees the whole setup, and where it ends, before anything is written.
 Exit 0 ok, 1 doc --check found a difference, 2 usage or error. Set SOUL_INIT_NO_GH=1
 to skip the `gh` visibility lookup (the tests do, so they never reach the network).
 
-Values the skill records, per key (the option `value` fields in QUESTIONS):
+Values recorded, per key:
   import add|leave (never asked since 4.0.0: `leave` keeps Soul's rules out of the
   project, `add` is an older run's answer and changes nothing) · vault-link link (recorded after linking; "Not now" is not
   recorded) · sidecar move|keep (move recorded after linking) · record git|local|vault ·
   public yes|no (still read, never asked) · names none|listed · hand-hooks yes|no ·
   history-scan `clean <sha12>`|`findings <sha12>`|`triaged <sha12>`|declined ·
   stage prototype|pre-release|released|not-now · line-endings yes|no ·
-  existing-store use|no · upkeep on|off · guard on|off · plan off|<path or link> ·
+  existing-store use|no · upkeep on|off · upkeep-step <tokens, 50000 or more> · guard on|off · plan off|<path or link> ·
   lead off|<path to the lead repo>.  `layout` keeps its own list (.soul/layout.json); `mind` and
-  `settings` have no answer, only a repair. An extras question with one member is yes|no; the skill
-  records the member's own value (history-scan: `declined` for no). `plan` is never
-  asked here: /soul-handoff records it (or the owner, by hand), and status shows it once
-  set, as the "plan.md setting" (never the setup plan), with `missing` true when the
+  `settings` have no answer, only a repair. `plan` is on the
+  list, and /soul-handoff records it too; `plan ask` takes the line out. Status shows it once
+  set, as the "plan.md setting", with `missing` true when the
   value is a path (no `://`) that is not there. Bare `revisit` keeps it (v3.19.0, PL22):
   forgetting it would re-arm the handoff's plan offer unseen. `lead` (v3.21.0,
-  SOUL-I107) is not asked here either: /soul-init's skill asks it once, in a repo
-  inside another Soul project, and status shows it once set, as the "lead repo", with
-  `missing` true when the path is not there. A bare `revisit` forgets it, like any
-  /soul-init answer. `guard` (the secret guard, on unless the answer is `off`) is never a
-  line of the plan: only `revisit guard` asks it (--ask). A bare `revisit` keeps it, as
-  nothing would ask it again and a guard the owner turned off would be on again unseen.
+  SOUL-I107) is asked once, in a repo inside another Soul project, and has `missing` true
+  when the path is not there. A bare `revisit` forgets it, like any /soul-init answer, but
+  keeps `guard`: a check the owner turned off would be on again unseen.
   `mode notes` is written by keep-notes alone, and only end-notes or `revisit mode` takes it
   out: while it stands every hook is silent (tools/vault.py notes_only).
 """
@@ -90,6 +80,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
@@ -119,7 +110,7 @@ NOT_ASKED = {"plan": "the plan.md setting is /soul-handoff's, not a /soul-init a
              "guard": "an answer nobody asks again would switch the check of the AI's commits back on",
              "mode": "this project only keeps notes; /soul-init sets up the rest"}
 # The status screen's name for a key, where the key alone misleads: `plan` sat on the
-# same screen as "The plan", the setup plan (v3.19.0, PL23). JSON keys never change.
+# same screen as the setup plan of the time (v3.19.0, PL23). JSON keys never change.
 # `import` is Soul's rules copy since 4.0.0 (docs/adr/0002-rules-copy.md); the key keeps
 # the name recorded answers use.
 LABELS = {"mode": "notes", "settings": "settings file", "import": "rules",
@@ -928,7 +919,7 @@ def check_hand_hooks(c):
             foreign.append("{} is held by {}, so hand {} are not checked at that step.".format(
                 h, who, "pushes" if h == "pre-push" else "commits"))
     held = (" " + " ".join(foreign)) if foreign else ""
-    c["soul_hooks"] = soul  # for the settings table: what is installed, whatever the answer
+    c["soul_hooks"] = soul  # for the list: what is installed, whatever the answer
     if os.name == "nt" and not soul:
         # The hook runs `python3`, the Store placeholder there; checked before a recorded yes,
         # which a record cloned from Linux can carry (review, 2026-12-14).
@@ -1617,7 +1608,9 @@ def _state(c, key, item):
     if not asked and not repair:
         return None, "", item["detail"]
     n = (c.get("eol") or {}).get("files")
-    if c["fresh"] and n is None:
+    if repair:
+        return "yes", "Some files here still have Windows line endings; Soul rewrites them when you save.", ""
+    if c["fresh"] and not n:
         return "yes", "", ""
     return "yes", "Set up when you save{}.".format(
         "" if n is None else ", as one commit ({} file{} change{})".format(
@@ -1973,22 +1966,37 @@ def doc(check):
 
 # ---------------------------------------------------------------- status
 
-def _fast_line_endings(c):
-    """The rule file alone, not every file: the full check took 19.5 s of a 21 s status on a large
-    repo on /mnt/d (2026-12-18), too slow for a list somebody waits for."""
-    tops = [t for t in (c["top"] if c["git"] else None, _vault_top(c)) if t]
+EOL_WAIT = 1  # second: the panel and the list wait for it
+
+
+def _quick_line_endings(c):
+    """The line endings for a list somebody waits for: the full check where it answers in time, else
+    the rule file alone. The full one reads every file: 19.5 s of a 21 s status on a large repo on
+    /mnt/d (2026-12-18)."""
+    got = []
+
+    def full():
+        with contextlib.suppress(Exception):
+            got.append((check_line_endings(c),))
+    t = threading.Thread(target=full, daemon=True)
+    t.start()
+    t.join(EOL_WAIT)
+    if got:
+        return got[0][0]
+    c["eol"] = None
+    tops = [x for x in (c["top"] if c["git"] else None, _vault_top(c)) if x]
     if not tops:
         return None
     rec = c["answers"].get("line-endings")
     if rec and rec[0] == "no":
         return _recorded("line-endings", rec, detail="You chose not to add the rule.")
-    if all(eol.rule_in_effect(t) for t in tops):
+    if all(eol.rule_in_effect(x) for x in tops):
         return _item("line-endings", "none", "ok", None, "inferred", "The rule is in place.")
     return _item("line-endings", "ask", detail="The rule is missing.")
 
 
 def status(project, force=(), *, codex=False, fast=False):
-    """`fast`: the line endings by their rule file alone (see _fast_line_endings)."""
+    """`fast`: for a list somebody waits for (see _quick_line_endings)."""
     c = gather(project)
     c["codex"] = codex
     vault_item = check_vault_link(c)
@@ -2001,7 +2009,7 @@ def status(project, force=(), *, codex=False, fast=False):
         "names": check_names(c), "hand-hooks": check_hand_hooks(c),
         "history-scan": check_history_scan(c), "stage": check_stage(c, codex=codex),
         "layout": check_layout(c),
-        "line-endings": _fast_line_endings(c) if fast else check_line_endings(c),
+        "line-endings": _quick_line_endings(c) if fast else check_line_endings(c),
         "mind": None if codex else check_mind(c), "existing-store": check_existing_store(c),
         "upkeep": check_upkeep(c), "upkeep-step": check_step(c), "guard": check_guard(c),
         "plan": check_plan(c), "lead": check_lead(c),
