@@ -37,8 +37,8 @@ not yours to do.
    ```
 
    **A next step the owner named is agreed**, also with "not now" or "next time": that means not in this
-   session. It goes in `NEXT`, in their words, never only among the ideas, and never as "waits for your go".
-   Another session may be at work here too: its line in `NEXT` stays until that step is done.
+   session. It goes in `NEXT`, in their words, after the name of the piece of work it belongs to; never only
+   among the ideas, and never as "waits for your go". Another session may be at work here too: its line in `NEXT` stays until that step is done.
    Words typed after `/soul-handoff` say what the next session is for: put that first in `NEXT`, quoted.
    A design still open goes in `NOW`: what is settled, what may still vary. Only `NOW` is required. Every part but `NOW` and `NEXT` carries over when left out. A part you
    write replaces the whole old one, so include every line that still holds, and write `none`

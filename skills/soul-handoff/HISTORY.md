@@ -68,3 +68,4 @@ folder, since `CLAUDE.md` no longer names the plugin's path.
 **Amended:** 2026-12-14 (for 4.0.0) — `mode: notes` (the project only keeps notes) counts as `upkeep: off`.
 **Amended:** 2026-12-14 — the debrief pointer names the newest page in `.soul/debriefs/`; the old index is gone.
 **Amended:** 2026-12-22 (4.4.0) — `SKILL.md` keeps the steps and `details.md` the full earlier text; `tools/save.py` writes the file. On purpose: no `[read]`/`[inherited]` marks and no `PLAN:` line.
+**Amended:** 2026-12-23 (4.5.0) — `NEXT` holds a line for each piece of work, and a next step the owner named is agreed, "not now" or not: filed as an idea waiting for a go, the next session asked what had been agreed (SOUL-329). A save keeps the next step another open session saved (SOUL-324).
