@@ -177,6 +177,7 @@ def overdue(text):
 
 def build(project, notes, old, repo):
     notes, kept, gone = merge(notes, old)
+    beside(notes, old)
     lines = ["# Handoff \u2014 " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), ""]
     for k in FIELDS:
         if notes.get(k):
@@ -312,6 +313,16 @@ def keep_replaced(keeper, old):
     for n in sorted(n for n in os.listdir(folder) if re.fullmatch(r"\d{8}-\d{6}-\d{6}\.md", n))[:-KEEP]:
         os.remove(os.path.join(folder, n))
     return os.path.join(folder, name)
+
+
+def beside(notes, old):
+    """Another session saved here after this one began: its place is not this one's to replace, so its
+    NOW and NEXT go on as a line of OWED (SOUL-324, Q146). Where no start is known: as before."""
+    began, when = record.began(), record.written(old)
+    if not began or not when or len(when) < 16 or when < began or record.same_session(old) or not record.saved_by(old):
+        return
+    said = " ".join("{}: {}".format(k, re.sub(r"\s+", " ", record.part(old, k))) for k in ("NOW", "NEXT") if record.part(old, k))
+    notes["OWED"] = "{}\n- Another session, saved {}: {}".format(notes.get("OWED", ""), when, said).strip()
 
 
 def save(project, text):

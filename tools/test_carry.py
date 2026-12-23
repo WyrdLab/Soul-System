@@ -1333,5 +1333,34 @@ class Options(Case):
             self.assertIn("Nothing is recorded yet", self.options(d))
 
 
+class SideBySide(Case):
+    """Several sessions in one folder (SOUL-324, Q146)."""
+
+    def began(self, sid, minutes):
+        when = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minutes)
+        self.put("cfg/projects/p/{}.jsonl".format(sid), json.dumps({"type": "mode"}) + "\n" + json.dumps(
+            {"timestamp": when.strftime("%Y-%m-%dT%H:%M:%S.000Z")}) + "\n")
+        return {"CLAUDE_CODE_SESSION_ID": sid, "CLAUDE_CONFIG_DIR": os.path.join(self.d, "cfg")}
+
+    def save(self, text, env):
+        r = run("save.py", self.d, stdin=text, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(self.d, ".soul", "handoff.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_a_save_keeps_what_a_session_beside_it_saved(self):
+        hall, side, next_day = self.began("aaaaaaaa-1", -60), self.began("bbbbbbbb-1", -30), self.began("cccccccc-1", 2)
+        self.save("NOW: painting the hall.\nNEXT: the second coat.", hall)
+        got = self.save("NOW: a side question answered.\nNEXT: nothing owed\nOWED:\n- the lamp", side)
+        self.assertRegex(got, r"OWED:\n- the lamp\n- Another session, saved [^\n]*painting the hall[^\n]*the second coat")
+        self.assertEqual(got, self.save("NOW: a side question answered.\nNEXT: nothing owed", side))  # not twice
+        got = self.save("NOW: the hall is done.\nNEXT: the stairs.\nOWED: none", next_day)  # it began after, and picked all up
+        self.assertNotIn("Another session", got)
+
+    def test_where_the_start_is_not_known_nothing_changes(self):
+        self.save("NOW: one.", {"CLAUDE_CODE_SESSION_ID": "aaaaaaaa-1"})
+        self.assertNotIn("Another session", self.save("NOW: two.", {"CLAUDE_CODE_SESSION_ID": "../../x"}))
+
+
 if __name__ == "__main__":
     unittest.main()

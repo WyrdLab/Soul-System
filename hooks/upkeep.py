@@ -643,7 +643,10 @@ def stop(data):
         body = None
     if body is not None:
         digest = hashlib.sha256(body).hexdigest()
-        if st["hash"] is not None and digest != st["hash"]:
+        by = re.search(rb"(?m)^RECORD UP TO.*, session (\w+)\s*$", body)
+        mine = re.sub(r"\W", "", str(data.get("session_id") or ""))[:8].encode()
+        # another session's save says nothing about this one's work (SOUL-324)
+        if st["hash"] is not None and digest != st["hash"] and not (by and mine and by[1] != mine):
             st["written"] = end_line
         st["hash"] = digest
     write_point = max([n for k, n, _ in events if k == "write"] + [st["written"]])
