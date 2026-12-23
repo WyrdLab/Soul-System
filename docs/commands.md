@@ -4,7 +4,7 @@ You can use Soul without typing any of these but `/soul-init`. These five are en
 
 | Command | When |
 |---|---|
-| `/soul-init` | Once per project; again any time to see the settings, or to repair |
+| `/soul-init` | Once per project; again any time to see or change every setting on one screen, or to repair |
 | `/soul-resume` | Where were we? (a new session already knows; this asks it to tell you) |
 | `/soul-handoff` | Ending a session: leave the next one a note |
 | `/soul-capture` | Keep an idea, or a record of what happened |

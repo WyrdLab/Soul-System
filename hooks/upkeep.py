@@ -28,7 +28,7 @@ backstop "with state triggers" in front of it; the field report and SOUL-I095 na
      arrives while the session is busy is recorded only as the attachment), or at a
      TaskStop result for it. Once per cursor write.
   2. stale — the working context grew by GROWTH_TOKENS or more, or a summary came after
-     at least SUMMARY_GAP tokens of work, since the cursor was last written (below).
+     at least half that many tokens of work, since the cursor was last written (below).
   3. length — the cursor is over CURSOR_MAX_LINES lines. In-place edits keep a cursor
      fresh but never prune it (147 lines became 208 in the field report). At most once
      per calendar day per project.
@@ -43,14 +43,15 @@ backstop "with state triggers" in front of it; the field report and SOUL-I095 na
      owner's yes to Q44). At most once per calendar day per project, either form.
 
 Stale, in detail:
-  - the working context grew by GROWTH_TOKENS or more. The size is read from the
+  - the working context grew by the step or more: GROWTH_TOKENS, or the project's own
+    `upkeep-step:` (step_of). The size is read from the
     transcript's main-thread assistant records, message.usage: input_tokens +
     cache_creation_input_tokens + cache_read_input_tokens. Subagent (isSidechain)
     records are skipped (mind item 7). The owner chose a size step over a commit count:
     "some agents/processes commit a lot and others not so much" (SOUL-I089, open
     question 2 of A032). Records with no usage, or a zero total, are skipped.
   - a summary (compaction): a {"type": "system", "subtype": "compact_boundary"} record,
-    when at least SUMMARY_GAP tokens of work came between the cursor write and the
+    when at least half the step (never under 50,000) came between the cursor write and the
     summary. A summary minutes after a fresh refresh asked for a second one with almost
     nothing new (an adopting project's upstream note, 2026-11-16); the owner set the
     gap: half the refresh step or 50,000 tokens, whichever is higher.
@@ -141,7 +142,6 @@ import time
 # counts reading as much as doing ("it halves the interruptions of a reading-heavy
 # session").
 GROWTH_TOKENS = 200000
-SUMMARY_GAP = max(GROWTH_TOKENS // 2, 50000)  # see the docstring: a summary soon after a write
 # The cursor size the handoff skill's own check names ("about 150"); the field report's
 # cursor grew from 147 to 208 by in-place edits (SOUL-243).
 CURSOR_MAX_LINES = 150
@@ -363,7 +363,14 @@ def read_transcript(path, cwd, cursor_real):
     return events, n
 
 
-def staleness(events, since_line=-1):
+def step_of(cwd):
+    """The project's own step: `upkeep-step: <tokens>` in .soul/settings.md (Q112), never under
+    50,000; anything that is no number is the usual one, as tools/init-status.py says it."""
+    value = upkeep_answer(cwd, "upkeep-step") or ""
+    return max(int(value), 50000) if value.isdigit() else GROWTH_TOKENS
+
+
+def staleness(events, since_line=-1, step=GROWTH_TOKENS):
     """(reason, tokens, last_line) or (None, ...) for events after the last cursor write.
 
     since_line: a line this hook already blocked at, or where it saw the cursor's
@@ -386,7 +393,7 @@ def staleness(events, since_line=-1):
     for kind, _, tok in after:
         if kind == "compact":
             grown = done + (max(latest - seg, 0) if seg is not None else 0)
-            if grown >= SUMMARY_GAP:
+            if grown >= max(step // 2, 50000):
                 return "compact", 0, last_line
             done, seg, latest = grown, None, None
             continue
@@ -396,7 +403,7 @@ def staleness(events, since_line=-1):
     if base is None and not done and seg is None:
         return None, 0, last_line
     grown = done + (max(latest - seg, 0) if seg is not None else 0)
-    return ("growth" if grown >= GROWTH_TOKENS else None), grown, last_line
+    return ("growth" if grown >= step else None), grown, last_line
 
 
 def background(events, write_point):
@@ -653,7 +660,7 @@ def stop(data):
     if running and st["bg"] != write_point:  # once per cursor write
         due.append(("background", running))
         st["bg"] = write_point
-    why, tokens, last_line = staleness(events, max(st["line"], st["written"]))
+    why, tokens, last_line = staleness(events, max(st["line"], st["written"]), step_of(cwd))
     if why:
         due.append((why, tokens))
         st["line"] = last_line

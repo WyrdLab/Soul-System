@@ -90,13 +90,13 @@ import shlex
 import shutil
 import subprocess
 import sys
-import textwrap
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 import eol  # noqa: E402  (tools/eol.py — line-endings facts)
+import setup_list as listing  # noqa: E402  (every setting: names, choices, words)
 import vault as vaultlib  # noqa: E402  (tools/vault.py — where / check)
 _spec = importlib.util.spec_from_file_location(
     "rules_copy", os.path.join(_HERE, "rules-copy.py"))
@@ -110,13 +110,13 @@ HEADER = ("# /soul-init's remembered answers (tools/init-status.py).\n"
           "# Delete a line, or run `init-status.py revisit`, to be asked again.\n")
 KEYS = ("mode", "settings", "import", "vault-link", "sidecar", "record", "public", "names",
         "hand-hooks", "history-scan", "stage", "layout", "line-endings", "mind",
-        "existing-store", "upkeep", "guard", "plan", "lead")
+        "existing-store", "upkeep", "upkeep-step", "guard", "plan", "lead")
 RECORDABLE = tuple(k for k in KEYS if k not in ("mode", "settings", "layout", "mind"))
 CLAUDE_INIT_ITEMS = ("import", "mind")
 # Answers the setup never asks, so a bare `revisit` keeps them; naming one forgets it.
 # `plan` is /soul-handoff's (v3.19.0, PL22); `guard` is asked by `revisit guard` alone.
 NOT_ASKED = {"plan": "the plan.md setting is /soul-handoff's, not a /soul-init answer",
-             "guard": "the setup never asks about the secret guard",
+             "guard": "an answer nobody asks again would switch the check of the AI's commits back on",
              "mode": "this project only keeps notes; /soul-init sets up the rest"}
 # The status screen's name for a key, where the key alone misleads: `plan` sat on the
 # same screen as "The plan", the setup plan (v3.19.0, PL23). JSON keys never change.
@@ -132,9 +132,8 @@ HOOK_MARK = "Soul System secret check"
 # Soul's own files, never working material. layout-cleanup.py's STORE_FILES lists them
 # too (v3.6.0); kept here so an older plugin copy's scan cannot flag them.
 LAYOUT_SKIP = (".soul/settings.md", ".soul/init.md", ".soul/private-names.txt")
-EXTRAS = ("hand-hooks", "history-scan", "line-endings")
-MAIN = ("record", "stage", "names", "upkeep", "guard")
-SINGLE = ("vault-link", "existing-store", "layout", "sidecar")
+# The questions that are not settings: asked one at a time, only where the files call for them.
+SINGLE = ("vault-link", "lead", "existing-store", "layout", "sidecar")
 SIDECAR_FILES = ("handoff.md", "private-names.txt")  # what makes .soul/ worth a sidecar
 
 LINE_RE = vaultlib.ANSWER_RE
@@ -195,119 +194,10 @@ def hand_hook_extras(text):
 WALK_SKIP = ("node_modules", "venv")
 WALK_DEPTH = 4
 
-# The fixed wording. The first option is the recommended one unless a question's
-# `recommended` comes out null (the record question unless the repo is known private).
-# Placeholders: {path} (existing-store), {n} (layout).
+# The wording of the questions that are no setting (a setting's words are in setup_list.py).
+# Placeholders: {path} (existing-store, lead), {n} (layout).
 QUESTIONS = {
-    # One text per option for every visibility (SOUL-I092): the git option itself says
-    # what a public repo means for the log, so no separate public question is needed.
-    # The vault option is offered whether or not a vault exists: /soul-init can make one.
-    "record": {
-        "group": "main", "multi": False,
-        "text": "Where should Soul's log of this project's decisions and ideas live?",
-        "options": [
-            {"value": "git", "label": "In this repo's git",
-             "description": "Travels with the code and is backed up with it. Whoever can "
-                            "read the repo can read the log: if the repo is public, or "
-                            "becomes public, so is the log."},
-            {"value": "vault", "label": "In a private vault",
-             "description": "A separate private repo of yours that can hold the logs of "
-                            "all your projects. This project keeps only a link; nothing of "
-                            "the log is committed here. Adds 2 steps: which vault, then a "
-                            "yes to the move."},
-            {"value": "local", "label": "Only on this machine",
-             "description": "In this folder, ignored by git. Never published, but one copy "
-                            "and no backup."},
-        ],
-    },
-    "stage": {
-        "group": "main", "multi": False,
-        "text": "How settled is this project? A choice writes a short rules block into "
-                "CLAUDE.md.",
-        "options": [
-            # The same descriptions as skills/soul-stage — one wording, not two.
-            {"value": "prototype", "label": "Prototype",
-             "description": "finding out what to build; it may be thrown away or grow, and "
-                            "nothing is promised to anyone"},
-            {"value": "pre-release", "label": "Pre-release",
-             "description": "building the real thing; still free to rename, reorganise and delete"},
-            {"value": "released", "label": "Released",
-             "description": "people rely on it; changes are careful and announced"},
-            {"value": "not-now", "label": "Not now",
-             "description": "writes nothing; treated as released until you choose"},
-        ],
-    },
-    "names": {
-        "group": "main", "multi": False,
-        "text": "Any names that must never appear in this repo: clients, employers, people, "
-                "a work email?",
-        "options": [
-            {"value": "none", "label": "None beyond my global list",
-             "description": "writes nothing; ~/.claude/soul-private-names.txt still applies"},
-            {"value": "listed", "label": "Type them",
-             "description": "saved to .soul/private-names.txt, never committed; a commit "
-                            "containing one gets a warning"},
-        ],
-        "public_note": " This repo is public — a name committed here is public.",
-    },
-    # Asked once; no answer means on, the default the owner chose (SOUL-A032, open
-    # question 3). hooks/upkeep.py reads the same line, so `off` silences the hook too.
-    "upkeep": {
-        "group": "main", "multi": False,
-        "text": "Should the Soul keep its notes up to date on its own?",
-        "options": [
-            {"value": "on", "label": "Yes, on its own",
-             "description": "refreshes the handoff note in long sessions and after a "
-                            "summary, and makes small updates to the project notes; tells "
-                            "you in one line "
-                            "each time, and a no undoes it"},
-            {"value": "off", "label": "No, I'll ask",
-             "description": "nothing is saved or refreshed by itself; /soul-next reminds you, and you run "
-                            "/soul-handoff and /soul-distill"},
-        ],
-    },
-    # Never in the plan (PLAN_KEYS): asked by `/soul-init revisit guard` alone. No answer
-    # means on (the owner's ruling, 2026-12-14). hooks/secret-guard.py reads the line.
-    "guard": {
-        "group": "main", "multi": False,
-        "text": "Should Soul check the commits and pushes Claude makes in this project?",
-        "options": [
-            {"value": "on", "label": "Yes, check them",
-             "description": "a password or key stops the commit or push; in a public repo, "
-                            "a name you listed as private gets a warning"},
-            {"value": "off", "label": "No, not in this project",
-             "description": "nothing is checked here, by hand-commit hooks either; one line "
-                            "at the start of each session says so. Other Soul settings stay "
-                            "as they are"},
-        ],
-    },
-    "extras": {
-        "group": "extras", "multi": True,
-        "text": "Which safety checks should I set up? (tick any)",
-        "members": {
-            "hand-hooks": {"key": "hand-hooks", "label": "Check commits I make by hand",
-                           "description": "adds three scripts to .git/hooks that check for "
-                                          "secrets when you commit outside Claude; nothing "
-                                          "is committed"},
-            "history-scan": {"key": "history-scan",
-                             "label": "Scan git history for leaked secrets now",
-                             "description": "runs gitleaks over past commits and shows what "
-                                            "it finds; changes nothing"},
-            "line-endings": {"key": "line-endings",
-                             "label": "Make line endings the same on Windows and Linux",
-                             "description": "adds .gitattributes and converts files to Unix "
-                                            "line endings, as one commit"},
-        },
-        # AskUserQuestion needs 2–4 options, so one member is asked as yes / no.
-        "one_text": "Set this up? {label} ({description})",
-        "one_options": [
-            {"value": "yes", "label": "Yes", "description": None},  # the member's own
-            {"value": "no", "label": "No",
-             "description": "not asked again; /soul-init revisit to change"},
-        ],
-    },
     "vault-link": {
-        "group": "single", "multi": False,
         "text": "Your vault already holds this project's record. Link it here?",
         "options": [
             {"value": "link", "label": "Link it",
@@ -318,8 +208,17 @@ QUESTIONS = {
                             "it is linked"},
         ],
     },
+    "lead": {
+        "text": "This repo sits inside the Soul project {path}. Are its plan and handoff kept there?",
+        "options": [
+            {"value": "{path}", "label": "Yes, kept there",
+             "description": "a session here reads the plan and handoff of that project; notes about "
+                            "this repo stay here"},
+            {"value": "off", "label": "No, kept here",
+             "description": "this repo has its own plan and handoff; not asked again"},
+        ],
+    },
     "sidecar": {
-        "group": "single", "multi": False,
         "text": "This project's record is committed here, but its .soul/ folder (handoff, "
                 "private-names list) is only on this disk. Move .soul/ into your vault?",
         "options": [
@@ -332,7 +231,6 @@ QUESTIONS = {
         ],
     },
     "existing-store": {
-        "group": "single", "multi": False,
         "text": "{path} looks like this project's record. Use it?",
         "options": [
             {"value": "use", "label": "Use it",
@@ -343,7 +241,6 @@ QUESTIONS = {
         ],
     },
     "layout": {
-        "group": "single", "multi": False,
         "text": "{n} working files could move into .ai/ (safe to delete). Review them?",
         "options": [
             {"value": "review", "label": "Review",
@@ -389,7 +286,7 @@ def _read(path):
 
 def _item(key, action="none", value=None, date=None, source="none", detail=""):
     return {"key": key, "value": value, "date": date, "source": source, "action": action,
-            "detail": detail, "question": None, "group": None}
+            "detail": detail, "question": None}
 
 
 def _recorded(key, rec, action="none", detail=""):
@@ -455,9 +352,11 @@ VALUES = {
 SCAN_RE = re.compile(r"^(clean|findings|triaged) [0-9a-f]{7,40}$|^declined$")
 
 
+STEP_FLOOR = 50000  # hooks/upkeep.py reads a smaller number as this one
+
+
 def validate(key, value):
-    """The value `record` stores for `key`, or InitError. One check for `record` and for
-    `status --choose`, so the plan never shows a value that could not be recorded."""
+    """The value `record` stores for `key`, or InitError."""
     if key not in RECORDABLE:
         raise InitError("unknown key {!r} — one of: {}".format(key, ", ".join(RECORDABLE)))
     value = value.strip()
@@ -470,6 +369,8 @@ def validate(key, value):
     if key == "history-scan" and not SCAN_RE.match(value):
         raise InitError("history-scan takes `clean <sha>`, `findings <sha>`, `triaged <sha>` "
                         "or `declined`")
+    if key == "upkeep-step" and not (value.isdigit() and int(value) >= STEP_FLOOR):
+        raise InitError("upkeep-step takes a number of tokens from {} up".format(STEP_FLOOR))
     if key in VALUES and value not in VALUES[key]:
         raise InitError("{} takes one of: {} (a vault-link \"Not now\" is not recorded — "
                         "it stays a pending question)".format(key, ", ".join(VALUES[key]))
@@ -479,6 +380,8 @@ def validate(key, value):
 
 
 def record(project, key, value):
+    if key == "plan" and value.strip() == "ask":  # no line is what makes /soul-handoff offer one
+        return revisit(project, ["plan"], quiet=True)
     value = validate(key, value)
     lines, _ = read_answers(project)
     if not lines:
@@ -643,7 +546,7 @@ def end_notes(project, where):
     return 0
 
 
-def revisit(project, keys, *, codex=False):
+def revisit(project, keys, *, codex=False, quiet=False):
     if codex and set(keys) & set(CLAUDE_INIT_ITEMS):
         raise InitError("Claude import preferences are managed in Claude Code.")
     lines, have = read_answers(project)
@@ -674,7 +577,7 @@ def revisit(project, keys, *, codex=False):
         print("nothing removed")
     if any(ln.startswith("lead:") for ln in removed):  # v3.21.0: no --ask for lead
         print("the lead question is asked again at the next /soul-init")
-    if not keys or set(keys) - {"lead"}:
+    if not quiet and (not keys or set(keys) - {"lead"}):
         print("inferred answers stay; run status --ask <key> to be asked anyway")
     return 0
 
@@ -1393,6 +1296,20 @@ def check_guard(c):
                  "`/soul-init revisit guard` turns it off.")
 
 
+def check_step(c):
+    """`upkeep-step:`, read as hooks/upkeep.py reads it: a number, else the usual 200,000."""
+    rec = c["answers"].get("upkeep-step")
+    if not rec:
+        return None
+    if not rec[0].strip().isdigit():
+        it = _item("upkeep-step", detail="The recorded value {!r} for Save after is not a number, so "
+                   "Soul goes by 200,000 tokens.".format(rec[0]))
+        it["notice"] = True
+        return it
+    return _item("upkeep-step", "none", str(max(int(rec[0]), STEP_FLOOR)), rec[1], "recorded",
+                 "Soul saves after this many tokens of new conversation.")
+
+
 def check_plan(c):
     # v3.16.0 (SOUL-I101): never a question here. No line means /soul-handoff offers a
     # plan.md once; it records the answer: `off`, or where the plan lives outside Soul.
@@ -1420,14 +1337,34 @@ def check_plan(c):
     return it
 
 
+def _outer_project(project):
+    """The nearest folder above whose .soul holds a record, or None. A session started inside an
+    inner repo loaded its own months-old handoff and Mind while the lead's record held the work
+    (SENSOR-BED's report, 2026-12-08)."""
+    d = os.path.dirname(os.path.realpath(project))
+    while True:
+        if os.path.lexists(os.path.join(d, ".soul")) and any(
+                os.path.isfile(os.path.join(d, *p)) for p in (
+                    (".soul", "witness.md"), (".soul", "ideas.md"), ("witness.md",), ("ideas.md",))):
+            return d
+        if os.path.dirname(d) == d:
+            return None
+        d = os.path.dirname(d)
+
+
 def check_lead(c):
-    # v3.21.0 (SOUL-I107): never a question here. /soul-init's skill asks it once, in a
-    # repo inside another Soul project: `off`, or the path of the lead repo that keeps
-    # this repo's plan and handoff cursor (a relative path is read from the project; a
-    # leading `~` is the home folder, as for `plan:`).
+    # v3.21.0 (SOUL-I107): asked once, in a repo inside another Soul project: `off`, or the path of
+    # the lead repo that keeps this repo's plan and handoff cursor (a relative path is read from the
+    # project; a leading `~` is the home folder, as for `plan:`).
     rec = c["answers"].get("lead")
     if not rec:
-        return None
+        outer = c["git"] and c["top"] and os.path.realpath(c["top"]) == os.path.realpath(
+            c["project"]) and _outer_project(c["project"])
+        if not outer:
+            return None
+        it = _item("lead", "ask", detail="{} is a Soul project and this repo is inside it.".format(outer))
+        it["path"] = os.path.relpath(outer, os.path.realpath(c["project"])).replace(os.sep, "/")
+        return it
     value = rec[0].strip()
     if value.lower() == "off":
         it = _item("lead", "none", "off", rec[1], "recorded",
@@ -1446,186 +1383,36 @@ def check_lead(c):
 
 # ---------------------------------------------------------------- questions and rounds
 
-def render_question(key, public=None, vault=None, path=None, n=None, members=()):
-    q = QUESTIONS[key]
-    text, rec = q["text"], 0
-    if key == "stage":  # how settled a project is only the owner knows
-        rec = None
-    multi = q["multi"]
-    if key == "sidecar":  # whether .soul/ goes to the vault is the owner's (v3.6.3)
-        rec = None
-    if key == "extras":
-        # Hooks and the scan are offers, not defaults (skill: hand-hooks). Line endings
-        # is recommended: it is offered only when the repo has the problem, and the
-        # owner saw it on every project (SOUL-219).
-        opts = [dict(q["members"][k]) for k in members]
-        rec = members.index("line-endings") if "line-endings" in members else None
-        if len(opts) == 1:  # AskUserQuestion needs 2–4 options: one member is yes / no
-            m = opts[0]
-            text = q["one_text"].format(label=m["label"], description=m["description"])
-            opts = [dict(o) for o in q["one_options"]]
-            opts[0]["description"] = m["description"]
-            multi = False
-            rec = 0 if rec == 0 else None
+def render_question(key, public=None, path=None, n=None):
+    """One question for AskUserQuestion: a setting asked again by name, or one of QUESTIONS."""
+    s = listing.get(key)
+    if s:
+        text = "{}. {}".format(s["name"], s["what"])
+        opts = [{"value": v, "label": label, "description": what} for v, label, what in s["choices"]]
+        rec = next((i for i, o in enumerate(opts) if o["value"] == s["default"]), None)
+        if key == "record":  # git is suggested only in a repo known to be private
+            rec = 0 if public == "no" else None
+        elif key in ("stage", "hand-hooks", "history-scan"):  # an offer, or known to the owner alone
+            rec = None
+        elif key == "names" and public == "yes":  # in public, no default
+            text += " This repo is public, and so is a name committed here."
+            rec = None
     else:
-        opts = [dict(o) for o in q["options"]]
-    if key == "record" and public != "no":  # git is suggested only in a known-private repo
-        rec = None
-    if key == "names" and public == "yes":  # in public, no default
-        text += q["public_note"]
-        rec = None
-    text = text.replace("{path}", str(path)).replace("{n}", str(n))
-    return {"text": text, "options": opts, "multi": multi, "group": q["group"],
-            "recommended": rec}
+        q = QUESTIONS[key]
+        text, opts = q["text"], [dict(o) for o in q["options"]]
+        # whether .soul/ goes to the vault, and where a plan is kept, is the owner's
+        rec = None if key in ("sidecar", "lead") else 0
+    fill = lambda x: x.replace("{path}", str(path)).replace("{n}", str(n))
+    opts = [dict(o, value=fill(o["value"])) for o in opts]
+    return {"text": fill(text), "options": opts, "multi": False, "recommended": rec}
 
 
-# Keys --ask may force: a choice the owner can sensibly make again. The rest
-# (vault-link, existing-store, layout) are asked only when the files call for it —
-# forcing them asks about something that is not there. `import` is never asked.
-FORCEABLE = ("record", "names", "hand-hooks", "history-scan", "stage", "line-endings",
-             "upkeep", "guard")
+# Keys --ask may force: a choice the owner can sensibly make again. The rest (vault-link,
+# existing-store, layout) are asked only when the files call for it: forcing them asks about
+# something that is not there.
+FORCEABLE = tuple(s["key"] for s in listing.SETTINGS if s["key"] != "plan")
 
-
-# ---------------------------------------------------------------- the plan
-
-# The plan (v3.13.0, SOUL-I092; the owner's decisions of 2026-11-12/13): show the setup
-# /soul-init would make, every line saying what the thing is before what will be done,
-# then one dialog — so a person sees where each choice leads and where the setup ends
-# before anything is written. The owner's test: "a person should be presented with
-# reasonable options and they should understand where their choices will lead and not
-# have to guess on when the setup will end."
-PLAN_KEYS = ("record", "stage", "names", "upkeep", "line-endings", "hand-hooks",
-             "history-scan")
-# plan.text is shown in the dialog's preview box, which is small: it shows about
-# (terminal rows - 26) lines and (columns - 38) characters a line, and cuts the rest with
-# "N lines hidden" (Claude Code 2.1.325, read from its code on 2026-11-13; the owner's
-# first trial showed 27 lines with "3 lines hidden"). So the plan is two short lines an
-# item. It is Markdown, in the box and in chat: a bold name and the chosen setting as
-# inline code, which is what gets a colour (the owner, at the trial: "can each section
-# have color or something? hard to differentiate descrtipon from section").
-WIDTH = 58
-EARLIER = " Your earlier answer."
-# A recorded value the tool does not read (`stage: Prototype`, `upkeep: maybe`): the line
-# shows the default that replaces it, and says why (the review of v3.13.0).
-NOT_UNDERSTOOD = " Your earlier answer \"{}\" was not understood; this replaces it."
-# Per key: the line's name, what the thing is (the owner's fixed meanings), the default
-# setup's value, and per value: (label, what the plan says it does, what it adds).
-# In "what the plan says", the words before "|" name the setting: the plan colours them.
-# "short" is the plan's phrase for the thing, "icon" starts its explanation.
-SHORT_BLOCK = "a short rules block in CLAUDE.md"
-PLAN = {
-    "record": {
-        "name": "Record", "short": "Soul's log of decisions and ideas", "icon": "📒",
-        "meaning": "Soul's log of this project's decisions and ideas.",
-        "default": None,
-        "values": {
-            "git": ("In this repo's git", "In this repo's git|, committed with the code.",
-                    "a .soul/ folder, committed"),
-            "vault": ("In a private vault", "In a private vault|; only a link is kept here.",
-                      "2 steps: which vault, then a yes to the move"),
-            "local": ("Only on this machine", "Only on this machine|, ignored by git.",
-                      "a .soul/ folder that git ignores"),
-        },
-        "more": "Nothing is suggested unless the repo is known to be private (GitHub says "
-                "so, or an earlier answer did); then In this repo's git is suggested.",
-    },
-    "stage": {
-        "name": "Stage", "short": "how careful to be about breaking things", "icon": "🚦",
-        "meaning": "How careful to be about breaking things.",
-        "default": "not-now",
-        "values": {
-            "not-now": ("Not now", "Not now|: nothing written; treated as released.",
-                        None),
-            "prototype": ("Prototype", "Prototype|: " + SHORT_BLOCK + ".", SHORT_BLOCK),
-            "pre-release": ("Pre-release", "Pre-release|: " + SHORT_BLOCK + ".", SHORT_BLOCK),
-            "released": ("Released", "Released|: " + SHORT_BLOCK + ".", SHORT_BLOCK),
-        },
-        "more": "Any choice but Not now writes a short rules block into CLAUDE.md.",
-    },
-    "names": {
-        "name": "Private names", "short": "names that must never be committed",
-        "icon": "🔒",
-        "meaning": "Names that must never be committed (clients, employers, people).",
-        "default": "none",
-        "values": {
-            "none": ("None", "None| beyond your global list.", None),
-            "listed": ("Type them", "Typed| by you, kept in .soul/, never committed.",
-                       "1 step: you type the names"),
-        },
-        "more": "",
-    },
-    "upkeep": {
-        "name": "Upkeep", "short": "handoff note and project notes, kept current", "icon": "🔄",
-        "meaning": "Soul's handoff note and project notes, kept current.",
-        "default": "on",
-        "values": {
-            "on": ("On", "On|: refreshed on their own; one line says so each time.", None),
-            "off": ("Off", "Off|: no save by itself; you run them.", None),
-        },
-        "more": "",
-    },
-    # In the defaults (the owner, 2026-11-13: "i think line endings would be added by
-    # default"); offered whenever the rule file is missing, so most fresh projects get it.
-    "line-endings": {
-        "name": "Line endings", "short": "Windows and Linux end lines differently",
-        "icon": "📄",
-        "meaning": "Windows and Linux tools end lines differently, so files can show as "
-                   "changed when they are not.",
-        "default": "yes",
-        "values": {
-            "yes": ("Fix them", "Fixed| in one commit ({count}).", "one commit"),
-            "no": ("Leave them", "Left| as they are; not asked again.", None),
-        },
-        "more": "Offered when the rule file is missing or a file was committed with "
-                "Windows line endings.",
-    },
-    "hand-hooks": {
-        "name": "Hand-commit hooks", "short": "checks commits you make outside Claude",
-        "icon": "🔐",
-        "meaning": "Checks commits you make outside Claude for secrets.",
-        "default": "no",
-        "values": {
-            "no": ("Not set up", "Not set up|.", None),
-            "yes": ("Set them up", "Set up|: three scripts in .git/hooks, never committed.",
-                    "three scripts in .git/hooks"),
-        },
-        "more": "",
-    },
-    # `yes` is a --choose-only value meaning "run the scan": what is recorded is its
-    # outcome (`clean <sha>` ...), after it runs, so it is a todo, never a `go` pair.
-    "history-scan": {
-        "name": "History scan", "short": "checks past commits for leaked secrets",
-        "icon": "🔍",
-        "meaning": "Looks through past commits for leaked secrets, once.",
-        "default": "declined",
-        "values": {
-            "declined": ("Not run", "Not run|.", None),
-            "yes": ("Run it now", "Run now|: reads past commits and changes nothing.",
-                    "a scan now"),
-        },
-        "more": "Offered only when gitleaks is installed.",
-    },
-}
-# In the settings table and the explanations, never in the plan (PLAN_KEYS).
-PLAN["guard"] = {
-    "name": "Secret guard", "short": "checks the commits and pushes Claude makes",
-    "icon": "\U0001F6E1\uFE0F",
-    "meaning": "Checks the commits and pushes Claude makes for passwords, keys and private names.",
-    "default": "on",
-    "values": {"on": ("On", "On|.", None), "off": ("Off", "Off|.", None)},
-    "more": "",
-}
-# The table's order: the plan's, with the guard after upkeep.
-TABLE_KEYS = PLAN_KEYS[:4] + ("guard",) + PLAN_KEYS[4:]
-OFF_BY_DEFAULT = {"hand-hooks": "no", "history-scan": "declined"}  # the "Not set up" line
-# What an extras member's "no" means, for the explanations (its "yes" is the member's
-# own label and description in QUESTIONS).
-EXTRA_NO = {
-    "hand-hooks": "nothing is installed; commits you make outside Claude are not checked",
-    "history-scan": "the scan does not run; the commits Claude makes are still checked",
-    "line-endings": "nothing changes, and this is not asked again",
-}
-# The "Also fixes" line: each repair in everyday words, then its explanation.
+# Each repair in everyday words, then its explanation.
 REPAIRS = (
     ("settings", "the settings file's name",
      "Your saved answers move from .soul/init.md to .soul/settings.md. Nothing in the file "
@@ -1634,32 +1421,18 @@ REPAIRS = (
      "Soul's rules are written to .claude/rules/soul.md, a file Claude Code loads by itself, "
      "git ignores and Soul keeps up to date. A line an older Soul put in CLAUDE.md to load "
      "them is taken out."),
-    ("hand-hooks", "hand-commit hooks",
-     "Hooks you chose before are put back, or pointed at where Soul is now."),
+    ("hand-hooks", "the scripts that check your own commits",
+     "Scripts you chose before are put back, or pointed at where Soul is now."),
     ("mind", "the project-notes import",
      "Claude reads the project notes (mind.md) through Soul's rules file. A line an older "
      "Soul put in CLAUDE.md to load them is taken out."),
-    ("record", "the record's git state",
-     "The log is committed, or kept out of git, as your answer says."),
+    ("record", "where the notes live",
+     "The notes are committed, or kept out of git, as your answer says."),
     ("line-endings", "line endings",
      "Files whose copy here has Windows line endings are rewritten; no commit."),
-    ("existing-store", "the pointer to your existing record",
-     "A one-line note tells Soul to add to the log you already keep."),
+    ("existing-store", "the pointer to notes you already keep",
+     "A one-line note tells Soul to add to the file you already have."),
 )
-NEXT_TEXT = ("Here is the rest of the setup I'd make. Nothing is written until you say go. "
-             "What next?")
-NEXT_OPTIONS = (
-    ("use", "Use default setup", "Writes the setup shown in the plan."),
-    ("modify", "Modify setup", "Opens stage, private names, upkeep and the safety checks, "
-                               "then shows the plan again."),
-    ("explain", "Explain a line", "What every line means, with its choices; then this "
-                                  "plan again."),
-    ("not-now", "Not now", "Nothing is written. Run /soul-init again when you are ready."),
-)
-# In a project already set up, Modify setup opens only what needs an answer.
-MODIFY_REST = ("Opens what needs an answer ({}), then shows the plan again. Any other "
-               "setting: /soul-init revisit <setting>.")
-USE_MODIFIED = "Use this setup"
 VAULT_WHICH = "Which vault should hold this project's log?"
 VAULT_HAVE = "Your default vault."
 VAULT_NEW = "Made now: a new private git repo in that folder."
@@ -1680,26 +1453,6 @@ VAULT_CONFIRM_OPTIONS = (
 )
 PAGE = os.path.join("docs", "setup-choices.md")
 PAGE_URL = "https://github.com/WyrdLab/Soul-System/blob/{}/docs/setup-choices.md"
-
-
-def parse_choose(pairs):
-    """{key: value} from --choose KEY=VALUE, checked as `record` checks it."""
-    out = {}
-    for pair in pairs:
-        key, eq, value = pair.partition("=")
-        if not eq:
-            raise InitError("--choose takes KEY=VALUE, not {!r}".format(pair))
-        if key not in PLAN_KEYS:
-            raise InitError("--choose takes one of: {}".format(", ".join(PLAN_KEYS)))
-        if key == "history-scan" and value.strip() == "yes":  # run it; recorded after
-            out[key] = "yes"
-            continue
-        value = validate(key, value)
-        if value not in PLAN[key]["values"]:
-            raise InitError("--choose {} takes one of: {}".format(
-                key, ", ".join(PLAN[key]["values"])))
-        out[key] = value
-    return out
 
 
 def _display(path):
@@ -1738,456 +1491,368 @@ def vault_plan(project):
              "options": [{"value": "default", "label": "Use " + _display(path),
                           "description": desc},
                          dict(zip(("value", "label", "description"), VAULT_OTHER))],
-             "multi": False, "group": "vault", "recommended": 0}
+             "multi": False, "recommended": 0}
     # `template`: the same sentence with {path} left in, for a folder the owner types
     # ("Somewhere else"); `text` is rendered for the default (the review of v3.13.0).
     confirm = {"key": "vault-confirm", "text": VAULT_CONFIRM.format(path=_display(path)),
                "template": VAULT_CONFIRM,
                "options": [dict(zip(("value", "label", "description"), o))
                            for o in VAULT_CONFIRM_OPTIONS],
-               "multi": False, "group": "vault", "recommended": None}
+               "multi": False, "recommended": None}
     return {"vault_default": {"path": path, "exists": exists, "registered": usable},
             "followups": {"vault-which": which, "vault-confirm": confirm}}
 
 
-def _more():
+def _page_url():
     m = re.search(r"^Current: \*\*([^*\s]+)\*\*",
                   _read(os.path.join(ROOT, "SYSTEM-VERSION.md")) or "", re.M)
-    return {"url": PAGE_URL.format("v" + m.group(1) if m else "main"),
-            "path": os.path.join(ROOT, PAGE)}
+    return PAGE_URL.format("v" + m.group(1) if m else "main")
 
 
-def _says(c, key, value):
-    """(label, what the plan says it does, what it adds) for one value of a line."""
-    label, says, adds = PLAN[key]["values"][value]
-    says = says.replace("|", "", 1)
-    if key == "line-endings" and value == "yes":
-        e = c.get("eol") or {"files": 0, "adds_rule": True, "repos": 1}
-        n = e["files"]
-        count = "{} file{} change{}".format(n, "" if n == 1 else "s", "s" if n == 1 else "")
-        if e["adds_rule"]:
-            count += "; adds rule file"
-        says = says.format(count=count)
-        if e["repos"] > 1:
-            says = says.replace("in one commit", "in one commit per repo")
-    return label, says, adds
+# ---------------------------------------------------------------- the list: what is set now
 
-
-def _head(key, value):
-    """The words that name a setting, at the start of what the plan says about it."""
-    return PLAN[key]["values"][value][1].partition("|")[0]
-
-
-def _recorded_value(c, key):
-    """The recorded answer when it is one of the line's values, else None."""
-    rec = c["answers"].get(key)
-    if not rec:
-        return None
-    try:
-        v = validate(key, rec[0])
-    except InitError:
-        return None  # not understood: the line takes the default setup's value
-    return v if v in PLAN[key]["values"] else None
-
-
-def _wrap(text, first="", rest="  "):
-    return textwrap.wrap(text, WIDTH, initial_indent=first, subsequent_indent=rest,
-                         break_long_words=False, break_on_hyphens=False)
-
-
-# A setting the owner changed under Modify setup gets a line saying what it was (the
-# owner, 2026-11-13: "a visual queue that their modification was selected ... can that
-# changed be some other color besides white or blue?"). Markdown here has one accent
-# colour, so the line is a one-line `diff` block: its "+" line is drawn green where code
-# colouring is on, and as plain text where it is off. The owner picked it from three
-# previews in the box. The two fence lines are not drawn, so they do not count against
-# the box's height.
-CHANGED = "```diff\n+   changed from {}\n```"
-
-
-def _plan_item(name, phrase, setting=None, head=None, was=None):
-    """One item of the plan: a bold name with what it is, then the setting on an arrow
-    line with its first words as inline code (see WIDTH), then CHANGED when it was."""
-    out = _wrap("{} \u2014 {}".format(name, phrase), "", "    ")
-    out[0] = out[0].replace(name, "**{}**".format(name), 1)
-    if setting:
-        arrow = _wrap(setting[:-1] if setting.endswith(".") else setting,
-                      "  \u2192 ", "    ")
-        if head and arrow[0][4:].startswith(head):
-            arrow[0] = "  \u2192 `{}`{}".format(head, arrow[0][4 + len(head):])
-        out += arrow
-    if was:
-        out += CHANGED.format(was).split("\n")
-    return out
-
-
-def plan_text(lines):
-    out = []
-    off = [ln for ln in lines if ln["default"]
-           and OFF_BY_DEFAULT.get(ln["key"]) == ln["default"]["value"]]
-    for ln in lines:
-        if ln in off or ln["key"] == "repairs":
-            continue
-        d = ln["default"]
-        if d is None:
-            out += _plan_item(ln["name"], ln["short"],
-                              "you choose, in the question with this plan", "you choose")
-        else:
-            out += _plan_item(ln["name"], ln["short"], d["text"], d.get("head"),
-                              d.get("was"))
-    if off:
-        out += _plan_item("Not set up", ", ".join(ln["name"][0].lower() + ln["name"][1:]
-                                                  for ln in off))
-    for ln in lines:
-        if ln["key"] == "repairs":
-            out += _plan_item(ln["name"], ln["default"]["text"])
-    return "\n".join(out)
-
-
-def build_plan(c, found, public, keys, choose, extras):
-    """The plan for the unforced, unanswered keys (see the module docstring)."""
-    lines, go, todo, modified = [], [], [], False
-    for key in keys:
-        p = PLAN[key]
-        rec = _recorded_value(c, key)
-        # A recorded answer is never replaced by the default setup's value: the line
-        # asks only because the files disagree (a names list missing, no Stage line).
-        if key == "record":  # in go only when suggested (a known-private repo) or chosen
-            value = rec or ("git" if public == "no" else None)
-            in_go = public == "no" and rec is None
-        else:
-            value, in_go = rec or p["default"], True
-        was = None  # the setting a --choose replaced, for the plan's "changed from" line
-        if key in choose:
-            modified = modified or choose[key] != value
-            if value is not None and choose[key] != value:
-                was = _head(key, value)
-            value, in_go = choose[key], True
-        default = None
-        if value is not None:
-            raw = c["answers"].get(key)
-            note = (EARLIER if rec is not None and value == rec else
-                    NOT_UNDERSTOOD.format(raw[0]) if raw and rec is None else "")
-            if key == "names" and public == "yes":  # today's note, on the line itself
-                note += QUESTIONS["names"]["public_note"]
-            default = {"value": value, "text": _says(c, key, value)[1] + note,
-                       "head": _head(key, value), "was": was}
-            if in_go and key == "history-scan" and value == "yes":
-                todo.append(key)
-            elif in_go:
-                go.append([key, value])
-        others = []
-        for v in p["values"]:
-            if v != value:
-                label, _, adds = _says(c, key, v)
-                others.append({"value": v, "label": label, "adds": adds})
-        lines.append({"key": key, "name": p["name"], "meaning": p["meaning"],
-                      "short": p["short"],
-                      "waits": key == "record" and key not in choose,
-                      "default": default, "others": others})
-    fixes = [(k, words) for k, words, _ in REPAIRS
-             if found.get(k) and found[k]["action"] == "repair"]
-    if fixes:
-        # On a fresh project these are first-time steps, not fixes (the review of v3.13.0).
-        lines.append({"key": "repairs",
-                      "name": "Also sets up" if c["fresh"] else "Also fixes",
-                      "meaning": "What follows from earlier answers or from the files "
-                                 "here, with no question.",
-                      "waits": False,
-                      "default": {"value": [k for k, _ in fixes],
-                                  "text": ", ".join(w for _, w in fixes)},
-                      "others": []})
-    by = {ln["key"]: ln for ln in lines}
-    main = [k for k in ("stage", "names", "upkeep") if k in by]
-    change_rounds = ([main] if main else []) + ([["extras"]] if extras else [])
-    text = plan_text(lines)
-    changeable = main + ([k for k in EXTRAS if k in by] if extras else [])
-    more = _more()
-    opts = []
-    for value, label, desc in NEXT_OPTIONS:
-        if value == "modify" and not change_rounds:  # nothing for it to open
-            continue
-        o = {"value": value, "label": label, "description": desc}
-        if value == "use":
-            o["label"] = USE_MODIFIED if modified else label
-            o["preview"] = text
-        elif value == "modify":
-            if not c["fresh"]:  # say what it really opens: here only what has no answer
-                o["description"] = MODIFY_REST.format(
-                    ", ".join(by[k]["name"].lower() for k in changeable))
-            o["preview"] = "\n".join(
-                ["Modify setup opens these, then shows the plan again:"]
-                + ["  {}: {}".format(by[k]["name"], PLAN[k]["values"][
-                    by[k]["default"]["value"]][0]) for k in changeable])
-        elif value == "explain":
-            o["preview"] = "\n".join(["What every line means, with its choices; then the plan again.",
-                                      "The same, with more: " + more["url"],
-                                      "On this machine: " + more["path"]])
-        opts.append(o)
-    screen = []
-    if by.get("record", {}).get("waits"):
-        screen.append(dict({"key": "record"}, **found["record"]["question"]))
-    screen.append({"key": "next", "text": NEXT_TEXT, "options": opts, "multi": False,
-                   "group": "plan", "recommended": 0})
-    vp = vault_plan(c["project"])
-    plan = {"lines": lines, "go": go, "todo": todo, "text": text, "modified": modified,
-            "screen": screen, "change_rounds": change_rounds,
-            "followups": vp["followups"], "vault_default": vp["vault_default"],
-            "more": more}
-    if c.get("codex"):
-        sections = [text]
-        for question in screen:
-            choices = ["- {} — {}".format(option["label"], option["description"])
-                       for option in question["options"]]
-            sections.append("\n".join([question["text"], "", *choices]))
-        plan["prompt"] = "\n\n".join(sections)
-    return plan
-
-
-# ---------------------------------------------------------------- the settings table
-
-# Shown on every run in a project already set up, before any question. Until 4.1.0 such a
-# run showed only what had no answer yet. The owner, 2026-12-15, after two tries at Modify
-# setup that opened one question each: "when someone runs soul-init in an existing project
-# they should still be able to see the current. the soul-system needs to clean that up and
-# standardize." And on 2026-12-16: "it never showed me all the options ... not knowing what
-# the default options were ... I need this consistent." So the tool words the table, never
-# the session.
-# Not "not answered yet": an earlier answer the files no longer fit is asked again too.
-ASKED = "needs an answer"
-NEEDS_REPAIR = "needs a repair"
-SCANNED = {"clean": "nothing found", "findings": "possible secrets found",
+# One list on every run, in every project. The owner, 2026-12-15: "when someone runs soul-init in an
+# existing project they should still be able to see the current. the soul-system needs to clean that
+# up and standardize." 2026-12-16: "it never showed me all the options ... not knowing what the
+# default options were ... I need this consistent." So code words the list, never the session, and
+# code shows it: until 4.5 the setup plan sat in a question's side box, which Claude Code 2.1.339
+# took away, and one session's owner was asked about "the plan printed above" that nobody had
+# printed (2026-12-23).
+SCANNED = {"clean": "nothing found", "findings": "\u26a0\ufe0f possible secrets found",
            "triaged": "hits checked, none real"}
+NO_GIT = "This folder is not a git repo."
 
 
-def _now(c, key, item):
-    """What one setting is at the moment, in plain words (no state notes: see _row)."""
-    v, asked = item["value"], item["action"] == "ask"
+def _codex_guard():
+    """True when Codex's own config sends git through Soul's hook folder (operations/secret-guard.md)."""
+    home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+    return "soul-guard-hooks-" in (_read(os.path.join(home, "config.toml")) or "")
 
-    def but(now, value):  # the files say one thing, the saved answer another
-        return "{}; your saved answer is {}".format(now, PLAN[key]["values"][value][0])
-    if key == "record":  # where it really is, never only what was answered
-        real = {"linked": "vault", "tracked": "git", "ignored": "local",
-                "nogit": "local"}.get(_record_state(c))
-        now = (PLAN["record"]["values"][real][0] if real else
-               "In this folder, neither committed nor ignored" if c["stores"] else "Not made yet")
+
+def _where(c):
+    return {"linked": "vault", "tracked": "git", "ignored": "local", "nogit": "local"}.get(_record_state(c))
+
+
+def _state(c, key, item):
+    """(the choice's value now or None, a note, why it cannot be set here or ""). The value is what
+    is really so in the files; a saved answer the files do not match is said in the note."""
+    v = item["value"] if item else None
+    asked = bool(item) and item["action"] == "ask"
+    repair = bool(item) and item["action"] == "repair"
+    if key == "record":
+        real, note = _where(c), ""
+        if repair:
+            note = "Your saved answer is not carried out yet; Soul does that when you save."
+        elif not real and c["stores"]:
+            note = "The notes are in this folder, neither committed nor ignored: pick where they go."
         if c["sidecar"]:
-            now += "; the .soul folder is in your vault"
-        return but(now, v) if v in PLAN["record"]["values"] and v != real else now
-    if key == "stage":
-        if v == "not-now":
-            return "Not now, so treated as released"
-        if v is None or asked:
-            now = "Not declared, so treated as released"
-            return but(now, v) if v in PLAN["stage"]["values"] else now
-        return PLAN["stage"]["values"].get(v.lower(), (v,))[0]
-    if key == "names":
-        if v == "listed":
-            return ("Listed, but the list is not on this computer" if asked
-                    else "Listed in .soul/private-names.txt")
-        return "None beyond your global list"
-    if key in ("upkeep", "guard"):  # no readable answer means on, for both
+            note = "The .soul folder is in your vault."
+        want = v if v in ("git", "vault", "local") else None
+        if want and real and want != real and not repair:
+            note = "Your saved answer is {}.".format(next(x for w, x, _ in listing.get(key)["choices"] if w == want))
+        return (want if repair else real or want), note, ""
+    if key == "upkeep":
+        return "off" if v == "off" else "on", "", ""
+    if key == "upkeep-step":
+        if not v:
+            return "200000", "", ""
+        known = [x for x, _, _ in listing.get(key)["choices"]]
+        return (v, "", "") if v in known else (None, "Now {:,} tokens, from your settings file.".format(int(v)), "")
+    if key == "plan":
+        if not v:
+            return "ask", "", ""
         if v == "off":
-            return "Off"
-        return "On" if key == "upkeep" or shutil.which("gitleaks") else (
-            "On for private names; passwords are not checked until gitleaks is installed")
-    if key == "line-endings":
-        if asked:
-            return "Not fixed"
-        if v == "no":
-            return "Left as they are"
-        if item["action"] == "repair":
-            return "Fixed in git, but some copies here still have Windows line endings"
-        return "Fixed" if v == "ok" else item["detail"]
+            return "off", "", ""
+        return None, "Now kept at {}{}.".format(v, " (not found)" if item.get("missing") else ""), ""
+    if key == "guard":
+        if c["codex"]:
+            return ("on", "Turned on in Codex's own settings file.", "") if _codex_guard() and v != "off" else (
+                "off", "", listing.get(key)["codex"])
+        note = "" if shutil.which("gitleaks") or v == "off" else (
+            "Passwords are not checked until gitleaks is installed; private names are.")
+        return "off" if v == "off" else "on", note, ""
     if key == "hand-hooks":
+        if item is None:
+            return None, "", NO_GIT
         soul = c.get("soul_hooks", [])
         if v is None and not asked:  # no free slot, or Windows without WSL
-            return item["detail"]
-        if not soul:
-            return "Not set up" if v != "yes" else but("Not set up here", "yes")
-        now = "Set up" if len(soul) == len(HOOKS) else "Only {} set up".format(", ".join(soul))
-        if v == "no":
-            return but(now, "no")
-        return now + ("; off while `guard` is off" if (c["guard"] or {}).get("value") == "off"
-                      else "")
-    word, _, sha = (v or "").partition(" ")  # history-scan
-    if word in SCANNED and sha and not asked:
-        return "Scanned {}: {}".format(item["date"] or "before", SCANNED[word])
-    return "Not run" + ("" if shutil.which("gitleaks") else " (gitleaks is not installed)")
-
-
-# The table's look (the owner, 2026-12-18, Q88: "look A"): an emoji per setting, the value
-# now, the other choices; a star on the default, a warning sign on anything to look at.
-STAR, WARN = "\u2b50", "\u26a0\ufe0f"
-ROW_ICON = {"public": "\U0001F310", "plan": "\U0001F5FA\ufe0f", "lead": "\U0001F9ED",
-            "import": "\U0001F4DC"}
-
-
-def _current(c, key, item):
-    """The value key the setting has now, or None when it has none of its choices."""
-    v, asked = item["value"], item["action"] == "ask"
-    if key == "record":
-        return {"linked": "vault", "tracked": "git", "ignored": "local",
-                "nogit": "local"}.get(_record_state(c))
-    if key == "stage":
-        return v.lower() if v and not asked and v.lower() in PLAN["stage"]["values"] else None
+            return None, "", item["detail"]
+        if repair:
+            return "yes", "Needs a repair; Soul does that when you save.", ""
+        note = "Off for now, because the check of the AI's commits is off." if soul and (
+            c["guard"] or {}).get("value") == "off" else ""
+        if soul and v == "no":
+            note = "The scripts are still there; your saved answer is Off."
+        elif soul and len(soul) < len(HOOKS):
+            note = "Only {} is set up; another tool holds the other steps.".format(" and ".join(soul))
+        elif v == "yes" and not soul:
+            note = "Your saved answer is On, but another tool holds every step."
+        return "yes" if soul else "no", note, ""
+    if key == "history-scan":
+        if item is None:
+            return None, "", NO_GIT
+        word, _, sha = (v or "").partition(" ")
+        if word in SCANNED and sha and not asked:
+            return "declined", "Done {}: {}.".format(item["date"] or "before", SCANNED[word]), ""
+        if not shutil.which("gitleaks"):
+            return None, "", "Needs gitleaks, which is not installed."
+        return ("declined", "", "") if asked or word == "declined" else (None, "", item["detail"])
     if key == "names":
-        return "listed" if v == "listed" else "none"
-    if key in ("upkeep", "guard"):
-        return "off" if v == "off" else "on"
-    if key == "line-endings":
-        return {"no": "no", "ok": "yes"}.get(v)
-    if key == "hand-hooks":
-        soul = c.get("soul_hooks", [])
-        if not soul:
-            return "no"
-        return "yes" if len(soul) == len(HOOKS) else None  # some set up: neither choice
-    word = (v or "").partition(" ")[0]  # history-scan
-    return "yes" if word in SCANNED and not asked else "declined"
+        if v == "listed":
+            return "listed", ("The list is not on this computer; you type it again after the save." if asked
+                              else "Kept in .soul/private-names.txt."), ""
+        return "none", "This repo is public, and so is a name committed here." if c["public"] == "yes" else "", ""
+    if key == "stage":
+        known = [x for x, _, _ in listing.get(key)["choices"]]
+        if v and v.lower() in known:
+            return v.lower(), "The rules block is missing; it is written when you save." if asked else "", ""
+        return (None, "Now {}, from your own Stage line.".format(v), "") if v else ("not-now", "", "")
+    # line-endings
+    if item is None:
+        return None, "", NO_GIT
+    if v == "ok":
+        return "yes", "", "On. The rule is in .gitattributes; take its line out to turn it off."
+    if v == "no":
+        return "no", "", ""
+    if not asked and not repair:
+        return None, "", item["detail"]
+    n = (c.get("eol") or {}).get("files")
+    if c["fresh"] and n is None:
+        return "yes", "", ""
+    return "yes", "Set up when you save{}.".format(
+        "" if n is None else ", as one commit ({} file{} change{})".format(
+            n, "" if n == 1 else "s", "s" if n == 1 else "") if asked else ""), ""
 
 
-def _cell(x):
-    return " ".join(x.split()).replace("|", "\\|")
+def build_view(c, found, blocked):
+    """What setup_list.render() and the panel draw. `ask`: rows whose shown choice was never
+    saved."""
+    name = os.path.basename(c["project"].rstrip("/\\")) or c["project"]
+    view = {"title": name, "project": c["project"], "fresh": c["fresh"], "blocked": blocked, "top": [],
+            "rows": [], "always": [], "also": [], "look": [], "repairs": False}
+    if blocked:
+        return view
+    if c["notes"]:
+        view["top"].append("This project only keeps notes. Saving turns on the rest of Soul and keeps "
+                           "every entry.")
+    elif c["fresh"]:
+        view["top"].append("Soul is not set up here yet. This is the setup it would make.")
+    codex, c["guard"], c["public"] = c["codex"], found["guard"], found["public"]["value"]
+    for s in listing.SETTINGS:
+        key, item = s["key"], found.get(s["key"])
+        now, note, fixed = _state(c, key, item)
+        raw = c["answers"].get(key)
+        if raw and not fixed:
+            try:
+                validate(key, raw[0])
+            except InitError:
+                note = " ".join(x for x in (note, "Your earlier answer \"{}\" was not understood; saving "
+                                            "replaces it.".format(raw[0])) if x)
+        if key == "record" and now is None and c["public"] == "no":
+            now = "git"
+        if key == "upkeep-step" and codex:
+            fixed = s["codex"]
+        choices = [{"value": v, "letter": "abcd"[i], "label": label, "help": what}
+                   for i, (v, label, what) in enumerate(s["choices"])]
+        if key == "record" and c["public"] in ("yes", "no"):
+            choices[0]["help"] = "Saved with the code. " + (
+                "This repo is public, so anyone can read them." if c["public"] == "yes" else
+                "This repo is private: only people with access to it can read them.")
+        shown = next((i for i, x in enumerate(choices) if x["value"] == now), None)
+        if s["default"] and not fixed and now != s["default"] and key != "names" and not (
+                key == "history-scan" and note):  # the owner: "not knowing what the default options were"
+            note = " ".join(x for x in (note, "The default is {}.".format(
+                next(x["label"] for x in choices if x["value"] == s["default"]))) if x)
+        if codex and s.get("codex") and not fixed and key != "guard":
+            note = " ".join(x for x in (note, "" if key == "stage" else s["codex"]) if x)
+        view["rows"].append({"n": listing.number(key), "key": key, "group": s["group"], "name": s["name"],
+                             "choices": choices, "shown": shown, "note": note, "fixed": fixed,
+                             "ask": bool(item) and item["action"] == "ask",
+                             "repair": bool(item) and item["action"] == "repair"})
+    left = c["answers"].get("import", ("",))[0] == "leave" and not codex
+    for a in listing.ALWAYS:
+        what = a["codex"] if codex and a["codex"] else a["what"]
+        if a["key"] == "rules" and left:  # an old line or a copy on disk still loads them
+            gone = c["rules"]["state"] == "left" and not rulescopy._has_soul_copy(c["project"])
+            what = "left out of this project, as you chose" if gone else (
+                "still loaded; your saved answer is to leave them out")
+        view["always"].append((a["name"], what))
+    fixes = [words for k, words, _ in REPAIRS if k in ("settings", "import", "mind", "existing-store")
+             and found.get(k) and found[k]["action"] == "repair"]
+    if codex and _codex_block(c["project"]):
+        fixes.append("Soul's block in AGENTS.md, which tells Codex where the rules are")
+    if fixes:
+        view["also"].append("{} {}.".format("Saving also sets up" if c["fresh"] else "Saving also repairs",
+                                            ", ".join(fixes)))
+    asks = {"lead": "This repo sits inside another Soul project: Soul asks where its plan and handoff are kept.",
+            "existing-store": "You may already keep notes like these: Soul asks whether to use them.",
+            "sidecar": "The handoff is only on this computer: Soul asks whether it should go into your vault.",
+            "layout": "Some working files could move into .ai/: Soul asks first."}
+    for k in SINGLE:
+        if k in asks and found.get(k) and found[k]["action"] == "ask":
+            view["also"].append("After you save: " + asks[k][0].lower() + asks[k][1:] if k == "layout"
+                                else "After you save. " + asks[k])
+    view["repairs"] = bool(view["also"])
+    lead = found.get("lead")
+    if lead and lead["action"] == "none" and lead["value"] != "off":
+        view["also"].append("The plan and handoff are kept in the lead repo {}{}.".format(
+            lead["value"], " (not found)" if lead.get("missing") else ""))
+    view["look"] = [i["detail"] for i in found.values() if i and i.get("notice") and i["key"] != "mode"]
+    if found.get("mode") and not c["notes"]:
+        view["look"].append(found["mode"]["detail"])
+    view["always"] = [list(x) for x in view["always"]]
+    return view
 
 
-def _render(rows, plain):
-    """rows: (icon, name, key, what, now, others). Markdown, or plain lines for the prompt
-    hook, whose message Claude Code shows as plain text (a Markdown table stays raw)."""
-    if plain:
-        return "\n".join("{} {}{}: {}{}".format(
-            icon, name, " ({})".format(key) if key else "", " ".join(now.split()),
-            "  \u00b7  other choices: {}".format(" ".join(others.split())) if others else "")
-            for icon, name, key, what, now, others in rows)
-    out = ["| | Setting | Now | Other choices |", "|---|---|---|---|"]
-    for icon, name, key, what, now, others in rows:
-        out.append("| {} | {} |".format(icon, " | ".join(_cell(x) for x in (
-            "**{}**{}: {}".format(name, " `{}`".format(key) if key else "", what), now,
-            others or "\u2014"))))
-    return "\n".join(out)
+def _codex_block(project):
+    """True when Soul's block in AGENTS.md is missing or from before it was portable."""
+    try:
+        wiring = rulescopy._load("tools/codex-project.py")
+        p = wiring.Path(project)
+        return not wiring.is_source_repo(p) and wiring.status(p)["wiring"] != "portable"
+    except (OSError, ValueError):
+        return False
 
 
-def settings_text(c, found, planned, plain=False):
-    """Every setting with its value now and its other choices: a Markdown table, or plain
-    lines (`plain`). `planned`: a plan follows, which holds the settings that need an
-    answer."""
-    c["guard"] = found["guard"]
-    rows, open_ = [], False
-    for key in TABLE_KEYS:
-        item = found.get(key)
-        # Nothing to set here: no git repo, or the guard under Codex, where it is an opt-in.
-        if item is None or (key == "guard" and c.get("codex")):
+# ---------------------------------------------------------------- the save
+
+def save_picks(project, picks, *, codex=False):
+    """Save the list as shown, with `picks` in place of what is picked now: {"said": [lines],
+    "go": None, or what is left for the AI as `go key=value ...`}.
+
+    Code writes the answers that are only answers. What needs work or a look at the project (the
+    record, a move into a vault, a stage's rules, the scripts, a scan, a commit) goes on to the AI
+    with exactly these picks; it saves each answer when the work is done. A project that is not set
+    up yet hands on everything: its first answer is written after its record exists."""
+    st = status(project, codex=codex, fast=True)
+    view = st["view"]
+    if view["blocked"]:
+        raise InitError(view["blocked"])
+    rows = {r["key"]: r for r in view["rows"]}
+    for k, v in picks.items():
+        r = rows.get(k)
+        if not r or v not in [x["value"] for x in r["choices"]]:
+            raise InitError("{}={} is not one of the choices; nothing saved".format(k, v))
+        if r["fixed"] and (r["shown"] is None or v != r["choices"][r["shown"]]["value"]):
+            raise InitError("{} cannot be changed here: {} Nothing saved.".format(r["name"], r["fixed"]))
+    was = {k: r["choices"][r["shown"]]["value"] if r["shown"] is not None else None for k, r in rows.items()}
+    want = {k: picks.get(k, was[k]) for k in rows}
+    if want["record"] is None:
+        raise InitError("one line needs your choice first: 1 {}, {}. Nothing saved.".format(
+            rows["record"]["name"], " or ".join("1{} {}".format(x["letter"], x["label"])
+                                                for x in rows["record"]["choices"])))
+    go, write = [], []
+    if view["fresh"]:
+        go = [(k, v) for k, v in want.items() if v and not rows[k]["fixed"] and not (
+            k in ("upkeep-step", "plan", "guard") and v == listing.get(k)["default"])]
+        return {"said": [], "go": " ".join(["go"] + ["{}={}".format(k, v) for k, v in go])}
+    for k, v in want.items():
+        r = rows[k]
+        if v is None or r["fixed"]:
             continue
-        p, cur = PLAN[key], _current(c, key, item)
-        now = _now(c, key, item)
-        if cur is not None and cur == p["default"]:  # on the value now, never on a saved answer
-            head, sep, tail = now.partition("; your saved answer is ")
-            now = head + " " + STAR + sep + tail
-        if item["action"] == "ask":
-            now, open_ = "{} {} ({})".format(WARN, now, ASKED), True
-        elif item["action"] == "repair":
-            now = "{} {} ({})".format(WARN, now, NEEDS_REPAIR)
-        elif key == "history-scan" and (item["value"] or "").startswith("findings"):
-            now = WARN + " " + now
-        if key == "history-scan":
-            others = "Run it again" if cur == "yes" else "Run it now"
-        else:
-            others = " \u00b7 ".join(label + (" " + STAR if v == p["default"] else "")
-                                     for v, (label, _, _) in p["values"].items() if v != cur)
-        rows.append((p["icon"], p["name"], key, p["short"], now, others))
-        if key == "record" and c["git"]:
-            pub = found["public"]
-            seen = {"yes": "Public", "no": "Private"}.get(pub["value"], "Unknown")
-            rows.append((ROW_ICON["public"], "GitHub", None, "who can see this repo",
-                         seen + {"recorded": " (your earlier answer)",
-                                 "inferred": " (read from GitHub)"}.get(pub["source"], ""),
-                         None))
-    # Three that the setup never asks: shown once they have an answer.
-    for key, name, what, off, others in (
-            ("plan", "Plan", "where the plan is kept", "No plan.md", "asked by /soul-handoff"),
-            ("lead", "Lead repo", "the repo that keeps this repo's plan and handoff note",
-             "Kept in this repo", "asked once, in a repo inside another Soul project")):
-        item = found.get(key)
-        if item:
-            rows.append((ROW_ICON[key], name, key, what, off if item["value"] == "off" else
-                         item["value"] + (" (not found)" if item["missing"] else ""), others))
-    if c["answers"].get("import", ("",))[0] == "leave" and not c.get("codex"):
-        # Still loaded by an old line or a copy on disk: the answer alone does not stop them.
-        left = (c["rules"]["state"] == "left"
-                and not rulescopy._has_soul_copy(c["project"]))  # the owner's own is not Soul's
-        rows.append((ROW_ICON["import"], "Rules", "import", "Soul's rules",
-                     "Left out of this project" if left else
-                     "Still loaded; your saved answer is to leave them out",
-                     "Loaded " + STAR))
-    key_line = "{} the default \u00b7 {} needs a look".format(STAR, WARN)
-    change = ("To change one, run `/soul-init revisit <setting>`, for example "
-              "`/soul-init revisit stage`. What each choice does: " + _more()["url"])
-    if plain:
-        name = os.path.basename(c["project"].rstrip("/\\")) or c["project"]
-        head = "Soul settings for {} ({})".format(name, key_line)
-        if c["fresh"]:
-            head += "\nSoul is not set up here yet: /soul-init asks what it needs."
-        return "\n".join([head, "",
-                          _render(rows, True), "",
-                          change.replace("`", "")])
-    out = [_render(rows, False), key_line + ". " + change]
-    if c["fresh"]:
-        out.insert(0, "Soul is not set up here yet: /soul-init asks what it needs.")
-    if open_ and planned:
-        out.append("The plan below has what {}.".format(ASKED))
-    return "\n\n".join(out)
+        changed = v != was[k]
+        if k in ("upkeep", "upkeep-step", "guard", "plan"):
+            if changed or (k == "upkeep" and r["ask"]):
+                write.append((k, v))
+        elif k == "record":
+            if changed or r["repair"] or r["ask"]:
+                go.append((k, v))
+        elif k == "history-scan":
+            if v == "yes":
+                go.append((k, v))
+            elif r["ask"]:
+                write.append((k, v))
+        elif {"hand-hooks": "no", "names": "none", "stage": "not-now", "line-endings": "no"}[k] == v and (
+                was[k] == v or k == "line-endings"):  # nothing is there, and nothing is to be made
+            if changed or r["ask"]:
+                write.append((k, v))
+        elif changed or r["ask"] or r["repair"]:
+            go.append((k, v))
+    with contextlib.redirect_stdout(sys.stderr):  # record() talks to a terminal, not to the panel
+        for k, v in write:
+            record(project, k, v)
+    said = ["{}: {}".format(rows[k]["name"], next(x["label"] for x in rows[k]["choices"] if x["value"] == v))
+            for k, v in write if k in picks]
+    return {"said": said, "go": " ".join(["go"] + ["{}={}".format(k, v) for k, v in go])
+            if go or view["repairs"] else None}
 
 
-# ---------------------------------------------------------------- the table, on its own
+def reply(project, text, *, codex=False):
+    """The owner's answer to the text list, carried as far as code can. Prints what to tell them."""
+    view = status(project, codex=codex, fast=True)["view"]
+    if view["blocked"]:
+        print(view["blocked"])
+        return 1
+    try:
+        what, got = listing.parse(text, view)
+    except listing.Refuse as e:
+        print("Nothing saved. Tell the owner: {}".format(e))
+        return 1
+    if what == "no":
+        print("Nothing saved, nothing changed. Tell the owner so in one line.")
+        return 0
+    if what == "explain":
+        print("Show the owner this, as it is (Markdown), and that the list still waits for their answer:\n\n"
+              + "\n\n".join(listing.explain(k, codex=codex) for k in got))
+        return 0
+    try:
+        out = save_picks(project, got, codex=codex)
+    except InitError as e:
+        print("Nothing saved. Tell the owner: {}".format(e))
+        return 1
+    if out["said"]:
+        print("Saved. " + " \u00b7 ".join(out["said"]))
+    if out["go"]:
+        print("Left for you: /soul-init's *Carry out* step with exactly this: {}".format(out["go"]))
+    elif not out["said"]:
+        print("Nothing to change: the settings are as shown. Tell the owner so in one line.")
+    return 0
 
-def settings_table(project, *, plain=False, fast=False, codex=False):
-    """(exit code, text): the settings table on any project, set up or new; where the saved
-    answers cannot be read (a broken vault link, a stop), why not."""
-    st = status(project, codex=codex, fast=fast)
-    if st["table"]:
-        return 0, st["table"]["plain" if plain else "markdown"]
-    why = [i["detail"] for i in st["items"] if i["action"] == "stop"
-           or (i["key"] == "vault-link" and i["action"] != "none")]
-    return 1, "Soul's settings cannot be read here yet: {} Run /soul-init.".format(
-        " ".join(why) or "the record is not reachable.")
 
+# ---------------------------------------------------------------- the prompt hook
 
-# The prompt hook (UserPromptSubmit): the table on screen before Claude answers, when the
-# owner types /soul-init or asks about Soul's settings in plain words. Written because a
-# session given the table skipped it and went straight to the setup question (a website
-# project, 2026-12-17, Opus 5.5); the owner: "no scenarios in which the settings ... are not
-# shown" (2026-12-18, Q87). Claude Code shows `systemMessage` to the owner as plain text and
-# gives Claude none of it (tried 2026-12-18), so the table also goes in as context.
+# UserPromptSubmit: the list on screen before the AI answers, when the owner types /soul-init
+# (where the panel does not take it) or asks about Soul's settings in plain words. Written because a
+# session given the table skipped it and went straight to the setup question (a website project,
+# 2026-12-17, Opus 5.5); the owner: "no scenarios in which the settings ... are not shown"
+# (2026-12-18, Q87). Both apps show `systemMessage` to the owner as plain text and give the AI none
+# of it (Claude Code tried 2026-12-18), so the list also goes in as context.
 INIT_RE = re.compile(r"^\s*(?:<[^>]*>[^<]*</[^>]*>\s*|<[^>]*>\s*)*"
-                     r"/(?:soul-system:)?soul-init(?:\s|$)", re.DOTALL)
+                     r"[/$](?:soul-system:)?soul-init(?:\s+(?P<args>\S[^<]*))?\s*(?:<|$)", re.DOTALL)
 ASK_RE = re.compile(r"\bsoul\b.{0,40}\bsettings?\b|\bsettings?\b.{0,40}\bsoul\b",
                     re.IGNORECASE | re.DOTALL)
 QUESTION_RE = re.compile(r"\?|^\s*(?:what|which|show|list|how|tell)\b", re.IGNORECASE)
+SHOWN = "Soul's prompt hook has already shown the owner, for this prompt, "
 
 
-def prompt_hook(data):
+def prompt_hook(data, *, codex=False):
     """The hook's JSON output for one prompt, or None to stay silent. Fails open."""
     prompt = data.get("prompt") or ""
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    project = (None if codex else os.environ.get("CLAUDE_PROJECT_DIR")) or data.get("cwd") or os.getcwd()
     if not os.path.isdir(project):
         return None
-    typed = bool(INIT_RE.search(prompt))
+    typed = INIT_RE.search(prompt)
+    if typed and typed.group("args"):  # `go ...` carries a save out, `revisit ...` asks one thing
+        return None
     if not typed:
-        if (prompt.lstrip().startswith("/") or len(prompt) > 600 or "settings.md" in prompt
+        if (prompt.lstrip().startswith(("/", "$")) or len(prompt) > 600 or "settings.md" in prompt
                 or not ASK_RE.search(prompt) or not QUESTION_RE.search(prompt)):
             return None
         gate = rulescopy._load("hooks/pre-completion-verify.py")
         if not gate._is_soul_project(project):  # a plain question: Soul projects only
             return None
-    code, text = settings_table(os.path.realpath(project), plain=True, fast=True)
-    cmd = "python3 {} settings {}".format(os.path.join(ROOT, "tools", "init-status.py"),
-                                           shlex.quote(project))
-    context = ("Soul's prompt hook has already shown the owner, for this prompt, why this "
-               "project's settings cannot be read yet (below).\n\n" + text) if code else (
-               "Soul's prompt hook has already shown the owner, for this prompt, this "
-               "project's settings as the list below; do not print them again unless the "
-               "owner asks. The same "
-               "settings as a Markdown table: `{}`. Line endings are left to /soul-init's own "
-               "check.\n\n{}".format(cmd, text))
+    project = os.path.realpath(project)
+    view = status(project, codex=codex, fast=True)["view"]
+    text = listing.render(view)
+    if view["blocked"]:
+        context = SHOWN + "why this project's settings cannot be read yet (below).\n\n" + text
+    else:
+        context = (SHOWN + "this project's settings as the list below: do not print it again. Their answer to it "
+                   "(\"ok\", \"6a 9b\", \"? 9\", \"no\", or the same in other words, which you turn into "
+                   "this form) goes, as it is, to `sh {} tools/init-status.py reply {}{} '<their answer>'`; then do "
+                   "what it prints.\n\n{}".format(
+                       shlex.quote(os.path.join(ROOT, "tools", "py.sh")), "--codex " if codex else "",
+                       shlex.quote(project), text))
     return {"systemMessage": text,
             "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                    "additionalContext": context}}
@@ -2195,150 +1860,68 @@ def prompt_hook(data):
 
 # ---------------------------------------------------------------- explanations
 
-def _choices(key):
-    """[(value, label, description)] for the explanations, from the question wording."""
-    if key in EXTRAS:
-        m = QUESTIONS["extras"]["members"][key]
-        return [("yes", m["label"], m["description"]),
-                ("declined" if key == "history-scan" else "no", "No", EXTRA_NO[key])]
-    return [(o["value"], o["label"], o["description"]) for o in QUESTIONS[key]["options"]]
-
-
-def _sentence(text):
-    text = text.rstrip(".")
-    return text[0].upper() + text[1:] + "."
-
-
-def explain_parts(key):
-    p = PLAN[key]
-    opts = [(label + (" (the default)" if value == p["default"] else ""), _sentence(desc))
-            for value, label, desc in _choices(key)]
-    return {"name": p["name"], "meaning": p["meaning"], "options": opts,
-            "more": p["more"], "revisit": "/soul-init revisit {}".format(key)}
-
-
-def explain_block(key):
-    """One item's explanation, as Markdown: an icon and a bold name, then a bullet for
-    each choice (the owner, at the trial: "needs better formatting or just an icon for
-    each item. the white runs together")."""
-    e = explain_parts(key)
-    out = ["{} **{}** \u2014 {}".format(PLAN[key]["icon"], e["name"], e["meaning"])]
-    for label, desc in e["options"]:
-        base, dflt, _ = label.partition(" (the default)")
-        out.append("- **{}**{}: {}".format(base, " (default)" if dflt else "", desc))
-    if e["more"]:
-        out.append("- " + e["more"])
-    out.append("- Change it later: `{}`".format(e["revisit"]))
-    return "\n".join(out)
-
-
-def repairs_block(name, keys):
-    out = ["\U0001F527 **{}** \u2014 with no question:".format(name)]
-    out += ["- **{}**: {}".format(_sentence(words)[:-1], why)
-            for k, words, why in REPAIRS if k in keys]
-    return "\n".join(out)
-
-
-def explain_text(st, *, codex=False):
-    plan = st.get("plan")
-    if not (plan and st["fresh"]):  # already set up: every setting, as in the table
-        out = [explain_block(k) for k in TABLE_KEYS
-               if not (k == "guard" and codex)]
-        return "\n\n".join(out + [repairs_block(ln["name"], ln["default"]["value"])
-                                   for ln in (plan or {"lines": []})["lines"]
-                                   if ln["key"] == "repairs"]) + "\n"
-    out = [repairs_block(ln["name"], ln["default"]["value"]) if ln["key"] == "repairs"
-           else explain_block(ln["key"]) for ln in plan["lines"]]
-    return "\n\n".join(out) + "\n"
+def explain_text(keys, *, codex=False):
+    return "\n\n".join(listing.explain(k, codex=codex) for k in keys or [
+        s["key"] for s in listing.SETTINGS]) + "\n"
 
 
 def doc_text():
-    """docs/setup-choices.md: the explanations and the question wording, for a reader
-    new to Soul. Never the version number, nothing about one machine."""
+    """docs/setup-choices.md: every setting, for a reader new to Soul. Never the version number,
+    nothing about one machine."""
     out = [
         "# Setup choices", "",
-        "<!-- Generated by `python3 tools/init-status.py doc` from the wording in that "
-        "tool. Change the wording there, then regenerate this page; `doc --check` fails "
-        "while the two differ. -->", "",
-        "When you run `/soul-init` in a project, Soul shows the whole setup it would make "
-        "before it writes anything. Soul is a set of rules and notes that help Claude keep "
-        "track of a project: what was decided, why, and what comes next. This page "
-        "explains each line of that setup and each choice you are offered.", "",
-        "## How it goes", "",
-        "1. Soul looks at the project and works out what is already in place. Your "
-        "answers are kept in `.soul/settings.md` inside the project, so a setting you "
-        "answered before is not asked again. (In older versions the file was "
-        "`.soul/init.md`; Soul still reads that name and renames the file the next time you "
-        "run `/soul-init`.)",
-        "2. In a project already set up, it first shows a table of every setting: its value "
-        "now, its choices and the default. Then it asks only what needs an answer.",
-        "3. A few projects get a short question next: for example, whether to use a "
-        "log of decisions you already keep in another folder.",
-        "4. Then one dialog shows the plan: a line for each setting never answered, saying "
-        "what it is and what Soul would do. When where Soul's log lives is not settled, "
-        "that question is in the same dialog.",
-        "5. The dialog asks: \"{}\"".format(NEXT_TEXT),
+        "<!-- Generated by `python3 tools/init-status.py doc` from tools/setup_list.py and that tool. "
+        "Change the wording there, then regenerate this page; `doc --check` fails while the two "
+        "differ. -->", "",
+        "Type `/soul-init` in a project to see every Soul setting on one screen: what is picked now, "
+        "the other choices, and what the picked one does. Change what you like, then save once. "
+        "Nothing is written before that.", "",
+        "- **Claude Code** in a terminal, the desktop app or VS Code (2.1.337 or newer) shows a panel: "
+        "move with Tab or the mouse, press Enter to pick, then **Save**. Escape leaves everything as it is.",
+        "- **Codex, the phone app and older versions** show the same settings as a numbered list. Answer "
+        "in one short reply: `ok` saves it as shown, `6a 9b` changes lines 6 and 9 and saves, `? 9` "
+        "explains line 9, `no` leaves everything as it is.", "",
+        "Your answers are kept in `.soul/settings.md` inside the project. (In older versions the file "
+        "was `.soul/init.md`; Soul still reads that name and renames the file the next time you save.)", "",
     ]
-    out += ["   - **{}**: {}".format(label, desc) for _, label, desc in NEXT_OPTIONS]
+    for group, title in listing.GROUPS:
+        out += ["## " + title.capitalize(), ""]
+        for s in (s for s in listing.SETTINGS if s["group"] == group):
+            out += ["### " + s["name"], "", s["what"], ""]
+            out += ["- **{}**{}: {}".format(label, " (the default)" if v == s["default"] else "", what)
+                    for v, label, what in s["choices"]]
+            out += ["", s["more"]] if s["more"] else []
+            out += ["", "In Codex: " + s["codex"]] if s.get("codex") else []
+            old = [o for o in s["old"] if o != s["key"]]
+            out += ["", "Its line in `.soul/settings.md` starts with `{}:`{}.".format(
+                s["key"], "; up to version 4.4 it was called {}".format(old[0]) if old else ""), ""]
     out += [
-        "6. After **Modify setup** the plan is shown again with your changes, and the "
-        "first choice reads **{}**. In a project already set up it opens only the settings "
-        "that need an answer; `/soul-init revisit <setting>` changes any other."
-        .format(USE_MODIFIED), "",
-        "Nothing is written until you choose that first option. The setup then ends, with "
-        "three exceptions: a private vault adds two steps (see below); typing private names "
-        "or choosing Released adds one.", "",
-        "## Where Soul's log lives", "",
-        "> " + QUESTIONS["record"]["text"], "",
-    ]
-    out += ["- **{}**: {}".format(o["label"], o["description"])
-            for o in QUESTIONS["record"]["options"]]
-    out += ["", PLAN["record"]["more"], "",
-            "To change it later, run `{}`.".format(explain_parts("record")["revisit"]), "",
-            "## The other lines", ""]
-    for key in PLAN_KEYS[1:]:
-        e = explain_parts(key)
-        out += ["### " + e["name"], "", e["meaning"], ""]
-        out += ["- **{}**: {}".format(label, desc) for label, desc in e["options"]]
-        out += [""] + ([e["more"], ""] if e["more"] else [])
-        out += ["To change it later, run `{}`.".format(e["revisit"]), ""]
+        "## Always on", "",
+        "These have no switch.", "",
+        "| What | In Claude Code | In Codex |", "|---|---|---|"]
+    out += ["| **{}** | {} | {} |".format(a["name"], a["what"], a["codex"] or "the same") for a in listing.ALWAYS]
     out += [
-        "Hand-commit hooks and the history scan are not set up by the default setup; "
-        "the plan lists them under \"Not set up\", and **Modify setup** can add them.", "",
-        "## Only keeping notes", "",
+        "", "## Only keeping notes", "",
         "A project can keep notes without the rest of Soul. Typing `/soul-capture` in a "
         "project that does not use Soul offers *Just keep notes*: the entry is saved in "
-        "`.soul/`, git ignores that folder, and Soul's rules, checks, secret guard and "
-        "reminders stay off (`mode: notes` in `.soul/settings.md`). Running `/soul-init` "
-        "there shows the setup on this page as for a new project. When you accept it, the "
-        "`mode:` line goes, every entry is kept, and you choose where the log lives. *Not "
-        "now* changes nothing.", "",
-        "## The secret guard", "",
-        "Soul checks the commits and pushes Claude makes in a project that uses Soul. This "
-        "is on from the next session after the setup, with no question. To turn it off in "
-        "one project, run `/soul-init revisit guard`, which asks:", "",
-        "> " + QUESTIONS["guard"]["text"], "",
-    ]
-    out += ["- **{}**: {}".format(label, _sentence(desc))
-            for _, label, desc in _choices("guard")]
+        "`.soul/`, git ignores that folder, and Soul's rules, checks and reminders stay off "
+        "(`mode: notes` in `.soul/settings.md`). `/soul-init` there shows the settings on this page; "
+        "saving turns the rest on and keeps every entry.", "",
+        "## What saving also does", "",
+        "Some things need no question: they follow from answers already given, or from what Soul finds "
+        "in the project. The list names them under the settings.", ""]
+    out += ["- **{}**: {}".format(words[0].upper() + words[1:], why) for _, words, why in REPAIRS]
     out += [
-        "", "`pre-commit install` and `git lfs install` fail inside a session that started "
-        "with the guard on. After you turn it off they work from the next session on. [How "
-        "the guard works](../operations/secret-guard.md).", "",
-        "## Also fixes", "",
-        "Some things need no question: they follow from answers already given, or from "
-        "what Soul finds in the project. The plan names them on its \"Also fixes\" line "
-        "(\"Also sets up\" in a project new to Soul).",
-        "",
-    ]
-    out += ["- **{}**: {}".format(_sentence(words)[:-1], why) for _, words, why in REPAIRS]
-    out += [
-        "", "One repair comes before all of this: a broken link to this project's log in your "
-        "vault is made again first, because your saved answers are behind it.",
-        "", "## A private vault", "",
-        "A vault is a separate private git repo of yours that can hold the logs of all "
-        "your projects. A project whose log is in the vault keeps only a link to it. "
-        "Choosing **In a private vault** adds two questions.", "",
+        "", "A broken link to this project's notes in your vault is made again before anything else, "
+        "because your saved answers are behind it.", "",
+        "After the save, Soul asks a question only where your files call for one: whether notes you "
+        "already keep should be used, whether working files should move into `.ai/`, whether the "
+        "handoff should go into your vault, and, in a repo inside another Soul project, where its plan "
+        "is kept.", "",
+        "## A private vault", "",
+        "A vault is a separate private git repo of yours that can hold the notes of all "
+        "your projects. A project whose notes are in the vault keeps only a link to it. "
+        "Picking **Private vault** adds two questions.", "",
         "> " + VAULT_WHICH, "",
         "- **Use ~/soul-vault** (or the vault this machine already uses): \"{}\" when it "
         "is there; \"{}\" when it is not.".format(VAULT_HAVE, VAULT_NEW + VAULT_BECOMES),
@@ -2355,13 +1938,10 @@ def doc_text():
     out += ["- **{}**: {}".format(label, desc) for _, label, desc in VAULT_CONFIRM_OPTIONS]
     out += [
         "", "## Changing an answer later", "",
-        "Each answer is one dated line in `.soul/settings.md`. To be asked again, run "
-        "`/soul-init revisit <setting>` (for example `/soul-init revisit stage`); with "
-        "no setting named, every remembered answer but the `guard:`, `mode:` and `plan:` "
-        "lines is forgotten; answers Soul reads from the project's files stay. The setup does "
-        "not ask about those three. `/soul-handoff` offers a `plan.md` once and records your answer "
-        "there: `/soul-init revisit plan` forgets it, and the next handoff you run asks "
-        "again. `/soul-init revisit guard` asks about the secret guard (above).",
+        "Type `/soul-init` again: it always shows everything. `/soul-init revisit <setting>` (for "
+        "example `/soul-init revisit stage`) asks about one setting; the names on this page work, and so "
+        "do the older ones. With no setting named it forgets every saved answer but `guard:`, `mode:` "
+        "and `plan:`; answers Soul reads from the project's files stay.",
     ]
     return "\n".join(out) + "\n"
 
@@ -2379,20 +1959,24 @@ def doc(check):
     return 0
 
 
+# ---------------------------------------------------------------- status
+
 def _fast_line_endings(c):
-    """The line-endings row without its check: the check reads every file and took 19.5 s
-    of a 21 s status on a large repo on /mnt/d (2026-12-18), too slow for the prompt hook."""
-    if not ((c["git"] and c["top"]) or _vault_top(c)):
+    """The rule file alone, not every file: the full check took 19.5 s of a 21 s status on a large
+    repo on /mnt/d (2026-12-18), too slow for a list somebody waits for."""
+    tops = [t for t in (c["top"] if c["git"] else None, _vault_top(c)) if t]
+    if not tops:
         return None
     rec = c["answers"].get("line-endings")
     if rec and rec[0] == "no":
         return _recorded("line-endings", rec, detail="You chose not to add the rule.")
-    return _item("line-endings", detail="Not read for this list (it reads every file); the setup checks it")
+    if all(eol.rule_in_effect(t) for t in tops):
+        return _item("line-endings", "none", "ok", None, "inferred", "The rule is in place.")
+    return _item("line-endings", "ask", detail="The rule is missing.")
 
 
-def status(project, force=(), choose=None, *, codex=False, fast=False):
-    """`fast`: no line-endings check (see _fast_line_endings); for the settings table only."""
-    choose = dict(choose or {})
+def status(project, force=(), *, codex=False, fast=False):
+    """`fast`: the line endings by their rule file alone (see _fast_line_endings)."""
     c = gather(project)
     c["codex"] = codex
     vault_item = check_vault_link(c)
@@ -2407,148 +1991,90 @@ def status(project, force=(), choose=None, *, codex=False, fast=False):
         "layout": check_layout(c),
         "line-endings": _fast_line_endings(c) if fast else check_line_endings(c),
         "mind": None if codex else check_mind(c), "existing-store": check_existing_store(c),
-        "upkeep": check_upkeep(c), "guard": check_guard(c), "plan": check_plan(c),
-        "lead": check_lead(c),
+        "upkeep": check_upkeep(c), "upkeep-step": check_step(c), "guard": check_guard(c),
+        "plan": check_plan(c), "lead": check_lead(c),
     }
-    # --ask: the owner's way back to a question an inferred or recorded answer settled.
-    # A repair or a stop stays what it is; a scan that cannot run is not offered.
-    for k in force:
-        i = found.get(k)
-        if k not in FORCEABLE or i is None or i["action"] != "none":
-            continue
-        if k == "history-scan" and not shutil.which("gitleaks"):
-            continue
-        i["action"] = "ask"
-        i.pop("notice", None)  # a guard line not understood: the question settles it
     # Never offer the sidecar while the record's own place is still open: the owner
     # could answer `record vault` and `sidecar move`, opposite layouts. Found by the
     # v3.7.0 replay's reviewer (2026-10-27) in released v3.6.3.
     rec_item, sc_item = found["record"], found["sidecar"]
     if sc_item and sc_item["action"] == "ask" and rec_item and \
-            rec_item["action"] in ("ask", "repair"):
+            ("record" in force or rec_item["action"] in ("ask", "repair")):
         found["sidecar"] = None
-    items = [found[k] for k in KEYS if found[k] is not None]
-    asked = {i["key"]: i for i in items if i["action"] == "ask"}
-    for k, i in asked.items():
-        if k in EXTRAS:
-            i["group"] = "extras"
-            continue
-        i["question"] = render_question(k, public=public["value"], vault=c["vault"],
-                                        path=i.pop("path", None), n=i.pop("count", None))
-        i["group"] = i["question"]["group"]
-    # The single-question rounds come first, as before. A key forced with --ask is asked
-    # directly as today's picker (that is how /soul-init revisit asks) and is never a
-    # plan line; every other unanswered choice is a line of the plan.
-    forced = {k for k in force if k in FORCEABLE}
-    rounds = [[k] for k in SINGLE if k in asked]
-    main = [k for k in MAIN if k in asked and k in forced]
-    rounds += [main[i:i + 4] for i in range(0, len(main), 4)]
-    lines = [k for k in PLAN_KEYS if k in asked and k not in forced]
-    forced_members = [k for k in EXTRAS if k in asked and k in forced]
-    plan_members = [k for k in EXTRAS if k in lines]
-    # One extras item: the forced members when any (asked now), else the plan's (asked
-    # only under Modify setup).
-    members = forced_members or plan_members
-    # While the vault holds this record and nothing links to it, nothing else can be
-    # recorded here (record() refuses; a local .soul/ would be TWO COPIES): link first.
-    if "vault-link" in asked and found["vault-link"]["value"] != "broken":
-        rounds, members, lines = [["vault-link"]], [], []
-    # A broken link hides the record and every saved answer: nothing is asked and no plan is
-    # offered until it is linked again. Until 4.1.0 the plan offered the defaults here, and
-    # carrying it out after the re-link wrote them over the answers in the vault.
+    # While the vault holds this record and nothing links to it, nothing else can be recorded here
+    # (record() refuses; a local .soul/ would be TWO COPIES): link first. A broken link hides the
+    # record and every saved answer: until 4.1.0 the defaults were offered there, and carrying them
+    # out after the re-link wrote them over the answers in the vault.
+    unlinked = bool(vault_item) and vault_item["action"] == "ask"
     relink = bool(vault_item) and vault_item["value"] == "broken"
-    if relink:
-        rounds, members, lines = [], [], []
-    if members:
-        ex = _item("extras", "ask", detail="One combined question for: {}.".format(
-            ", ".join(members)))
-        ex["members"] = members
-        ex["question"] = render_question("extras", members=members)
-        ex["group"] = "extras"
-        items.append(ex)
-        if forced_members:
-            rounds.append(["extras"])
-    ignored = [k for k in choose if k not in lines]
-    if ignored:  # warn, never fail: a stale --choose from an earlier screen
-        print("init-status: --choose ignores {} (not a line of this plan)".format(
-            ", ".join(ignored)), file=sys.stderr)
-    plan = None
-    if lines:
-        plan = build_plan(c, found, public["value"], lines, choose,
-                          extras=bool(plan_members and not forced_members))
-    # Not on a fresh project (the plan shows every line there), not while a stop or an
-    # unlinked vault record hides the real answers, and not for a setting asked by name.
-    settings = table = None
-    hidden = relink or rounds[:1] == [["vault-link"]] or any(
-        i["action"] == "stop" for i in items)
-    if not hidden:  # the `settings` command and the prompt hook show it on every project
-        table = {"markdown": settings_text(c, found, False),  # shown alone: no plan follows
-                 "plain": settings_text(c, found, False, plain=True)}
-    if not (c["fresh"] or force or hidden):
-        settings = settings_text(c, found, bool(plan))  # in /soul-init a plan may follow
-        if plan and codex:  # Codex sends plan.prompt as its one message: the table too
-            plan["prompt"] = settings + "\n\n" + plan["prompt"]
-    return {"project": project, "fresh": c["fresh"], "items": items, "rounds": rounds,
-            "settings": settings, "plan": plan, "table": table}
+    why = [i["detail"] for i in found.values() if i and i["action"] == "stop"
+           or i is vault_item and (unlinked or relink)]
+    blocked = "Soul's settings cannot be read here yet. {}".format(" ".join(why)) if why else ""
+    view = build_view(c, found, blocked)
+    # --ask: the owner's way back to one question, whatever the files say. A repair or a stop stays
+    # what it is; a scan that cannot run is not offered.
+    forced = []
+    for k in force:
+        i = found.get(k)
+        if k not in FORCEABLE or blocked or (i is None and k != "upkeep-step") or (
+                i and i["action"] in ("repair", "stop")) or (
+                k == "history-scan" and not shutil.which("gitleaks")) or (k == "guard" and codex):
+            continue
+        if i is None:
+            i = found[k] = _item(k)
+        i["action"] = "ask"
+        i.pop("notice", None)  # a guard line not understood: the question settles it
+        forced.append(k)
+    items = [found[k] for k in KEYS if found[k] is not None]
+    for i in items:
+        if i["action"] == "ask":
+            i["question"] = render_question(i["key"], public=public["value"], path=i.pop("path", None),
+                                            n=i.pop("count", None))
+    asked = [i["key"] for i in items if i["action"] == "ask"]
+    # What /soul-init asks: a setting named with --ask, and the questions that are no setting. The
+    # settings never answered are lines of the list.
+    rounds = [[k] for k in SINGLE if k in asked] + [forced[i:i + 4] for i in range(0, len(forced), 4)]
+    if unlinked:
+        rounds = [["vault-link"]]
+    elif relink:
+        rounds = []
+    return dict({"project": project, "fresh": c["fresh"], "items": items, "rounds": rounds, "view": view},
+                **vault_plan(project))
 
 
 def print_text(st):
     items = st["items"]
     by = {i["key"]: i for i in items}
-    stops = [i for i in items if i["action"] == "stop"]
-    notices = [i for i in items if i.get("notice")]
-    done = [i for i in items if i["action"] == "none" and i not in notices]
-    repairs = [i for i in items if i["action"] == "repair"]
+    said = lambda i: LABELS.get(i["key"], i["key"])
     print("/soul-init status: {}{}".format(st["project"], " (fresh)" if st["fresh"] else ""))
-    if stops:
-        print("\nStop")
-        for i in stops:
-            print("  {}: {}".format(LABELS.get(i["key"], i["key"]), i["detail"]))
-    if notices:
-        print("\nFor you to settle")
-        for i in notices:
-            print("  {}: {}".format(LABELS.get(i["key"], i["key"]), i["detail"]))
-    if done:
-        print("\nAll set")
-        for i in done:
-            label = LABELS.get(i["key"], i["key"])
-            if i["value"] is None:
-                print("  {}: {}".format(label, i["detail"]))
-            else:
-                print("  {}: {}  {}{}".format(label, i["value"], i["date"] or (
+    notices = [i for i in items if i.get("notice")]
+    for title, some in (("Stop", [i for i in items if i["action"] == "stop"]),
+                        ("For you to settle", notices),
+                        ("All set", [i for i in items if i["action"] == "none" and i not in notices]),
+                        ("Repairs", [i for i in items if i["action"] == "repair"]),
+                        ("Never answered", [i for i in items if i["action"] == "ask"
+                                            and i["key"] not in sum(st["rounds"], [])])):
+        if some:
+            print("\n" + title)
+        for i in some:
+            if title == "All set" and i["value"] is not None:
+                print("  {}: {}  {}{}".format(said(i), i["value"], i["date"] or (
                     "(the default)" if i["source"] == "default" else "(found)"),
                                               "  (not found)" if i.get("missing") else ""))
-    if repairs:
-        print("\nRepairs")
-        for i in repairs:
-            print("  {}: {}".format(LABELS.get(i["key"], i["key"]), i["detail"]))
+            else:
+                print("  {}: {}".format(said(i), i["detail"]))
     if st["rounds"]:
         print("\nTo ask")
-        for n, rnd in enumerate(st["rounds"], 1):
-            print("  Round {}:".format(n))
-            for k in rnd:
-                q = by[k]["question"]
-                print("    [{}] {}".format(k, q["text"]))
-                for j, o in enumerate(q["options"]):
-                    print("      - {} — {}{}".format(o["label"], o["description"],
-                                                    "  (recommended)" if j == q["recommended"]
-                                                    else ""))
-                if by[k]["detail"] and k != "extras":
-                    print("      why: {}".format(by[k]["detail"]))
-    plan = st.get("plan")
-    if plan:  # the plan and its one dialog, where the main and extras rounds used to be
-        print("\nThe plan")
-        for ln in plan["text"].splitlines():
-            if not ln.startswith("```"):  # the fences of a "changed from" line
-                print("  " + ln if ln else "")
-        for q in plan["screen"]:
-            print("\n  [{}] {}".format(q["key"], q["text"]))
-            for j, o in enumerate(q["options"]):
-                print("    - {} — {}{}".format(o["label"], o["description"],
-                                              "  (recommended)" if j == q["recommended"]
-                                              else ""))
-    if not (repairs or st["rounds"] or stops or notices or plan):
-        print("\nAll set — nothing to do.")
+    for k in sum(st["rounds"], []):
+        q = by[k]["question"]
+        print("  [{}] {}".format(k, q["text"]))
+        for j, o in enumerate(q["options"]):
+            print("    - {} — {}{}".format(o["label"], o["description"],
+                                          "  (recommended)" if j == q["recommended"] else ""))
+        if by[k]["detail"]:
+            print("    why: {}".format(by[k]["detail"]))
+    if not notices and all(i["action"] == "none" for i in items):
+        print("\nAll set \u2014 nothing to do.")
 
 
 # ---------------------------------------------------------------- entry
@@ -2560,19 +2086,22 @@ def main():
     s = sub.add_parser("status", help="what is set, what to repair, what to ask (no writes)")
     s.add_argument("project")
     s.add_argument("--json", action="store_true")
-    s.add_argument("--ask", action="append", default=[], metavar="KEY",
-                   help="ask this key's question this run even when it is answered")
-    s.add_argument("--choose", action="append", default=[], metavar="KEY=VALUE",
-                   help="show the plan with this value in place of the default (no write)")
-    t = sub.add_parser("settings", help="every setting, its value and its other choices "
-                       "(no writes)")
+    s.add_argument("--ask", action="append", default=[], metavar="SETTING",
+                   help="ask about this setting this run, even when it is answered")
+    t = sub.add_parser("list", aliases=["settings"], help="every setting on one list (no writes)")
     t.add_argument("project")
-    t.add_argument("--plain", action="store_true", help="plain lines, not a Markdown table")
-    t.add_argument("--fast", action="store_true",
-                   help="skip the line-endings check, which reads every file")
+    t.add_argument("--markdown", action="store_true", help="for the AI to print")
+    t.add_argument("--json", action="store_true", help="for the panel")
+    y = sub.add_parser("reply", help="take the owner's short answer to the list")
+    y.add_argument("project")
+    y.add_argument("words", nargs="+")
+    a = sub.add_parser("save", help="save the list with these picks (the panel's Save); prints JSON")
+    a.add_argument("project")
+    a.add_argument("picks", nargs="*", metavar="KEY=VALUE")
     sub.add_parser("prompt-hook", help="the UserPromptSubmit hook (reads its JSON on stdin)")
-    e = sub.add_parser("explain", help="a short paragraph on each line of the plan")
+    e = sub.add_parser("explain", help="a short paragraph on each setting")
     e.add_argument("project")
+    e.add_argument("settings", nargs="*")
     d = sub.add_parser("doc", help="print docs/setup-choices.md from the same texts")
     d.add_argument("--check", action="store_true",
                    help="exit 1 when the committed page differs")
@@ -2580,7 +2109,7 @@ def main():
     r.add_argument("project")
     r.add_argument("key")
     r.add_argument("value", nargs="+")
-    v = sub.add_parser("revisit", help="forget answers (all when no key is named)")
+    v = sub.add_parser("revisit", help="forget answers (all when no setting is named)")
     v.add_argument("project")
     v.add_argument("keys", nargs="*")
     n = sub.add_parser("rename-settings", help="rename .soul/init.md to .soul/settings.md")
@@ -2590,9 +2119,10 @@ def main():
     x = sub.add_parser("end-notes", help="take mode: notes out, for the full setup")
     x.add_argument("project")
     x.add_argument("where", choices=("git", "local", "vault"))
-    for command in (s, e, v, t):
+    for command in (s, e, v, t, y, a):
         command.add_argument("--codex", action="store_true",
-                             help="leave Claude's rules copy (it imports the Mind) to Claude Code")
+                             help="as Codex has it: Claude's rules copy (it imports the Mind) is left to "
+                                  "Claude Code")
     try:
         args = ap.parse_args()
     except SystemExit as exc:
@@ -2602,7 +2132,7 @@ def main():
     if args.cmd == "prompt-hook":
         try:
             out = prompt_hook(json.load(sys.stdin))
-        except Exception:  # fail open: a prompt is never held up by this table
+        except Exception:  # fail open: a prompt is never held up by this list
             return 0
         if out:
             print(json.dumps(out))
@@ -2613,38 +2143,39 @@ def main():
         return 2
     try:
         if args.cmd == "record":
-            return record(project, args.key, " ".join(args.value))
+            return record(project, listing.resolve([args.key])[0], " ".join(args.value))
         if args.cmd == "revisit":
-            return revisit(project, args.keys, codex=args.codex)
+            return revisit(project, listing.resolve(args.keys), codex=args.codex)
         if args.cmd == "rename-settings":
             return rename_settings(project)
         if args.cmd == "keep-notes":
             return keep_notes(project)
         if args.cmd == "end-notes":
             return end_notes(project, args.where)
-        if args.cmd == "settings":
-            code, text = settings_table(project, plain=args.plain, fast=args.fast,
-                                        codex=args.codex)
-            print(text)
-            return code
-        if args.cmd == "explain":
-            sys.stdout.write(explain_text(status(project, codex=args.codex), codex=args.codex))
+        if args.cmd in ("list", "settings"):
+            view = status(project, codex=args.codex, fast=True)["view"]
+            print(json.dumps(view) if args.json else listing.render(view, md=args.markdown))
+            return 1 if view["blocked"] else 0
+        if args.cmd == "reply":
+            return reply(project, " ".join(args.words), codex=args.codex)
+        if args.cmd == "save":
+            picks = dict(p.partition("=")[::2] for p in args.picks)
+            print(json.dumps(save_picks(project, picks, codex=args.codex)))
             return 0
-        choose = parse_choose(args.choose)
-        if "plan" in args.ask:  # v3.19.0 (PL23): say who asks it, not "files call for it"
-            print("init-status: --ask plan: /soul-init never asks the plan.md setting; "
-                  "/soul-handoff offers a plan.md when no `plan:` line is recorded "
-                  "(`revisit plan` forgets the line)", file=sys.stderr)
-        if "lead" in args.ask:  # v3.21.0 (SOUL-I107): the skill asks it, not the files
-            print("init-status: --ask lead: the lead question is asked by /soul-init itself, "
-                  "once, in a repo inside another Soul project (`revisit lead` forgets the "
-                  "answer, and the next /soul-init asks again)", file=sys.stderr)
-        skip = [k for k in args.ask if k not in FORCEABLE and k not in (*NOT_ASKED, "lead")]
-        if skip:  # warn, never fail: /soul-init revisit passes the keys the owner named
-            print("init-status: --ask ignores {} (asked only when the files call for it; "
-                  "forceable: {})".format(", ".join(skip), ", ".join(FORCEABLE)),
-                  file=sys.stderr)
-        st = status(project, force=args.ask, choose=choose, codex=args.codex)
+        if args.cmd == "explain":
+            keys = listing.resolve(args.settings)
+            unknown = [w for w in keys if not listing.get(w)]
+            if unknown:
+                raise InitError("no setting is called {}".format(", ".join(unknown)))
+            sys.stdout.write(explain_text(keys, codex=args.codex))
+            return 0
+        ask = listing.resolve(args.ask)
+        skip = [w for w in ask if w not in FORCEABLE]
+        if skip:  # warn, never fail: /soul-init revisit passes the names the owner used
+            print("init-status: --ask ignores {} (asked only when the files call for it, or by "
+                  "another command: /soul-handoff offers a plan.md). It can ask: {}".format(
+                      ", ".join(skip), ", ".join(FORCEABLE)), file=sys.stderr)
+        st = status(project, force=ask, codex=args.codex)
         if args.json:
             print(json.dumps(st, indent=2))
         else:

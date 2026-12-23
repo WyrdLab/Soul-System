@@ -9,6 +9,7 @@
   "repository": "https://github.com/WyrdLab/Soul-System",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
+  "types": "./types/index.d.ts",
   "network": {
     "hosts": [
       "api.github.com"

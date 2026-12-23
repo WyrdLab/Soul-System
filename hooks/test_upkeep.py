@@ -250,6 +250,14 @@ class Upkeep(unittest.TestCase):
         self.answer("upkeep:       no           2026-11-12")
         self.assertEqual(self.run_hook()["decision"], "block")
 
+    def test_the_step_can_be_set(self):
+        # `upkeep-step:` (Q112): the project's own number; under 50,000 counts as 50,000, and what is
+        # no number as the usual 200,000.
+        self.add(user(), size(START, write=self.cursor), user(), size(START + 60000))
+        for said, due in (("300000", False), ("soon", False), ("61000", False), ("10", True)):
+            self.answer("upkeep-step:   {}       2026-12-23".format(said))
+            self.assertEqual(bool(self.run_hook()), due, said)
+
     def test_no_block_when_the_block_cannot_be_remembered(self):
         # Unremembered, a block would come back every turn (F063): make the state file
         # unwritable — a folder in its place — and the hook must stay silent.

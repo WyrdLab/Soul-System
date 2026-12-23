@@ -38,6 +38,14 @@ if [ -z "$hook" ]; then
   echo "Soul cannot run $script: $why." >&2
   exit 127
 fi
+if [ "$script ${1:-}" = "tools/init-status.py prompt-hook" ]; then
+  # A typed /soul-init showed nothing at all, and only the AI met the error (Windows, 2026-12-23).
+  case $(cat) in
+  *'"prompt":"/soul-init'*|*'"prompt": "/soul-init'*|*'"prompt":"/soul-system:soul-init'*|*'"prompt": "/soul-system:soul-init'*)
+    msg="Soul cannot show its settings yet: $why."
+    printf '{"systemMessage": "%s", "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "%s The owner has been told; do not run Soul tools, they need Python too."}}\n' "$msg" "$msg" ;;
+  esac
+fi
 if [ "$script ${1:-}" = "hooks/secret-guard.py --session-start" ]; then
   p=${CLAUDE_PROJECT_DIR:-.}
   # A root witness.md is an ordinary name: it counts only with the old rules line.

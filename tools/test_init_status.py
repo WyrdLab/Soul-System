@@ -135,7 +135,7 @@ def main():
             write(os.path.join(b, "gitleaks"), "#!/bin/sh\nexit 0\n")
             os.chmod(os.path.join(b, "gitleaks"), 0o755)
         bins[kind] = b
-    # HOME too: the plan's default vault is ~/soul-vault, and git runs see the same HOME.
+    # HOME too: the default vault offered is ~/soul-vault, and git runs see the same HOME.
     os.makedirs(os.path.join(tmp, "home-base"))
     _GIT_ENV.update(HOME=os.path.join(tmp, "home-base"),
                     XDG_CONFIG_HOME=os.path.join(tmp, "config"))
@@ -149,26 +149,12 @@ def main():
     check("fresh: fresh is true", st["fresh"] is True, st)
     check("fresh: import is a repair, not a question", by["import"]["action"] == "repair",
           by.get("import"))
-    codex, codex_plan, reply = plan_of(env, p1, "--codex", "--ask", "import")
+    reply = run(env, "status", p1, "--json", "--codex", "--ask", "import")
+    codex = json.loads(reply.stdout)
     check("Codex setup leaves Claude imports out of its questions and repairs",
           reply.returncode == 0 and not {"import", "mind"} & {i["key"] for i in codex["items"]}
           and all("import" not in round_keys for round_keys in codex["rounds"])
-          and "import" not in str(codex_plan), codex)
-    prompt = codex_plan.get("prompt", "")
-    check("Codex setup prompt includes the storage question and final approval choices",
-          prompt.startswith(codex_plan["text"])
-          and "Only on this machine" in prompt
-          and "Nothing is written until you say go" in prompt
-          and "- Use default setup" in prompt and "- Not now" in prompt
-          and "prompt" not in st["plan"], prompt)
-    # The answer is the one `upkeep:` line Claude's upkeep hook, held-Mind notes and
-    # soul-distill read too, so Codex asks Claude's question.
-    up = next(i for i in codex["items"] if i["key"] == "upkeep")["question"]
-    up_line = next(ln for ln in codex_plan["lines"] if ln["key"] == "upkeep")["default"]
-    check("Codex asks Claude's upkeep question",
-          up["text"] == "Should the Soul keep its notes up to date on its own?"
-          and "project notes" in up["options"][0]["description"]
-          and up_line["text"].startswith("On: refreshed on their own"), (up, up_line))
+          and "rules file" not in str(codex["view"]["also"]), codex)
     pc = repo(tmp, "codex-revisit", {".soul/settings.md": "import: leave\nupkeep: off\n"})
     reply = run(env, "revisit", pc, "--codex")
     with open(os.path.join(pc, ".soul", "settings.md"), encoding="utf-8") as file:
@@ -177,13 +163,13 @@ def main():
           reply.returncode == 0 and "import: leave" in remembered
           and "upkeep: off" not in remembered, remembered)
     po = repo(tmp, "codex-override", {"AGENTS.override.md": "**Stage: prototype**\n"})
-    codex, _, _ = plan_of(env, po, "--codex")
+    codex = json.loads(run(env, "status", po, "--json", "--codex").stdout)
     stage = next(i for i in codex["items"] if i["key"] == "stage")
     check("Codex setup keeps the stage in an active override",
           stage["action"] == "none" and stage["value"] == "prototype", stage)
     pl = repo(tmp, "codex-local-stage", {"CLAUDE.md": "# Project\n",
                                          "CLAUDE.local.md": "**Stage: prototype**\n"})
-    codex, _, _ = plan_of(env, pl, "--codex")
+    codex = json.loads(run(env, "status", pl, "--json", "--codex").stdout)
     stage = next(i for i in codex["items"] if i["key"] == "stage")
     check("Codex setup reads the stage from CLAUDE.local.md, as Claude setup does",
           stage["action"] == "none" and stage["value"] == "prototype", stage)
@@ -191,55 +177,25 @@ def main():
     # check of the review fixes, 2026-12-07: read last, AGENTS.md's line won).
     pb = repo(tmp, "codex-override-wins", {"AGENTS.md": "**Stage: released**\n",
                                            "AGENTS.override.md": "**Stage: prototype**\n"})
-    codex, _, _ = plan_of(env, pb, "--codex")
+    codex = json.loads(run(env, "status", pb, "--json", "--codex").stdout)
     stage = next(i for i in codex["items"] if i["key"] == "stage")
     check("Codex setup reads the override in place of AGENTS.md",
           stage["action"] == "none" and stage["value"] == "prototype", stage)
-    # v3.13.0: the main set is plan lines, not a round; their pickers stay for Modify setup
-    check("fresh: record, stage, names, upkeep are plan lines, not a round",
-          st["rounds"] == []
-          and [ln["key"] for ln in (st.get("plan") or {}).get("lines", [])][:4]
-          == ["record", "stage", "names", "upkeep"]
-          and all(by[k]["question"]["group"] == "main"
-                  for k in ("record", "stage", "names", "upkeep")),
-          (st["rounds"], st.get("plan")))
+    # A setting never answered is a line of the list, never a question of its own (4.5).
+    check("fresh: nothing is asked in a round; the settings never answered are lines of the list",
+          st["rounds"] == [] and [k for k, a in actions(by).items() if a == "ask"]
+          == ["record", "names", "hand-hooks", "stage", "line-endings", "upkeep"]
+          and len(st["view"]["rows"]) == 10, (st["rounds"], actions(by)))
     check("fresh: no layout item", "layout" not in by)
-    check("fresh, no gitleaks: extras = hand-hooks + line-endings",
-          by["extras"]["members"] == ["hand-hooks", "line-endings"]
-          and by["history-scan"]["action"] == "none"
-          and "gitleaks" in by["history-scan"]["detail"], by.get("extras"))
-    check("fresh: extras members carry no question of their own",
-          all(by[k]["question"] is None and by[k]["group"] == "extras"
-              for k in ("hand-hooks", "line-endings")))
-    check("fresh: the extras picker is a change round of the plan, not a round",
-          (st.get("plan") or {}).get("change_rounds", [[]])[-1] == ["extras"]
-          and ["extras"] not in st["rounds"], (st["rounds"], st.get("plan")))
-    q = by["extras"]["question"]
-    check("extras: only the line-endings fix is recommended (hooks, scan are offers)",
-          q["recommended"] is not None
-          and q["options"][q["recommended"]]["key"] == "line-endings", q)
-    q = by["record"]["question"]
-    check("record question: fixed wording, three options with no vault, nothing recommended "
-          "while visibility is unknown",
-          q["text"] == "Where should Soul's log of this project's decisions and ideas live?"
-          and [(o["value"], o["label"], o["description"]) for o in q["options"]] == [
-              ("git", "In this repo's git",
-               "Travels with the code and is backed up with it. Whoever can read the repo "
-               "can read the log: if the repo is public, or becomes public, so is the log."),
-              ("vault", "In a private vault",
-               "A separate private repo of yours that can hold the logs of all your "
-               "projects. This project keeps only a link; nothing of the log is committed "
-               "here. Adds 2 steps: which vault, then a yes to the move."),
-              ("local", "Only on this machine",
-               "In this folder, ignored by git. Never published, but one copy and no "
-               "backup.")]
-          and q["recommended"] is None, q)
+    check("fresh, no gitleaks: the scan cannot run, and says so", by["history-scan"]["action"] == "none"
+          and "gitleaks" in by["history-scan"]["detail"], by["history-scan"])
+    rec = {q: by[q]["question"]["recommended"] for q in ("record", "stage", "hand-hooks", "line-endings", "upkeep")}
+    check("questions: nothing recommended where only the owner can know, or for an offer",
+          rec == {"record": None, "stage": None, "hand-hooks": None, "line-endings": 0, "upkeep": 0}, rec)
     check("record detail: visibility unknown", "public is unknown" in by["record"]["detail"],
           by["record"]["detail"])
     st, by = status(envl, p1)
-    check("fresh, gitleaks present: history-scan joins extras",
-          by["extras"]["members"] == ["hand-hooks", "history-scan", "line-endings"],
-          by.get("extras"))
+    check("fresh, gitleaks present: the scan is offered", by["history-scan"]["action"] == "ask")
     check("status never writes", not os.path.exists(os.path.join(p1, ".soul")))
 
     # 2 — set-up project: everything none
@@ -308,8 +264,8 @@ def main():
           all(by[k]["action"] == "none" and by[k]["source"] == "recorded"
               for k in ("names", "stage", "line-endings", "history-scan")),
           {k: by[k] for k in ("names", "stage", "line-endings", "history-scan")})
-    check("recorded: extras holds only hand-hooks", by["extras"]["members"] == ["hand-hooks"],
-          by.get("extras"))
+    check("recorded: only hand-hooks is left unanswered beside the place of the record",
+          by["hand-hooks"]["action"] == "ask" and by["upkeep"]["action"] == "ask", actions(by))
 
     # 6 — record / revisit
     p6 = os.path.join(tmp, "answers")
@@ -558,24 +514,23 @@ def main():
           by.get("vault-link", {}).get("action") == "ask" and st["rounds"][0] == ["vault-link"],
           (by.get("vault-link"), st["rounds"]))
     check("a vault named: the record question offers it",
-          "In a private vault" in [o["label"] for o in by["record"]["question"]["options"]],
+          "Private vault" in [o["label"] for o in by["record"]["question"]["options"]],
           by["record"]["question"])
 
     # 14 — the public wording (rendered directly: status itself never calls gh here)
     spec = importlib.util.spec_from_file_location("init_status", _TOOL)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    q = mod.render_question("record", public="yes", vault=None)
-    qn = mod.render_question("record", public="no", vault=None)
+    q = mod.render_question("record", public="yes")
+    qn = mod.render_question("record", public="no")
     check("public repo: the git option's one text warns, nothing recommended; a private "
           "repo recommends git",
           q["options"][0]["description"] == qn["options"][0]["description"]
-          and "if the repo is public, or becomes public, so is the log"
-          in q["options"][0]["description"]
+          and "Anyone who can read the repo can read them" in q["options"][0]["description"]
           and q["recommended"] is None and qn["recommended"] == 0, (q, qn))
     q = mod.render_question("names", public="yes")
     check("public repo: names question says so",
-          q["text"].endswith(" This repo is public — a name committed here is public."), q)
+          q["text"].endswith(" This repo is public, and so is a name committed here."), q)
     check("public repo: names recommends nothing", q["recommended"] is None, q)
 
     # 15 — record never makes two copies: the vault holds it, nothing links → refuse
@@ -661,19 +616,12 @@ def main():
                   and ("/soul-stage " + stage in by["stage"]["detail"]) == want
                   and read(os.path.join(pn, "CLAUDE.md")) == before, by["stage"])
 
-    # 18 — extras with one member is a yes/no question (the scan, asked back by --ask)
-    r = run(envl, "status", p2, "--json", "--ask", "history-scan")
-    st = json.loads(r.stdout)
-    by = {i["key"]: i for i in st["items"]}
-    q = by["extras"]["question"]
-    check("one extras member: single-choice yes/no, members kept",
-          q["text"].startswith("Set this up? Scan git history for leaked secrets now (")
-          and [o["value"] for o in q["options"]] == ["yes", "no"]
-          and q["options"][0]["description"]
-          == mod.QUESTIONS["extras"]["members"]["history-scan"]["description"]
-          and q["options"][1]["description"] == "not asked again; /soul-init revisit to change"
-          and q["multi"] is False and q["recommended"] is None
-          and by["extras"]["members"] == ["history-scan"], q)
+    # 18 — one setting asked back by --ask, by any of its names
+    st = json.loads(run(envl, "status", p2, "--json", "--ask", "history scan").stdout)
+    q = {i["key"]: i for i in st["items"]}["history-scan"]["question"]
+    check("--ask with a setting's older name: that one question, no choice recommended",
+          st["rounds"] == [["history-scan"]] and q["recommended"] is None and q["multi"] is False
+          and [(o["value"], o["label"]) for o in q["options"]] == [("yes", "Run now"), ("declined", "No")], q)
 
     # 19 — visibility is a fact, never a question (v3.13.0, SOUL-I092): unknown stays
     #      unknown and is not asked; a recorded answer is still read; --ask public is
@@ -812,12 +760,11 @@ def main():
              if "skill step" in i["detail"]]
     check("no detail cites 'skill step N'", not stale, stale)
 
-    # 27 — one wording, two files: the stage descriptions match skills/soul-stage
+    # 27 — every stage the list offers is one /soul-stage knows
     stage_md = read(os.path.join(_ROOT, "skills", "soul-stage", "SKILL.md"))
-    missing = [o["description"] for o in mod.QUESTIONS["stage"]["options"]
-               if o["value"] != "not-now" and o["description"] not in stage_md]
-    check("stage descriptions appear verbatim in skills/soul-stage/SKILL.md", not missing,
-          missing)
+    missing = [v for v, _, _ in mod.listing.get("stage")["choices"]
+               if v != "not-now" and v not in stage_md]
+    check("the stages offered are stages of skills/soul-stage/SKILL.md", not missing, missing)
 
     # 28 — scoped-check fixes: the vault link comes alone; record takes only known
     #      values; --ask forces only choices, and a forced record still asks visibility
@@ -890,7 +837,7 @@ def main():
     asked, st, by = sidecar_asked(envv, p31)
     q = (by.get("sidecar") or {}).get("question") or {}
     check("sidecar fits: asked in a round of its own", asked and ["sidecar"] in st["rounds"]
-          and q.get("group") == "single" and q.get("multi") is False, (by.get("sidecar"),
+          and q.get("multi") is False, (by.get("sidecar"),
                                                                       st["rounds"]))
     check("sidecar question: no option recommended", "recommended" in q
           and q["recommended"] is None, q)
@@ -1031,7 +978,7 @@ def main():
     # 34 — hand hooks: the skill's template is all Soul lines; a hook merged by hand keeps
     #      its other lines (only guard= is rewritten); an old pre-push in an LFS repo is
     #      rewritten so hand pushes upload LFS objects (mining pass 3, SOUL-234)
-    skill = read(os.path.join(_ROOT, "skills", "soul-init", "SKILL.md"))
+    skill = read(os.path.join(_ROOT, "skills", "soul-init", "details.md"))
     tpl = skill.split("**`hand-hooks`**", 1)[1].split("```sh\n", 1)[1].split("\n```", 1)[0]
     old = ('#!/bin/sh\n# Soul System secret check (<hook>), installed by /soul-init '
            '(operations/secret-guard.md).\nguard="<root>/hooks/secret-guard.py"\n'
@@ -1117,7 +1064,7 @@ def main():
     check("upkeep: unanswered is asked, on recommended, fixed wording",
           by["upkeep"]["action"] == "ask" and q["recommended"] == 0
           and [o["value"] for o in q["options"]] == ["on", "off"]
-          and q["text"] == "Should the Soul keep its notes up to date on its own?"
+          and q["text"].startswith("Save by itself. ")
           and "until then it is on" in by["upkeep"]["detail"], by["upkeep"])
     r = run(env, "record", p35, "upkeep", "sometimes")
     check("upkeep: a value other than on/off is refused, nothing written",
@@ -1157,10 +1104,8 @@ def main():
     #       other text: where the plan lives outside Soul (a path or a link).
     p35b = repo(tmp, "plan-line", {"README.md": "x\n"})
     st, by = status(env, p35b)
-    plan_lines = [ln["key"] for ln in (st.get("plan") or {}).get("lines", [])]
-    check("plan: unset is no item, no question, no plan line (/soul-init never asks it)",
-          "plan" not in by and "plan" not in sum(st["rounds"], [])
-          and "plan" not in plan_lines, (by.get("plan"), st["rounds"], plan_lines))
+    check("plan: unset is no item and no question (/soul-init never asks it)",
+          "plan" not in by and "plan" not in sum(st["rounds"], []), (by.get("plan"), st["rounds"]))
     answers = os.path.join(p35b, ".soul", "settings.md")
     r = run(env, "record", p35b, "plan", "   ")
     check("plan: an empty value is refused, nothing written",
@@ -1211,19 +1156,11 @@ def main():
           by.get("plan", {}).get("missing") is False
           and "is not there" not in by["plan"]["detail"], by.get("plan"))
 
-    # v3.19.0 (PL23): `--ask plan` says who asks it, not "asked only when the files
-    # call for it".
-    r = run(env, "status", p35b, "--ask", "plan")
-    check("plan: --ask plan says /soul-init never asks it and who does",
-          r.returncode == 0 and r.stderr.strip() == (
-              "init-status: --ask plan: /soul-init never asks the plan.md setting; "
-              "/soul-handoff offers a plan.md when no `plan:` line is recorded "
-              "(`revisit plan` forgets the line)")
-          and "--ask ignores" not in r.stderr, r.stderr)
+    # v3.19.0 (PL23): `--ask plan` says who asks it.
     r = run(env, "status", p35b, "--ask", "plan", "--ask", "mind")
-    check("plan: --ask plan beside a key that cannot be forced: both said, one line each",
-          r.stderr.count("\n") == 2 and "--ask ignores mind " in r.stderr
-          and "--ask ignores plan" not in r.stderr, r.stderr)
+    check("plan: --ask plan is ignored, and the line says who does ask",
+          r.returncode == 0 and "--ask ignores plan, mind" in r.stderr
+          and "/soul-handoff offers a plan.md" in r.stderr, r.stderr)
 
     # v3.19.0 (PL22): bare revisit forgets /soul-init's answers, never the plan.md
     # setting (not an init question: forgetting it would silently re-arm the handoff's
@@ -1248,13 +1185,23 @@ def main():
           by.get("plan", {}).get("value") == "off" and "kept outside" not in
           by["plan"]["detail"], by.get("plan"))
 
-    # 35c — lead (v3.21.0, SOUL-I107): /soul-init's skill asks it once in a repo inside
-    #       another Soul project; status never asks it, records and shows it like plan.
+    # 35c — lead (v3.21.0, SOUL-I107): asked once, in a repo inside another Soul project.
     st, by = status(env, p35b)
     check("lead: unset is no item and no question",
-          "lead" not in by and "lead" not in sum(st["rounds"], [])
-          and "lead" not in [ln["key"] for ln in (st.get("plan") or {}).get("lines", [])],
-          (by.get("lead"), st["rounds"]))
+          "lead" not in by and "lead" not in sum(st["rounds"], []), (by.get("lead"), st["rounds"]))
+    outer = repo(tmp, "lead-outer", {".soul/witness.md": "# W\n"})
+    inner = repo(outer, "tool", {"README.md": "x\n"})
+    st, by = status(env, inner)
+    q = by.get("lead", {}).get("question") or {"options": [{"value": None}]}
+    check("lead: a repo inside another Soul project is asked, with the lead's path as the answer; a "
+          "plain folder in that project is not",
+          ["lead"] in st["rounds"] and [o["value"] for o in q["options"]] == ["..", "off"]
+          and q["recommended"] is None and outer in by["lead"]["detail"], (st["rounds"], q))
+    os.makedirs(os.path.join(outer, "docs"))
+    run(env, "record", inner, "lead", "..")
+    check("... and once answered, or in a folder that is no repo of its own, it is not",
+          status(env, inner)[1]["lead"]["action"] == "none"
+          and "lead" not in status(env, os.path.join(outer, "docs"))[1])
     r = run(env, "record", p35b, "lead", "../umbrella")
     st, by = status(env, p35b)
     text = run(env, "status", p35b).stdout
@@ -1285,9 +1232,8 @@ def main():
           and by["lead"]["missing"] is False and "keeps its own" in by["lead"]["detail"],
           (read(answers), by.get("lead")))
     r = run(env, "status", p35b, "--ask", "lead")
-    check("lead: --ask lead says /soul-init asks it itself, not 'when the files call'",
-          r.returncode == 0 and "--ask lead: the lead question is asked by /soul-init "
-          "itself" in r.stderr and "--ask ignores" not in r.stderr, r.stderr)
+    check("lead: --ask lead is ignored: it is asked where the folders call for it",
+          r.returncode == 0 and "--ask ignores lead (asked only when the files call for it" in r.stderr, r.stderr)
     r = run(env, "revisit", p35b, "lead")
     check("lead: revisit lead forgets it and names the next /soul-init, not --ask",
           "removed: lead:" in r.stdout and "lead:" not in read(answers)
@@ -1298,7 +1244,7 @@ def main():
     check("lead: a bare revisit forgets it, like any /soul-init answer",
           "removed: lead:" in r.stdout and "lead:" not in read(answers), r.stdout)
 
-    plan_checks(tmp, env, envl, envv, vroot, mod)
+    list_checks(tmp, env, envl, envv, vroot, mod)
     settings_file(tmp, env)
     guard_answer(tmp, env)
     notes_only(tmp, env)
@@ -1339,9 +1285,7 @@ def guard_answer(tmp, env):
     p = repo(tmp, "fresh", {"README.md": "x\n"})
     st, by = status(env, p)
     check("48 guard: never asked by the setup; on, and said to be the default",
-          "guard" not in sum(st["rounds"], []) and st["plan"]
-          and "guard" not in [ln["key"] for ln in st["plan"]["lines"]]
-          and by["guard"]["action"] == "none" and by["guard"]["value"] == "on"
+          "guard" not in sum(st["rounds"], []) and by["guard"]["action"] == "none" and by["guard"]["value"] == "on"
           and shown(p) == ["secret guard: on  (the default)"], (by.get("guard"), shown(p)))
     st = json.loads(run(env, "status", p, "--json", "--ask", "guard").stdout)
     q = next(i for i in st["items"] if i["key"] == "guard")["question"]
@@ -1635,13 +1579,13 @@ def notes_only(tmp, env):
     write(os.path.join(p, ".soul", "witness.md"), NOTE)
     st, by = status(env, p)
     text = run(env, "status", p).stdout
-    plan = st.get("plan") or {"lines": [], "text": ""}
+    view = st["view"]
     check("49 status: says it only keeps notes, and plans a first setup",
           by.get("mode", {}).get("value") == "notes" and by["mode"].get("notice") is True
           and "only keeps notes" in text.split("For you to settle")[-1]
           and "guard" not in by and st["fresh"] is True
-          and [ln["key"] for ln in plan["lines"]][:4] == ["record", "stage", "names", "upkeep"]
-          and "**Also sets up**" in plan["text"], (by.get("mode"), text))
+          and "only keeps notes" in view["top"][0] and view["also"][0].startswith("Saving also sets up")
+          and len(view["rows"]) == 10, (by.get("mode"), text))
     r = run(env, "revisit", p)
     check("49 a bare revisit keeps the `mode:` line", "mode:" in read(os.path.join(
         p, ".soul", "settings.md")), r)
@@ -1838,38 +1782,6 @@ def settings_file(tmp, env):
           names_in(p) == ["settings.md"] and listed(p) == "", listed(p))
 
 
-def plan_of(env, project, *extra):
-    """(status JSON, its plan or {}, the run) for `status --json` with extra args."""
-    r = run(env, "status", project, "--json", *extra)
-    try:
-        st = json.loads(r.stdout)
-    except ValueError:
-        st = {"items": [], "rounds": [], "_err": r.stderr}
-    return st, st.get("plan") or {}, r
-
-
-def lines_of(plan):
-    return {ln["key"]: ln for ln in plan.get("lines", [])}
-
-
-def go_keys(plan):
-    return [k for k, _ in plan.get("go", [])]
-
-
-def also_fixes(plan):
-    """The plan text's "Also fixes" line ("Also sets up" on a fresh project) with its
-    wrapped continuation, flattened."""
-    out, on = [], False
-    for ln in plan.get("text", "").splitlines():
-        if ln.startswith(("**Also fixes** \u2014", "**Also sets up** \u2014")):
-            on = True
-        elif on and not ln.startswith("  "):
-            break
-        if on:
-            out.append(ln)
-    return " ".join(" ".join(out).split())
-
-
 def tree_hash(root):
     """Every file under root (the .git folder included), path and bytes."""
     h = hashlib.sha256()
@@ -1886,113 +1798,39 @@ def tree_hash(root):
     return h.hexdigest()
 
 
-def plan_checks(tmp, env, envl, envv, vroot, mod):
-    """v3.13.0 (SOUL-I092): one plan with defaults and one dialog, instead of the rounds."""
+def list_checks(tmp, env, envl, envv, vroot, mod):
+    """The list in every state a project can be in (4.5; until then the setup plan and the table).
+    The words, the reply and the save: tools/test_setup_list.py."""
     home = env["HOME"]
-    meanings = {
-        "record": "Soul's log of this project's decisions and ideas.",
-        "stage": "How careful to be about breaking things.",
-        "names": "Names that must never be committed (clients, employers, people).",
-        "upkeep": "Soul's handoff note and project notes, kept current.",
-        "line-endings": "Windows and Linux tools end lines differently, so files can show as "
-                        "changed when they are not.",
-        "hand-hooks": "Checks commits you make outside Claude for secrets.",
-        "history-scan": "Looks through past commits for leaked secrets, once."}
 
-    # 36 — a fresh project, no remote: a plan, no public question, the record waits
-    pf = repo(tmp, "plan-fresh", {"README.md": "x\n"})
-    st, plan, _ = plan_of(envl, pf)
-    lines = lines_of(plan)
-    screen = plan.get("screen", [])
-    rq = next((q for q in screen if q.get("key") == "record"), {})
-    nq = screen[-1] if screen else {}
-    check("36 fresh: a plan; the dialog is the record question then the next step, and no "
-          "public question anywhere",
-          bool(plan) and [q.get("key") for q in screen] == ["record", "next"]
-          and "public" not in sum(st["rounds"], []), (st["rounds"], screen))
-    check("36 fresh: the record waits, recommends nothing, offers three options, is not in go",
-          lines.get("record", {}).get("waits") is True and "recommended" in rq
-          and rq["recommended"] is None
-          and [o["value"] for o in rq.get("options", [])] == ["git", "vault", "local"]
-          and "record" not in go_keys(plan), (lines.get("record"), rq, plan.get("go")))
-    check("36 fresh: every line in order, each with its fixed meaning",
-          [k for k in lines if k != "repairs"] == list(meanings)
-          and all(lines[k]["meaning"] == m for k, m in meanings.items()),
-          plan.get("lines"))
-    # The plan box is small (init-status.py, WIDTH), so the text carries a short phrase for
-    # each thing; the full meaning is on the line and in the explanation.
-    shorts = {"Record": "Soul's log of decisions and ideas",
-              "Stage": "how careful to be about breaking things",
-              "Private names": "names that must never be committed",
-              "Upkeep": "handoff note and project notes, kept current",
-              "Line endings": "Windows and Linux end lines differently",
-              "Not set up": "hand-commit hooks, history scan"}
-    check("36 fresh: the text says what each line is, under a bold name",
-          all("**{}** \u2014 {}".format(n, ph) in plan.get("text", "").splitlines()
-              for n, ph in shorts.items()), plan.get("text"))
-    check("36 fresh: the chosen setting is marked, on an arrow line under its name",
-          "  \u2192 `you choose`, in the question with this plan" in plan.get("text", "")
-          and "  \u2192 `Not now`: nothing written; treated as released"
-          in plan.get("text", "").splitlines(), plan.get("text"))
-    check("36 fresh: the next-step question, word for word, the plan in the first preview",
-          nq.get("text") == "Here is the rest of the setup I'd make. Nothing is written until "
-                            "you say go. What next?"
-          and [(o["value"], o["label"], o["description"]) for o in nq.get("options", [])] == [
-              ("use", "Use default setup", "Writes the setup shown in the plan."),
-              ("modify", "Modify setup", "Opens stage, private names, upkeep and the safety "
-                                         "checks, then shows the plan again."),
-              ("explain", "Explain a line", "What every line means, with its choices; then this "
-                                            "plan again."),
-              ("not-now", "Not now", "Nothing is written. Run /soul-init again when you are "
-                                     "ready.")]
-          and nq["options"][0].get("preview") == plan.get("text")
-          and nq.get("multi") is False and plan.get("modified") is False, nq)
-    check("36 fresh: change rounds are today's pickers for stage, names, upkeep, extras",
-          plan.get("change_rounds") == [["stage", "names", "upkeep"], ["extras"]],
-          plan.get("change_rounds"))
-    cur = re.search(r"Current: \*\*([^*]+)\*\*",
-                    read(os.path.join(_ROOT, "SYSTEM-VERSION.md"))).group(1)
-    check("36 fresh: more points at the page, at this release's tag, and at the local copy",
-          plan.get("more") == {
-              "url": "https://github.com/WyrdLab/Soul-System/blob/v{}/docs/"
-                     "setup-choices.md".format(cur),
-              "path": os.path.join(_ROOT, "docs", "setup-choices.md")}, plan.get("more"))
+    def view(env_, p, *extra):
+        r = run(env_, "list", p, "--json", *extra)
+        v = json.loads(r.stdout)
+        return v, {x["key"]: x for x in v["rows"]}
 
-    # 37 — the vault: offered whether or not one is registered; the default differs
-    pv = repo(tmp, "plan-vaulted", {"README.md": "x\n"})
-    _, plan_n, _ = plan_of(env, pv)
-    _, plan_v, _ = plan_of(envv, pv)
-    opts = lambda pl: [o["value"] for q in pl.get("screen", []) if q.get("key") == "record"
-                       for o in q["options"]]
-    check("37 the vault option is offered with and without a registered vault",
-          "vault" in opts(plan_n) and "vault" in opts(plan_v), (opts(plan_n), opts(plan_v)))
+    def picked(row):
+        return row["choices"][row["shown"]]["value"] if row["shown"] is not None else None
+
+    # 37 — the vault offered when the record goes to one
+    pv = repo(tmp, "list-vaulted", {"README.md": "x\n"})
+    none, have = status(env, pv)[0], status(envv, pv)[0]
     check("37 vault_default: ~/soul-vault (new) with none registered; the registered one "
           "otherwise; nothing made",
-          plan_n.get("vault_default") == {"path": os.path.join(home, "soul-vault"),
-                                           "exists": False, "registered": False}
-          and plan_v.get("vault_default") == {"path": vroot, "exists": True,
-                                              "registered": True}
+          none["vault_default"] == {"path": os.path.join(home, "soul-vault"), "exists": False,
+                                    "registered": False}
+          and have["vault_default"] == {"path": vroot, "exists": True, "registered": True}
           and not os.path.exists(os.path.join(home, "soul-vault")),
-          (plan_n.get("vault_default"), plan_v.get("vault_default")))
-    which = lambda pl: [(o["value"], o["description"]) for o in
-                        pl.get("followups", {}).get("vault-which", {}).get("options", [])]
-    check("37 vault-which: a new vault is made and becomes the default; an existing one is "
-          "named as yours",
-          which(plan_n) == [("default", "Made now: a new private git repo in that folder. It "
-                                        "becomes this machine's default vault."),
-                            ("other", "Type the folder; a vault is made there if there is "
-                                      "none.")]
-          and which(plan_v)[:1] == [("default", "Your default vault.")]
-          and plan_v["followups"]["vault-which"]["text"]
-          == "Which vault should hold this project's log?"
-          and plan_v["followups"]["vault-which"]["recommended"] == 0,
-          (which(plan_n), which(plan_v)))
-    conf = plan_v.get("followups", {}).get("vault-confirm", {})
-    check("37 vault-confirm: fixed wording, four options",
-          conf.get("text") == "Move this project's log into the vault at {}?".format(vroot)
-          and [(o["value"], o["label"]) for o in conf.get("options", [])] == [
-              ("move", "Move it"), ("tags", "Add tags, then move"),
-              ("also", "Also move other private folders"), ("cancel", "Cancel")], conf)
+          (none["vault_default"], have["vault_default"]))
+    which = [(o["value"], o["description"]) for o in none["followups"]["vault-which"]["options"]]
+    conf = have["followups"]["vault-confirm"]
+    check("37 the two vault questions, word for word, with the template for a typed folder",
+          which == [("default", "Made now: a new private git repo in that folder. It becomes this "
+                                "machine's default vault."),
+                    ("other", "Type the folder; a vault is made there if there is none.")]
+          and have["followups"]["vault-which"]["options"][0]["description"] == "Your default vault."
+          and conf["text"] == "Move this project's log into the vault at {}?".format(vroot)
+          and conf["template"] == "Move this project's log into the vault at {path}?"
+          and [o["value"] for o in conf["options"]] == ["move", "tags", "also", "cancel"], (which, conf))
     # The WSL drive rule, in-process with a made-up drive letter: the CLI refuses a
     # project folder that does not exist, and a real drive may hold a real vault.
     letter = next(x for x in "qzyxwvutsrponmlkjihgfeb" if not os.path.exists("/mnt/" + x))
@@ -2027,522 +1865,172 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
                                                "registered": True},
           (none_reg, passed.get("vault_default"), pdesc, not_wsl.get("vault_default")))
 
-    # 38 — a recorded visibility: private recommends git (and puts it in go); public does not
-    pp = repo(tmp, "plan-private", {"README.md": "x\n"})
+    # 38 — where the notes live is picked only in a repo known to be private, and the choice says who reads
+    pp = repo(tmp, "list-private", {"README.md": "x\n"})
     run(env, "record", pp, "public", "no")
-    _, plan, _ = plan_of(env, pp)
-    rq = next((q for q in plan.get("screen", []) if q.get("key") == "record"), {})
-    check("38 recorded public: no → git recommended and in go",
-          rq.get("recommended") == 0 and ["record", "git"] in plan.get("go", []),
-          (rq, plan.get("go")))
-    pq = repo(tmp, "plan-public", {"README.md": "x\n"})
+    pq = repo(tmp, "list-public", {"README.md": "x\n"})
     run(env, "record", pq, "public", "yes")
-    _, plan, _ = plan_of(env, pq)
-    rq = next((q for q in plan.get("screen", []) if q.get("key") == "record"), {})
-    check("38 recorded public: yes → nothing recommended, record not in go",
-          bool(rq) and rq.get("recommended") is None and "record" not in go_keys(plan),
-          (rq, plan.get("go")))
+    a, b, c = (view(env, p)[1] for p in (pp, pq, pv))
+    check("38 the notes' place: git in a private repo, nobody's guess in a public or unknown one",
+          (picked(a["record"]), picked(b["record"]), picked(c["record"])) == ("git", None, None)
+          and "is private" in a["record"]["choices"][0]["help"] and "is public" in b["record"]["choices"][0]["help"]
+          and "This repo is public" in b["names"]["note"] and picked(b["names"]) == "none", (a["record"], b["record"]))
 
-    # 39 — go holds exactly the defaults; recorded and carried out, nothing is left to ask
-    pg = repo(tmp, "plan-go", {"README.md": "x\n"})
-    _, plan, _ = plan_of(env, pg)
-    _, plan_l, _ = plan_of(envl, pg)
-    want = [["stage", "not-now"], ["names", "none"], ["upkeep", "on"],
-            ["line-endings", "yes"], ["hand-hooks", "no"]]
-    check("39 go holds exactly the default pairs (history-scan declined only where the scan "
-          "can run)", plan.get("go") == want and plan.get("todo") == []
-          and plan_l.get("go") == want + [["history-scan", "declined"]],
-          (plan.get("go"), plan_l.get("go")))
-    for k, v in want + [["record", "git"]]:
-        run(env, "record", pg, k, v)
-    st, plan, _ = plan_of(env, pg)
-    check("39 recorded, line-endings fix not yet done: only that line remains, its default "
-          "the recorded yes", [k for k in lines_of(plan) if k != "repairs"] == ["line-endings"]
-          and plan["lines"][0]["default"]["value"] == "yes", plan.get("lines"))
-    rf = subprocess.run([sys.executable, os.path.join(_HERE, "eol.py"), "fix", pg],
-                        capture_output=True, text=True, env=env)
-    rc = git(pg, "commit", "-qm", "line endings")
-    st, plan, _ = plan_of(env, pg)
-    check("39 after the line-endings fix and its commit: plan null, nothing to ask",
-          rf.returncode == 0 and rc.returncode == 0 and "plan" in st and st["plan"] is None
-          and st["rounds"] == [], (rf.stdout + rf.stderr, rc.stderr, st.get("rounds"),
-                                   st.get("plan")))
-
-    # 40 — --choose renders a change before anything is recorded
-    _, plan, _ = plan_of(env, pf, "--choose", "stage=prototype")
-    nq = (plan.get("screen") or [{}])[-1]
-    check("40 --choose stage=prototype: the line, go and modified change; Use this setup",
-          lines_of(plan).get("stage", {}).get("default", {}).get("value") == "prototype"
-          and ["stage", "prototype"] in plan.get("go", [])
-          and ["stage", "not-now"] not in plan.get("go", [])
-          and plan.get("modified") is True
-          and nq.get("options", [{}])[0].get("label") == "Use this setup",
-          (plan.get("lines"), plan.get("go"), nq))
-    _, plan, _ = plan_of(env, pf, "--choose", "record=local")
-    check("40 --choose record=local: in go, the record no longer waits or asks",
-          ["record", "local"] in plan.get("go", [])
-          and lines_of(plan).get("record", {}).get("waits") is False
-          and [q.get("key") for q in plan.get("screen", [])] == ["next"], plan.get("screen"))
-    _, plan, _ = plan_of(envl, pf, "--choose", "history-scan=yes")
-    check("40 --choose history-scan=yes: in todo, not in go",
-          plan.get("todo") == ["history-scan"] and "history-scan" not in go_keys(plan),
-          (plan.get("todo"), plan.get("go")))
-    bad = [run(env, "status", pf, "--json", "--choose", a).returncode
-           for a in ("import=add", "stage=beta", "stage", "names=")]
-    check("40 --choose with a bad key or value: exit 2", bad == [2, 2, 2, 2], bad)
-
-    # 41 — a forced key is a picker, never a plan line; a recorded answer is never replaced
-    pu = repo(tmp, "plan-upkeep-off", {"README.md": "x\n"})
-    run(env, "record", pu, "upkeep", "off")
-    st, plan, _ = plan_of(env, pu, "--ask", "upkeep")
-    check("41 --ask upkeep, upkeep off recorded: a picker in rounds, not a plan line, no "
-          "default over it", bool(plan) and ["upkeep"] in st["rounds"]
-          and "upkeep" not in lines_of(plan) and "upkeep" not in go_keys(plan),
-          (st["rounds"], plan.get("go")))
-    pn = repo(tmp, "plan-names", {"README.md": "x\n"})
+    # 41 — a recorded answer the files do not match is shown, and said
+    pn = repo(tmp, "list-names", {"README.md": "x\n"})
     run(env, "record", pn, "names", "listed")
     run(env, "record", pn, "stage", "prototype")
-    _, plan, _ = plan_of(env, pn)
-    ln = lines_of(plan)
-    check("41 names listed and a stage recorded, files missing: the defaults are the recorded "
-          "answers, said so", ln.get("names", {}).get("default", {}).get("value") == "listed"
-          and ln.get("stage", {}).get("default", {}).get("value") == "prototype"
-          and ["names", "listed"] in plan.get("go", [])
-          and ["stage", "prototype"] in plan.get("go", [])
-          and "earlier answer" in ln["names"]["default"]["text"],
-          (plan.get("lines"), plan.get("go")))
+    _, r = view(env, pn)
+    check("41 names listed and a stage recorded, files missing: still picked, and the note says what is missing",
+          picked(r["names"]) == "listed" and "not on this computer" in r["names"]["note"]
+          and picked(r["stage"]) == "prototype" and "rules block is missing" in r["stage"]["note"], r)
+    pw = repo(tmp, "list-not-understood", {"README.md": "x\n"})
+    write(os.path.join(pw, ".soul", "settings.md"), "stage:         Prototype    2026-11-01\n"
+          "upkeep:        maybe        2026-11-01\nupkeep-step:   soon         2026-11-01\n")
+    v, r = view(env, pw)
+    check("46 an answer not understood: the default is picked, and the line says so",
+          picked(r["upkeep"]) == "on" and '"maybe" was not understood' in r["upkeep"]["note"]
+          and '"Prototype" was not understood' in r["stage"]["note"]
+          and picked(r["upkeep-step"]) == "200000" and any("not a number" in x for x in v["look"]), (v["look"], r))
 
-    # 42 — no plan while the vault's record waits for its link; none when all is set
-    write(os.path.join(vroot, "projects", "clone3", "soul", "witness.md"), "# W\n")
-    p42 = repo(tmp, "clone3", {"README.md": "x\n"})
-    st, _, _ = plan_of(envv, p42)
-    check("42 vault-link asked, not broken: plan null, the re-link alone",
-          "plan" in st and st["plan"] is None and st["rounds"] == [["vault-link"]],
-          (st.get("plan"), st["rounds"]))
-    ps = set_up(tmp, "plan-setup")
-    st, _, _ = plan_of(envl, ps)
-    check("42 a project already set up: plan null", "plan" in st and st["plan"] is None,
-          st.get("plan"))
-    ph = repo(tmp, "plan-half", {"README.md": "x\n"})
-    write(os.path.join(ph, ".soul", "settings.md"), "stage:         not-now      2026-11-13\n"
-          "names:         none         2026-11-13\n")
-    _, plan, _ = plan_of(env, ph)
-    check("42 half answered: only the unanswered lines",
-          [k for k in lines_of(plan) if k != "repairs"]
-          == ["record", "upkeep", "line-endings", "hand-hooks"]
-          and not {"stage", "names"} & set(go_keys(plan)), plan.get("lines"))
-
-    # 42b — each of the seven repairs is named on the "Also fixes" line
+    # 42b — each repair is named in everyday words
     def fixture(name, files, answers=""):
         p = repo(tmp, name, files)
         if answers:
             write(os.path.join(p, ".soul", "settings.md"), answers)
         return p
-    fx = [("Soul's rules file", env, fixture("fix-import", {"README.md": "x\n"})),
-          ("hand-commit hooks", env,
-           fixture("fix-hooks", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
-                   "hand-hooks:    yes          2026-10-23\n")),
-          ("the project-notes import", env,
-           fixture("fix-mind", {"CLAUDE.md": "@.soul/mind.md\n", ".soul/witness.md": "# W\n",
-                                ".soul/mind.md": "# M\n"})),
-          ("the record's git state", env,
-           fixture("fix-record", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
-                   "record:        local        2026-10-26\n"))]
-    pe = fixture("fix-eol", {"CLAUDE.md": IMPORT, ".gitattributes": RULES, "a.txt": "one\n"})
-    write(os.path.join(pe, "a.txt"), b"one\r\n", mode="wb")
-    fx.append(("line endings", env, pe))
-    # A broken vault link has no line here: it is repaired before any plan (4.1.0).
     pst = fixture("fix-store", {"CLAUDE.md": IMPORT, "docs/ideas.md": "# I\n"})
     run(env, "record", pst, "existing-store", "use")
-    fx.append(("the pointer to your existing record", env, pst))
     missing = []
-    for words, env_, p in fx:
-        line = also_fixes(plan_of(env_, p)[1])
-        if words not in line:
-            missing.append((words, line))
-    check("42b each repair is named in everyday words on the 'Also fixes' line", not missing,
-          missing)
-
-    # 43 — the text fits the dialog's preview box; line endings carry a file count
-    pc = repo(tmp, "plan-crlf", {"a.txt": "one\r\ntwo\r\n", "b.txt": "x\r\n", "c.txt": "lf\n"})
-    texts = {}
-    for name, env_, p, extra in (("fresh", envl, pf, ()), ("crlf", env, pc, ()),
-                                 ("half", env, ph, ()), ("vault", envv, pv, ()),
-                                 ("chosen", envl, pf, ("--choose", "hand-hooks=yes",
-                                                       "--choose", "history-scan=yes",
-                                                       "--choose", "names=listed"))):
-        texts[name] = plan_of(env_, p, *extra)[1].get("text", "")
-    wide = [(n, ln) for n, t in texts.items() for ln in t.splitlines()
-            if len(ln.replace("**", "").replace("`", "")) > 58]
-    check("43 every line of plan.text shows at most 58 columns", all(texts.values())
-          and not wide, wide or texts)
-    flat = {n: " ".join(t.split()) for n, t in texts.items()}
-    check("43 the line-endings line carries the count of files that change",
-          "(0 files change; adds rule file)" in flat["fresh"]
-          and "(2 files change; adds rule file)" in flat["crlf"], flat)
-    # The box cuts what does not fit: 27 lines showed "3 lines hidden" at the owner's
-    # first trial (2026-11-13).
-    def shown(t):  # the lines the box draws: a code block's fence lines are not drawn
-        return [x for x in t.splitlines() if not x.startswith("```")]
-    n_fresh = len(shown(texts["fresh"]))
-    n_most = max(len(shown(t)) for t in texts.values())
-    check("43 a fresh project's plan is 12 lines, and no plan here is over 18",
-          n_fresh == 12 and n_most <= 18, (n_fresh, n_most))
-    # A setting changed under Modify setup carries a green "changed from" line: a one-line
-    # diff block right under it, naming what the plan showed before (the owner's pick).
-    t_ch = plan_of(envl, pf, "--choose", "stage=prototype", "--choose", "upkeep=off",
-                   "--choose", "names=none", "--choose", "record=vault")[1]
-    ch = t_ch.get("text", "").splitlines()
-    def after(prefix):
-        i = next((n for n, x in enumerate(ch) if x.startswith(prefix)), None)
-        return ch[i + 1:i + 4] if i is not None else None
-    check("43 a changed setting is followed by its 'changed from' line, as a diff block",
-          after("  \u2192 `Prototype`") == ["```diff", "+   changed from Not now", "```"]
-          and after("  \u2192 `Off`") == ["```diff", "+   changed from On", "```"],
-          t_ch.get("text"))
-    check("43 no 'changed from' line for a setting chosen as it was, for a record that had "
-          "no suggestion, or in a plan nothing was changed in",
-          t_ch.get("text", "").count("changed from") == 2
-          and lines_of(t_ch)["names"]["default"]["was"] is None
-          and lines_of(t_ch)["record"]["default"]["was"] is None
-          and "```" not in texts["fresh"] and "changed from" not in texts["fresh"],
-          t_ch.get("text"))
-    r_txt = run(envl, "status", pf, "--choose", "stage=prototype")
-    check("43 the text output shows the 'changed from' line without its fences",
-          "+   changed from Not now" in r_txt.stdout and "```" not in r_txt.stdout,
-          r_txt.stdout)
+    for words, p in (("Soul's rules file", fixture("fix-import", {"README.md": "x\n"})),
+                     ("the project-notes import", fixture("fix-mind", {
+                         "CLAUDE.md": "@.soul/mind.md\n", ".soul/witness.md": "# W\n", ".soul/mind.md": "# M\n"})),
+                     ("the settings file's name", fixture("fix-name", {
+                         "CLAUDE.md": IMPORT, ".soul/init.md": "upkeep: on 2026-11-01\n"})),
+                     ("the pointer to notes you already keep", pst)):
+        v = view(env, p)[0]
+        if words not in " ".join(v["also"]) or not v["repairs"]:
+            missing.append((words, v["also"]))
+    ph = view(env, fixture("fix-hooks", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
+                           "hand-hooks:    yes          2026-10-23\n"))[1]["hand-hooks"]
+    pr = view(env, fixture("fix-record", {"CLAUDE.md": IMPORT, ".soul/witness.md": "# W\n"},
+                           "record:        local        2026-10-26\n"))[1]["record"]
+    check("42b each repair is named in everyday words, under the list or on its line",
+          not missing and ph["repair"] and "Needs a repair" in ph["note"] and picked(pr) == "local"
+          and pr["repair"] and "not carried out yet" in pr["note"], (missing, ph, pr))
 
     # 44 — the explanation page: generated, committed, never the version number
     r = run(env, "doc", "--check")
-    check("44 doc --check passes on the committed page", r.returncode == 0,
-          r.stdout + r.stderr)
+    check("44 doc --check passes on the committed page", r.returncode == 0, r.stdout + r.stderr)
     r = run(env, "doc")
-    page = os.path.join(_ROOT, "docs", "setup-choices.md")
-    check("44 doc prints the committed page, without the version number",
-          r.returncode == 0 and os.path.isfile(page) and r.stdout == read(page)
-          and cur not in r.stdout, r.stderr)
+    page = " ".join(r.stdout.split())
+    cur = re.search(r"^Current: \*\*([^*\s]+)\*\*", read(os.path.join(_ROOT, "SYSTEM-VERSION.md")), re.M).group(1)
+    check("44 the page: no version number, every setting, what revisit forgets",
+          cur not in r.stdout and all("### " + s["name"] in r.stdout for s in mod.listing.SETTINGS)
+          and "forgets every saved answer but `guard:`, `mode:` and `plan:`" in page, r.stderr)
     cp = os.path.join(tmp, "doc-copy")
-    for rel in ("tools/init-status.py", "tools/eol.py", "tools/vault.py", "tools/rules-copy.py",
+    for rel in ("tools/init-status.py", "tools/setup_list.py", "tools/eol.py", "tools/vault.py", "tools/rules-copy.py",
                 "docs/setup-choices.md"):
-        if os.path.isfile(os.path.join(_ROOT, rel)):
-            write(os.path.join(cp, rel), read(os.path.join(_ROOT, rel)))
-    tool_cp = os.path.join(cp, "tools", "init-status.py")
-    ctl = subprocess.run([sys.executable, tool_cp, "doc", "--check"], capture_output=True,
-                         text=True, env=env)
-    write(tool_cp, read(tool_cp).replace("How careful to be about breaking things.",
-                                         "How careful to be when breaking things."))
-    chg = subprocess.run([sys.executable, tool_cp, "doc", "--check"], capture_output=True,
-                         text=True, env=env)
+        write(os.path.join(cp, rel), read(os.path.join(_ROOT, rel)))
+    checked = lambda: subprocess.run([sys.executable, os.path.join(cp, "tools", "init-status.py"), "doc", "--check"],
+                                     capture_output=True, text=True, env=env).returncode
+    before, words = checked(), os.path.join(cp, "tools", "setup_list.py")
+    write(words, read(words).replace("How careful the AI is", "How cautious the AI is"))
     check("44 doc --check fails after a wording change (passes on the unchanged copy)",
-          ctl.returncode == 0 and chg.returncode == 1, (ctl.returncode, chg.returncode,
-                                                         chg.stdout + chg.stderr))
+          (before, checked()) == (0, 1), before)
 
-    # 45 — explain, the text output, and status writing nothing (--choose included)
-    r = run(env, "explain", pf)
-    check("45 explain: Markdown, an icon and a bold name per item, a bullet per choice",
-          "\U0001F6A6 **Stage** \u2014 " + meanings["stage"] in r.stdout.splitlines()
-          and "- **Not now** (default): Writes nothing; treated as released until you choose."
-          in r.stdout.splitlines()
-          and "- Change it later: `/soul-init revisit stage`" in r.stdout.splitlines()
-          and "\U0001F527 **Also sets up** \u2014 with no question:" in r.stdout.splitlines()
-          and "\n\n\U0001F512 **Private names** \u2014 " in r.stdout, r.stdout)
-    check("45 explain: a block per plan line, each naming its revisit",
-          r.returncode == 0
-          and all("/soul-init revisit {}".format(k) in r.stdout
-                  for k in ("record", "stage", "names", "upkeep", "line-endings", "hand-hooks"))
-          and "revisit history-scan" not in r.stdout, r.stdout + r.stderr)
-    r = run(env, "status", pf)
-    check("45 status text: the plan and the four choices, no 'To ask'",
-          r.returncode == 0 and "Use default setup" in r.stdout and "Not now" in r.stdout
-          and "**Stage** \u2014 how careful to be about breaking things" in r.stdout
-          and "To ask" not in r.stdout, r.stdout)
+    # 45 — looking never writes
+    pf = repo(tmp, "list-fresh", {"README.md": "x\n"})
     before = tree_hash(pf)
-    rs = [plan_of(env, pf)[2], plan_of(env, pf, "--choose", "stage=prototype")[2],
-          plan_of(envl, pf, "--choose", "history-scan=yes", "--choose", "record=vault")[2],
-          run(env, "status", pf), run(env, "explain", pf)]
-    check("45 status (with --choose too) and explain leave the project byte-identical",
-          all(x.returncode == 0 for x in rs) and tree_hash(pf) == before
-          and not os.path.exists(os.path.join(pf, ".soul")),
-          [(x.returncode, x.stderr[-200:]) for x in rs])
+    rs = [run(env, *a) for a in (("status", pf), ("status", pf, "--json"), ("list", pf), ("list", pf, "--markdown"),
+                                 ("list", pf, "--json", "--codex"), ("settings", pf), ("explain", pf), ("explain", pf, "secret guard"),
+                                 ("reply", pf, "? 9"), ("reply", pf, "no"))]
+    check("45 status, list, explain, and a reply that saves nothing leave the project byte-identical",
+          all(x.returncode == 0 for x in rs) and tree_hash(pf) == before and rs[2].stdout == rs[5].stdout
+          and "**5 Check the AI's commits**" in rs[7].stdout, [(x.returncode, x.stderr[-200:]) for x in rs])
 
-    # 46 — the review of v3.13.0: the fixes asked for (R3, R7, R8, R9, R11)
-    # R3: a typed folder gets the confirm question too: the sentence with {path} left in.
-    conf = plan_of(envv, pv)[1].get("followups", {}).get("vault-confirm", {})
-    check("46 R3 vault-confirm carries the template for a typed folder; text stays rendered",
-          conf.get("template") == "Move this project's log into the vault at {path}?"
-          and conf.get("text") == "Move this project's log into the vault at {}?".format(vroot),
-          conf)
-    # R7: only the record waits, so Modify setup has nothing to open: it is left out.
-    po = repo(tmp, "plan-only-record", {"CLAUDE.md": IMPORT, ".gitattributes": RULES})
-    write(os.path.join(po, ".soul", "settings.md"),
-          "stage:         not-now      2026-11-01\nnames:         none         2026-11-01\n"
-          "upkeep:        on           2026-11-01\nhand-hooks:    no           2026-11-01\n"
-          "history-scan:  declined     2026-11-01\n")
-    _, plan, _ = plan_of(envl, po)
-    nq = (plan.get("screen") or [{}])[-1]
-    check("46 R7 only the record waits: no change rounds, and no Modify setup option",
-          [k for k in lines_of(plan) if k != "repairs"] == ["record"]
-          and plan.get("change_rounds") == []
-          and [o["value"] for o in nq.get("options", [])] == ["use", "explain", "not-now"],
-          (plan.get("lines"), plan.get("change_rounds"), nq))
-    # ... and "Not set up" says Modify setup can add them only when it can: with line
-    # endings forced (--ask), the extras are asked as a picker, not under Modify setup.
-    _, plan_f, _ = plan_of(envl, pf, "--ask", "line-endings")
-    t_free, t_forced = texts["fresh"], plan_f.get("text", "")
-    # Since the short plan (2026-11-13) the line names what is not set up and never
-    # points at Modify setup, so it cannot point there wrongly.
-    check("46 R7 'Not set up' never points at Modify setup",
-          "**Not set up** \u2014 hand-commit hooks, history scan" in t_free
-          and "Modify setup" not in t_free
-          and plan_f.get("change_rounds") == [["stage", "names", "upkeep"]]
-          and "**Not set up** \u2014 " in t_forced and "Modify setup" not in t_forced,
-          (plan_f.get("change_rounds"), t_forced))
-    # R8: a recorded value the tool does not understand: the line says so and shows the
-    # default that replaces it.
-    pw = repo(tmp, "plan-not-understood", {"README.md": "x\n"})
-    write(os.path.join(pw, ".soul", "settings.md"), "stage:         Prototype    2026-11-01\n"
-          "upkeep:        maybe        2026-11-01\n")
-    _, plan, _ = plan_of(env, pw)
-    ln = lines_of(plan)
-    st_t = ln.get("stage", {}).get("default") or {}
-    up_t = ln.get("upkeep", {}).get("default") or {}
-    check("46 R8 an answer not understood: the line says so, with the default replacing it",
-          st_t.get("value") == "not-now" and up_t.get("value") == "on"
-          and st_t.get("text", "").startswith("Not now: nothing written")
-          and 'Your earlier answer "Prototype" was not understood' in st_t.get("text", "")
-          and 'Your earlier answer "maybe" was not understood' in up_t.get("text", "")
-          and ["stage", "not-now"] in plan.get("go", []), (st_t, up_t, plan.get("go")))
-    # R9: in a repo known to be public, the Private names line carries today's note.
-    _, plan, _ = plan_of(env, pq)
-    nm = lines_of(plan).get("names", {}).get("default") or {}
-    _, plan_p, _ = plan_of(env, pp)
-    check("46 R9 public repo: the names line carries the public note, default still none",
-          nm.get("value") == "none" and nm.get("text", "").endswith(
-              "This repo is public \u2014 a name committed here is public.")
-          and "public" not in (lines_of(plan_p).get("names", {}).get("default") or {})
-          .get("text", "x public"), (nm, lines_of(plan_p).get("names")))
-    # R11: the wording.
-    st, plan, _ = plan_of(envl, pf)
-    by = {i["key"]: i for i in st.get("items", [])}
-    ex_opts = by.get("extras", {}).get("question", {}).get("options", [])
-    up_opts = by.get("upkeep", {}).get("question", {}).get("options", [])
-    check("46 R11 the line-endings option and the upkeep option, reworded",
-          "Make line endings the same on Windows and Linux" in [o["label"] for o in ex_opts]
-          and up_opts and "makes small updates to the project notes"
-          in up_opts[0]["description"] and "Mind" not in up_opts[0]["description"],
-          (ex_opts, up_opts))
-    fresh_lines = plan.get("text", "").splitlines()
-    fix_lines = plan_of(env, fx[0][2])[1].get("text", "").splitlines()
-    fix_lines2 = plan_of(env, fx[1][2])[1].get("text", "").splitlines()
-    check("46 R11 a fresh project's plan says 'Also sets up', any other 'Also fixes'",
-          any(x.startswith("**Also sets up** \u2014") for x in fresh_lines)
-          and not any(x.startswith("**Also fixes** \u2014") for x in fresh_lines)
-          and any(x.startswith("**Also fixes** \u2014") for x in fix_lines2)
-          and not any(x.startswith("**Also sets up** \u2014") for x in fix_lines2),
-          (fresh_lines, fix_lines, fix_lines2))
-    page = " ".join(run(env, "doc").stdout.split())
-    check("46 R11 the page names every step the setup can add, and what revisit forgets",
-          "a private vault adds two steps" in page
-          and "typing private names or choosing Released adds one" in page
-          and "the one exception" not in page
-          and "every remembered answer but the `guard:`, `mode:` and `plan:` lines is forgotten; "
-              "answers Soul reads from the project's files stay" in page
-          and "`/soul-init revisit plan` forgets it" in page
-          and "every answer is asked again" not in page, page[-900:])
+    # A finished project: every setting, its value now, the default where it is another. Until 4.1.0 only the
+    # unanswered ones were shown (the owner, 2026-12-15/16: "it never showed me all the options").
+    ps = set_up(tmp, "list-done")
+    v, r = view(envl, ps)
+    check("a finished project: every setting with what is so now, and nothing else to do",
+          {k: picked(x) for k, x in r.items()} == {
+              "record": "git", "upkeep": "on", "upkeep-step": "200000", "plan": "ask", "guard": "on",
+              "hand-hooks": "yes", "history-scan": "declined", "names": "listed", "stage": "prototype",
+              "line-endings": "yes"}
+          and r["history-scan"]["note"] == "Done 2026-10-23: nothing found." and r["line-endings"]["fixed"]
+          and "The default is Off." in r["hand-hooks"]["note"] and "The default is Not set." in r["stage"]["note"]
+          and not v["also"] and not v["look"], v)
+    check("no gitleaks: the check says what it still does, and the scan cannot be picked",
+          "until gitleaks is installed" in view(env, ps)[1]["guard"]["note"]
+          and "gitleaks" in view(env, repo(tmp, "no-leaks", {"README.md": "x\n"}))[1]["history-scan"]["fixed"])
 
-
-    # The settings table: a project already set up sees every setting, its value and its choices, on every
-    # run. Until 4.1.0 only the unanswered ones were shown (the owner, 2026-12-15/16: "it
-    # never showed me all the options").
-    keys = ["record", "stage", "names", "upkeep", "guard", "line-endings", "hand-hooks",
-            "history-scan"]
-
-    def table(env_, p, *extra):
-        """rows: key -> [key, the value now (star and warning sign taken off), other choices,
-        the value now as shown]. 4.3.0's look (Q88): icon | setting | now | other choices."""
-        st = json.loads(run(env_, "status", p, "--json", *extra).stdout)
-        rows = {}
-        for ln in (st["settings"] or "").splitlines():
-            if ln.startswith("| ") and not ln.startswith("| | Setting"):
-                cells = [x.strip() for x in ln.strip("| ").split(" | ")]
-                m = re.search(r"`([^`]+)`", cells[1]) or re.search(r"\*\*(\w+)\*\*", cells[1])
-                now = cells[2].replace(" \u2b50", "").replace("\u26a0\ufe0f ", "")
-                rows[m.group(1)] = [m.group(1), now, cells[3], cells[2]]
-        return st, rows
-    ps = set_up(tmp, "table-done")
-    st, rows = table(env, ps)
-    now = {k: v[1] for k, v in rows.items()}
-    check("settings table: nothing left to ask: every setting is in the table, with its value",
-          st["plan"] is None and st["rounds"] == [] and [k for k in rows if k != "GitHub"] == keys
-          and now["record"] == "In this repo's git" and now["stage"] == "Prototype"
-          and now["names"] == "Listed in .soul/private-names.txt" and now["upkeep"] == "On"
-          and now["guard"].startswith("On for private names; passwords are not checked")
-          and table(envl, ps)[1]["guard"][1] == "On" and now["line-endings"] == "Fixed"
-          and now["hand-hooks"] == "Set up" and now["GitHub"] == "Unknown"
-          and now["history-scan"] == "Scanned 2026-10-23: nothing found", st["settings"])
-    star = "\u2b50"
-    check("settings table: every row has its other choices, and a star on the default "
-          "wherever there is one", all(len(v) == 4 for v in rows.values())
-          # record has no default; a scan that has run offers only to run it again
-          and [k for k in keys if star not in rows[k][2] + rows[k][3]] == ["record", "history-scan"]
-          and rows["stage"][2] == "Not now \u2b50 \u00b7 Pre-release \u00b7 Released"
-          and rows["record"][2] == "In a private vault \u00b7 Only on this machine"
-          and rows["upkeep"][3] == "On \u2b50" and rows["upkeep"][2] == "Off"
-          and rows["history-scan"][2] == "Run it again" and rows["GitHub"][2] == "\u2014"
-          and "\u2b50 the default" in st["settings"], rows)
-    check("settings table: it says how to change one, and no plan is promised",
-          "`/soul-init revisit <setting>`" in st["settings"]
-          and "The plan below" not in st["settings"], st["settings"])
-    # The owner's case: every answer given but upkeep.
-    run(env, "revisit", ps, "upkeep")
-    st, rows = table(env, ps)
-    mod = [o for o in st["plan"]["screen"][-1]["options"] if o["value"] == "modify"][0]
-    check("settings table: one setting unanswered: the same full table, that one marked, the plan after it",
-          [k for k in rows if k != "GitHub"] == keys
-          and [k for k in rows if "needs an answer" in rows[k][1]] == ["upkeep"]
-          and [ln["key"] for ln in st["plan"]["lines"]] == ["upkeep"]
-          and "The plan below" in st["settings"], st["settings"])
-    check("settings table: Modify setup names only what it opens, and the way to the rest",
-          mod["description"] == "Opens what needs an answer (upkeep), then shows the plan "
-          "again. Any other setting: /soul-init revisit <setting>.", mod)
-    pr = json.loads(run(env, "status", ps, "--json", "--codex").stdout)
-    check("settings table: Codex: its one message carries the table, without Claude's guard row",
-          pr["plan"]["prompt"].startswith("| | Setting |") and "`guard`" not in pr["settings"],
-          pr["plan"]["prompt"])
-    check("settings table: no table for a setting asked by name, or on a new project",
-          table(env, ps, "--ask", "stage")[0]["settings"] is None
-          and table(env, pf)[0]["settings"] is None)
-    # 4.3.0 (Q87): the `settings` command and the prompt hook show it on any project.
-    r = run(env, "settings", pf)
-    check("settings command: a new project gets the table too, says it is not set up, and "
-          "promises no plan", r.returncode == 0 and r.stdout.startswith("Soul is not set up here yet")
-          and "The plan below" not in r.stdout
-          and "| | Setting | Now | Other choices |" in r.stdout and "`stage`" in r.stdout, r.stdout)
-    r = run(env, "settings", ps, "--plain", "--fast")
-    check("settings --plain --fast: plain lines, no table syntax, line endings left to /soul-init",
-          r.returncode == 0 and "|" not in r.stdout.split("To change one")[0]
-          and "\U0001F6A6 Stage (stage): Prototype" in r.stdout
-          and "Line endings (line-endings): Not read for this list" in r.stdout, r.stdout)
-    # Values other than the ones above, and text that would break a table.
-    sf = os.path.join(ps, ".soul", "settings.md")
-    write(sf, "upkeep: off 2026-11-12\nguard: off 2026-11-12\nplan: docs/a|b.md 2026-11-12\n"
-              "lead: off 2026-11-12\nhistory-scan: triaged abcdef123456 2026-11-12\n")
-    st, rows = table(env, ps)
-    check("settings table: off, a checked scan, and the settings the setup never asks",
-          rows["upkeep"][1] == "Off" and rows["guard"][1] == "Off"
-          and rows["history-scan"][1] == "Scanned 2026-11-12: hits checked, none real"
-          and rows["plan"][1] == "docs/a\\|b.md (not found)"
-          and rows["lead"][1] == "Kept in this repo", st["settings"])
-    write(sf, "history-scan: declined 2026-11-12\nhand-hooks: no 2026-11-12\n")
-    for h in ("pre-commit", "commit-msg", "pre-push"):
-        os.remove(os.path.join(ps, ".git", "hooks", h))
-    write(os.path.join(ps, "README.md"), b"x\r\n", "wb")
-    _, rows = table(env, ps)
-    _, rows_l = table(envl, ps)
-    check("settings table: declined, and a file that needs a repair",
-          rows["history-scan"][1] == "Not run (gitleaks is not installed)"
-          and rows_l["history-scan"][1] == "Not run" and rows["hand-hooks"][1] == "Not set up"
-          and rows["line-endings"][1].endswith("(needs a repair)"), rows)
-    r = run(env, "explain", set_up(tmp, "table-explain"))
-    check("settings table: explain with nothing left to ask explains every setting",
-          all("**{}**".format(n) in r.stdout for n in (
-              "Record", "Stage", "Private names", "Upkeep", "Secret guard", "Line endings", "Hand-commit hooks",
-              "History scan")), r.stdout[:300])
-
-    # The states where the saved answer and the project disagree: the table says what is
-    # there (review of 4.1.0, 2026-12-16: it showed "Set up" with no Soul hook installed).
-    def state(name, settings="", change=None, env_=env, *extra):
-        p = set_up(tmp, "table-" + name)
+    # The states where the saved answer and the project disagree: the list says what is there (review of
+    # 4.1.0, 2026-12-16: it showed "Set up" with no Soul hook installed).
+    def state(name, settings="", change=None):
+        p = set_up(tmp, "list-" + name)
         f = os.path.join(p, ".soul", "settings.md")
         write(f, settings or read(f))
         if change:
             change(p)
-        return (p,) + table(env_, p, *extra)
+        return (p,) + view(envl, p)
 
     def foreign(p):
         for h in ("pre-commit", "commit-msg", "pre-push"):
             write(os.path.join(p, ".git", "hooks", h), "#!/bin/sh\nother\n")
     up = "upkeep: on 2026-11-12\n"
-    _, _, r1 = state("hooks-foreign", up + "hand-hooks: yes 2026-11-01\n", foreign)
-    _, _, r2 = state("hooks-no", up + "hand-hooks: no 2026-11-01\n")
-    _, _, r3 = state("hooks-guard", up + "guard: off 2026-11-01\n")
-    _, _, r4 = state("hooks-one", up, lambda p: [foreign(p), install_hooks(p, ("pre-push",))])
-    check("settings table: hand hooks are what is installed, whatever was answered; the star "
-          "on the value now, never on a saved answer",
-          r1["hand-hooks"][1] == "Not set up here; your saved answer is Set them up"
-          and r1["hand-hooks"][3].startswith("Not set up here \u2b50; your saved answer")
-          and r2["hand-hooks"][1] == "Set up; your saved answer is Not set up"
-          and r3["hand-hooks"][1] == "Set up; off while `guard` is off"
-          and r4["hand-hooks"][1] == "Only pre-push set up", (r1, r2, r3, r4))
-    _, st, r1 = state("stage-gone", up + "stage: prototype 2026-11-01\n",
-                      lambda p: write(os.path.join(p, "CLAUDE.md"), "# Notes\n"))
-    _, _, r2 = state("names-gone", up + "names: listed 2026-11-01\n",
-                     lambda p: os.remove(os.path.join(p, ".soul", "private-names.txt")))
-    check("settings table: an answer the files no longer fit needs an answer; never 'not "
-          "answered yet'", r1["stage"][1] == "Not declared, so treated as released; your saved "
-          "answer is Prototype (needs an answer)"
-          and r2["names"][1] == "Listed, but the list is not on this computer (needs an answer)"
-          and "not answered" not in json.dumps(st), (r1, r2))
-    p, _, r1 = state("rec-git", up + "record: local 2026-11-01\n")
+    r1 = state("hooks-foreign", up + "hand-hooks: yes 2026-11-01\n", foreign)[2]["hand-hooks"]
+    r2 = state("hooks-no", up + "hand-hooks: no 2026-11-01\n")[2]["hand-hooks"]
+    r3 = state("hooks-guard", up + "guard: off 2026-11-01\n")[2]["hand-hooks"]
+    r4 = state("hooks-one", up, lambda p: [foreign(p), install_hooks(p, ("pre-push",))])[2]["hand-hooks"]
+    check("your own commits: what is installed, whatever was answered",
+          picked(r1) == "no" and "another tool holds every step" in r1["note"]
+          and picked(r2) == "yes" and "still there" in r2["note"] and "Off for now" in r3["note"]
+          and picked(r4) == "yes" and "Only pre-push" in r4["note"], (r1, r2, r3, r4))
+    r1 = state("scan", up + "history-scan: findings abcdef123456 2026-11-01\nplan: docs/a|b.md 2026-11-12\n"
+               "upkeep-step: 150000 2026-11-12\nlead: ../gone 2026-11-12\n")
+    r = r1[2]
+    check("possible secrets, a plan kept elsewhere, a step of the owner's own, a lead repo",
+          "possible secrets found" in r["history-scan"]["note"] and picked(r["plan"]) is None
+          and "docs/a|b.md (not found)" in r["plan"]["note"] and "150,000 tokens" in r["upkeep-step"]["note"]
+          and "lead repo ../gone (not found)" in " ".join(r1[1]["also"]), (r, r1[1]["also"]))
+    p, _, r = state("rec-nogit", up + "record: git 2026-11-01\n")
     shutil.rmtree(os.path.join(p, ".git"))
-    write(os.path.join(p, ".soul", "settings.md"), up + "record: git 2026-11-01\n")
-    _, r2 = table(env, p)
-    _, _, r3 = state("rec-vault", up + "record: vault 2026-11-01\n")
-    check("settings table: the record row is where the record is",
-          r1["record"][1] == "In this repo's git; your saved answer is Only on this machine "
-          "(needs a repair)"
-          and r2["record"][1] == "Only on this machine; your saved answer is In this repo's git"
-          and r3["record"][1].startswith("In this repo's git; your saved answer is In a private "
-                                         "vault"), (r1, r2, r3))
+    r = view(env, p)[1]
+    check("no git repo: the notes are on this computer, the saved answer said; git's settings cannot be set",
+          picked(r["record"]) == "local" and "Your saved answer is In git." in r["record"]["note"]
+          and all("not a git repo" in r[k]["fixed"] for k in ("hand-hooks", "history-scan", "line-endings")), r)
     left = up + "import: leave 2026-11-01\n"
-    _, _, r1 = state("rules-there", left)
-    p, st, r2 = state("rules-left", left,
-                      lambda p: os.remove(os.path.join(p, ".claude", "rules", "soul.md")))
-    cx = json.loads(run(env, "status", p, "--json", "--codex").stdout)["settings"]
-    write(os.path.join(p, ".claude", "rules", "soul.md"), "# My own notes on soul music\n")
-    r3 = table(env, p)[1]
-    check("settings table: rules left out only when nothing loads them; no such row for Codex",
-          r1["import"][1].startswith("Still loaded") and "`import`" not in cx
-          and r2["import"][1] == r3["import"][1] == "Left out of this project",
-          (r1, r2, r3, cx))
-    _, _, r1 = state("scan", up + "history-scan: findings abcdef123456 2026-11-01\n"
-                     "public: yes 2026-11-01\n")
-    _, _, r2 = state("private", up + "public: no 2026-11-01\n")
-    check("settings table: possible secrets found, public and private",
-          r1["history-scan"][1] == "Scanned 2026-11-01: possible secrets found"
-          and r1["GitHub"][1] == "Public (your earlier answer)"
-          and r2["GitHub"][1] == "Private (your earlier answer)", (r1, r2))
+    says = lambda v: dict(v["always"])["Soul's rules"]
+    there = says(state("rules-there", left)[1])
+    p, v, _ = state("rules-left", left, lambda p: os.remove(os.path.join(p, ".claude", "rules", "soul.md")))
+    check("rules left out: said so only when nothing loads them, and never for Codex",
+          there.startswith("still loaded") and says(v).startswith("left out")
+          and "AGENTS.md" in says(view(env, p, "--codex")[0]), (there, says(v)))
+
     # The vault holds the saved answers: none of them shows until the link is there.
     store = os.path.join(vroot, "projects", "tlink", "soul")
     write(os.path.join(store, "witness.md"), "# W\n")
     write(os.path.join(store, "settings.md"), "upkeep: off 2026-11-01\n")
-    write(os.path.join(store, "private-names.txt"), "Acme\n")
     pl = repo(tmp, "tlink", {"CLAUDE.md": "**Stage: prototype**\n", "README.md": "x\n"})
     rules_copy(pl)
-    unlinked, _ = table(envv, pl)
-    os.symlink(os.path.join(tmp, "old-vault", "projects", "tlink", "soul"),
-               os.path.join(pl, ".soul"))
-    broken, _ = table(envv, pl)
-    stopped, _ = table(env, pl)  # no vault on this machine: a stop
+    gone = os.path.join(tmp, "old-vault", "projects", "tlink", "soul")
+    unlinked, rounds = view(envv, pl)[0], status(envv, pl)[0]["rounds"]
+    os.symlink(gone, os.path.join(pl, ".soul"))
+    broken, st = view(envv, pl)[0], status(envv, pl)[0]
+    stopped = view(env, pl)[0]  # no vault on this machine: a stop
+    r = run(envv, "list", pl)
+    w = run(envv, "save", pl, "upkeep=on")
     os.remove(os.path.join(pl, ".soul"))
     os.symlink(store, os.path.join(pl, ".soul"))
-    _, rows = table(envv, pl)
-    acts = {i["key"]: i["action"] for i in broken["items"]}
-    check("settings table: none while the vault's record is unlinked, its link broken, or a stop",
-          unlinked["settings"] is None and unlinked["rounds"] == [["vault-link"]]
-          and broken["settings"] is None and stopped["settings"] is None
-          and rows["upkeep"][1] == "Off" and rows["names"][1].startswith("Listed in")
-          and rows["record"][1] == "In a private vault", (unlinked, broken, stopped, rows))
-    check("a broken link: the repair alone, no plan whose defaults could replace the answers "
-          "in the vault", acts["vault-link"] == "repair" and broken["plan"] is None
-          and broken["rounds"] == [], broken)
-    os.remove(os.path.join(pl, ".soul"))
-    os.symlink(os.path.join(tmp, "old-vault", "projects", "tlink", "soul"),
-               os.path.join(pl, ".soul"))
-    r = run(envv, "settings", pl)
-    check("settings command over a broken link: exit 1, why, and no saved answer shown",
-          r.returncode == 1 and r.stdout.startswith("Soul's settings cannot be read here yet")
-          and "Off" not in r.stdout, r.stdout)
+    check("the vault's record unlinked, its link broken, or a stop: no list, why, nothing saved over it",
+          rounds == [["vault-link"]] and st["rounds"] == []
+          and all(x["blocked"].startswith("Soul's settings cannot be read here yet") and not x["rows"]
+                  for x in (unlinked, broken, stopped))
+          and r.returncode == 1 and "Off" not in r.stdout and w.returncode == 2
+          and "upkeep: off" in read(os.path.join(store, "settings.md"))
+          and picked(view(envv, pl)[1]["upkeep"]) == "off" and picked(view(envv, pl)[1]["record"]) == "vault",
+          (unlinked, broken, stopped, r.stdout))
 
     # The prompt hook (4.3.0, Q87): /soul-init typed, or a plain question in a Soul project.
     def hook(env_, prompt, project):
@@ -2568,11 +2056,10 @@ def plan_checks(tmp, env, envl, envv, vroot, mod):
     _, o8 = hook(env, "<ide_opened_file>a.py</ide_opened_file> /soul-init", ph)
     ctx = (o1 or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     check("prompt hook: /soul-init (both spellings) and a plain question show the list; the "
-          "context says so; silent otherwise",
+          "context says so; silent otherwise, a /soul-init with an argument too",
           {rc1, rc2, rc3, rc4, rc5, rc6, rc7} == {0}
-          and o1 and o1["systemMessage"].startswith("Soul settings for prompt-hook")
-          and "|" not in o1["systemMessage"].split("To change one")[0]
-          and o2 and o3 and o4 is None and o5 is None and o6 and o7 is None and o8
+          and o1 and o1["systemMessage"].startswith("Soul settings \u00b7 prompt-hook")
+          and "|" not in o1["systemMessage"] and o2 is None and o3 and o4 is None and o5 is None and o6 and o7 is None and o8
           and quiet == [None] * 5
           and ctx.startswith("Soul's prompt hook has already shown the owner, for this prompt")
           and o1["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit",

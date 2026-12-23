@@ -49,7 +49,7 @@ changes only what differs. Plain words — the owner may never have heard of the
 
 **How to ask it.** The stage comes first — as the argument, or from the opening
 selection a bare `/soul-stage` shows (`/soul-init` offers the same choice with the same
-descriptions on its setup plan, from `tools/init-status.py`, and hands a chosen stage
+choices among its settings, from `tools/setup_list.py`, and hands a chosen stage
 here) — so
 the screen asks the two facts through the harness's question prompt (`AskUserQuestion`)
 whenever that tool is available — one call, two questions, the recommended option
@@ -245,7 +245,7 @@ is invisible to the model by design, so the always-on block has to carry them.
    outside: prototype `nothing — nothing is promised`, pre-release `not known yet —
    confirm before changing any public surface`; next stage when: `not known yet`;
    owner's additions: none — then steps 4 and 5 as usual. `/soul-init` shows its whole
-   setup as one plan and a fresh project should not get three more questions here
+   setup on one screen and a fresh project should not get three more questions here
    (the v3.6.0 live trial, 2026-10-26). *Released* always gets the screen: its list
    of what outsiders rely on has no default.
 2. **Ask the screen** (the prompt, or the prose fallback) for a new or changed stage:

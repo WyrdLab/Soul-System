@@ -17,19 +17,16 @@ verify hook trust and operation before relying on automatic completion reminders
 
 ## Day one
 
-Run `/soul-init` in your project. The first time, it shows the whole setup it would
-make as one plan, before it writes anything: each line says what the thing is and what
-Soul would do. One question waits for you — where Soul's log of the project's decisions
-and ideas lives (in the repo's git, in a private vault, or only on this machine) — and
-then you choose *Use default setup*, *Modify setup*, *Explain a line* or *Not now*. The
-defaults leave the stage unset (treated as released), list no private names, keep
-upkeep on and fix line endings; *Modify setup* changes any of them. Each choice is
-explained in [Setup choices](setup-choices.md). On go, it puts a copy of the rules at
+Run `/soul-init` in your project. It shows every Soul setting on one screen: what is picked now, the other
+choices, and what the picked one does. In Claude Code (2.1.337 or newer) that is a panel with buttons; in Codex, on
+the phone and in older versions it is a numbered list you answer in one short reply, such as `6a 9b`. Nothing is
+written before you save. The first time, one thing waits for you: where the notes live (in the repo's git, in a
+private vault, or only on this computer). Everything else has a default you can leave as it is. Each choice is
+explained in [Setup choices](setup-choices.md). On saving, it puts a copy of the rules at
 `.claude/rules/soul.md` (your `CLAUDE.md` is left alone), creates two empty record files, `.soul/ideas.md` and
 `.soul/witness.md`, and keeps your answers in `.soul/settings.md`.
-Running it again shows a table of every setting, with its value now, its choices and the
-default, and asks only what needs an answer. To change one, name it:
-`/soul-init revisit record` (or `stage`, `names`, …) asks that question again. If your project already keeps its record at its root, it stays there; both
+Run it again any time to see or change the settings. To be asked about just one, name it:
+`/soul-init revisit stage`. If your project already keeps its record at its root, it stays there; both
 layouts work.
 
 **The rules file.** Claude Code loads `.claude/rules/soul.md` by itself, in automated
@@ -164,8 +161,8 @@ cited it. A change you say no to is not proposed again unless new entries bear o
 it. A first Mind always waits for you. Many projects never need
 one; the first draft arriving is how you find out yours does.
 
-**Turning upkeep off.** `/soul-init`'s plan shows whether the handoff note and the
-Mind keep themselves up to date; the default is on, and *Modify setup* turns it off
+**Turning upkeep off.** `/soul-init` shows, as *Save by itself*, whether the handoff note and the
+Mind keep themselves up to date; the default is on, and *Off* turns it off
 (the answer is kept as `upkeep:` in `.soul/settings.md`; no answer yet means on). Off: nothing is saved or
 refreshed by itself, and `/soul-next` reminds you instead; a session still starts with where things stand and your promises. Change it with `/soul-init revisit upkeep`.
 

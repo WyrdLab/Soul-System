@@ -35,7 +35,7 @@ Soul also makes two things in `.ai/`, which it has git ignore and which you can 
 the last five handoff files.
 
 These are the main files. Setup also adds lines to `.gitignore`, and can add a `.gitattributes` file and fix line endings
-in one commit; its plan shows this first. If you list private names, they go in `.soul/private-names.txt`, which the
+in one commit; the list of settings says so before you save. If you list private names, they go in `.soul/private-names.txt`, which the
 project's git ignores and a private vault keeps. Soul's own event log, `.soul/events.jsonl`, is ignored too.
 
 Put your own rules in `CLAUDE.md`, not in Soul's rules file: Soul never overwrites a copy you changed, so an
@@ -145,7 +145,7 @@ loading it until you delete it. If you set up the hand-commit hooks, delete
 System secret check"; keep any lines of your own). Your record in `.soul/` is yours to keep.
 
 "Hand-commit hooks" are the optional git hooks that run the same secret check on commits you make yourself; see
-[Setup choices](setup-choices.md#hand-commit-hooks).
+[Setup choices](setup-choices.md#check-your-own-commits).
 
 ## Working on Soul itself
 
