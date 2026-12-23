@@ -74,6 +74,7 @@ class CodexEvents(unittest.TestCase):
         text = json.loads(self.event("SessionStart", source="compact")[1])["hookSpecificOutput"]["additionalContext"]
         self.assertIn("NOW: half built.", text)
         self.assertIn("1. keep the middle clear", text)
+        self.assertNotIn("the Stop check", text)  # Codex has none for the handoff (operations/codex.md)
 
     def test_a_session_in_a_subfolder_belongs_to_the_project(self):
         (self.project / ".git").mkdir(exist_ok=True)

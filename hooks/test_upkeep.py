@@ -162,8 +162,6 @@ class Upkeep(unittest.TestCase):
         data = {"session_id": "s1", "transcript_path": self.transcript,
                 "cwd": cwd or self.project, "hook_event_name": "Stop",
                 "stop_hook_active": active}
-        if "--compact" in args:
-            data.update(hook_event_name="SessionStart", source="compact")
         if "--start" in args:
             data.update(hook_event_name="SessionStart", source="startup")
         r = subprocess.run([sys.executable, _HOOK, *args],

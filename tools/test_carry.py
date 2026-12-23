@@ -386,6 +386,38 @@ class Brief(Case):
         self.assertLessEqual(len(text), 9500)
         self.assertIn("promise 18 ", text)
         self.assertIn("read the rest of .soul/handoff.md)", text)
+        self.assertIn("did not fit whole", text)
+        self.assertNotIn("is all here", text)
+
+    def test_after_a_summary_nothing_goes_missing_without_a_word(self):
+        """What the review of 2026-12-22 found: each of these said nothing, or something false."""
+        page = lambda: (self.start("compact") or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+        hand = os.path.join(self.d, ".soul", "handoff.md")
+        self.put(".soul/handoff.md", "# Handoff \u2014 2026-12-20\nNOW: x\nRUNNING: the long job\n")
+        self.assertIn("is all here", page())
+        self.assertNotIn("soul-debrief", page())
+        self.assertIn("soul-debrief", self.text())
+        self.put(".soul/handoff.md", "")
+        self.assertIn("cannot be read", page())
+        self.assertNotIn("no handoff file yet", page())
+        os.remove(hand)
+        self.assertIn("no handoff file yet", page())
+        run("promises.py", "add", self.d, stdin=TREE)
+        self.put(".soul/witness.md", "# W\n")
+        self.assertIn(TREE.strip(), page())  # the promises alone are reason enough
+        self.put(".soul/settings.md", "lead: ../no-such-repo\n")
+        self.assertIn(TREE.strip(), page())
+        self.assertIn("could not be gathered", page())
+        os.remove(os.path.join(self.d, ".soul", "settings.md"))
+        os.rename(os.path.join(self.d, ".soul", "promises.md"), os.path.join(self.d, "p.md"))
+        os.symlink("../p.md", os.path.join(self.d, ".soul", "promises.md"))
+        self.assertIn("promises could not be read", page())
+
+    def test_every_kind_of_start_is_wired(self):
+        with open(os.path.join(os.path.dirname(TOOLS), "hooks", "hooks.json"), encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]["SessionStart"]
+        wired = [s for g in hooks for s in g.get("matcher", "").split("|") if any("brief.py" in h["command"] for h in g["hooks"])]
+        self.assertEqual(sorted(wired), ["clear", "compact", "resume", "startup"])
 
     def test_missing_files_and_later_commits(self):
         git = lambda *a: subprocess.run(["git", "-C", self.d, "-c", "user.name=t", "-c", "user.email=t@example.invalid",

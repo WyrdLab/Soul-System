@@ -229,7 +229,8 @@ def _carry_note(cwd, source):
     except Exception:
         pass
     for rel, make in (("brief.py", lambda m: "" if source == "resume" else m.context(
-                          m.gather(home, cwd), "" if source == "compact" else None)),
+                          m.gather(home, cwd), "" if source == "compact" else None).replace(
+                          "when the Stop check or the owner asks", "unasked when much was done since it was written")),
                       ("promises.py", lambda m: m.beside_request(home).replace("this message", "a request"))):
         try:
             spec = importlib.util.spec_from_file_location("soul_" + rel[:-3], ROOT / "tools" / rel)
