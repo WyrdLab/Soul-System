@@ -43,7 +43,7 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(_HERE, "secret-guard.py")
 CODEX = os.path.join(_HERE, "codex.py")
-SKILL = os.path.join(_HERE, "..", "skills", "soul-init", "SKILL.md")
+SKILL = os.path.join(_HERE, "..", "skills", "soul-init", "details.md")
 GITLEAKS = shutil.which("gitleaks") or os.path.expanduser("~/.local/bin/gitleaks")
 
 FAKE_AWS = "AK" + "IA" + "QYLPMN5HHHFPZAM2"          # gitleaks rule: aws-access-token

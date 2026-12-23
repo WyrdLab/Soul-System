@@ -31,15 +31,15 @@ started in.
 
 This run was started with: `$ARGUMENTS`
 
-- nothing → *The list*
+- nothing, or `show` → *The list*
 - `go`, with or without `key=value` pairs → the owner has saved; those pairs are their answers → *Carry out*
 - `revisit …` → *One setting*
 
 ## The list
 
 1. The hook's note on this prompt says "Soul's prompt hook has already shown the owner, for this
-   prompt": the list is on their screen, so do not print it again. No such note (a run you started
-   yourself, the hook did not run): print `python3 <root>/tools/init-status.py list . --markdown` as it is, never
+   prompt": the list is on their screen, so do not print it again. The note says the owner has not seen it: print the list in it.
+   No note at all (a run you started yourself, the hook did not run): print `python3 <root>/tools/init-status.py list . --markdown` as it is, never
    inside a code block, no line dropped or reworded. Then end your turn; under `claude -p` that is the
    end. Never answer for them. (On 2026-12-17 a session given the list skipped it and went straight to a
    question; the owner had already said: "it never showed me all the options".)

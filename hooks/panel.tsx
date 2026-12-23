@@ -27,7 +27,10 @@ const recentEnough = (version: string): boolean => {
 
 export const register: Register = on => {
   on('command.run', { command: 'soul-system:soul-init' }, async ($, e, next) => {
-    if (e.args.trim() || e.origin.kind !== 'composer') return next(e)
+    if (e.args.trim()) return next(e)
+    // From the phone no panel is drawn, and whether a hook's message shows there is not known: the AI
+    // prints the list, and its reply surely arrives.
+    if (e.origin.kind !== 'composer') return next({ ...e, args: 'show' })
     if (!recentEnough((await $.session.version()).version)) return next(e)
     // On Windows `sh` is Git's and often not on PATH, and `python3` is often a placeholder that only
     // prints an advert; the first that answers with JSON is the one.

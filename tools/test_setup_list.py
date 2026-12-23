@@ -127,6 +127,7 @@ class Save(unittest.TestCase):
         self.env = dict(GIT, HOME=home, XDG_CONFIG_HOME=home, SOUL_INIT_NO_GH="1", CLAUDE_PLUGIN_DATA=home)
         self.env.pop("CLAUDE_PROJECT_DIR", None)
         self.env.pop("CODEX_HOME", None)
+        self.env.pop("CLAUDE_CODE_ENTRYPOINT", None)
 
     def project(self, name, set_up=False):
         p = os.path.join(self.tmp, name)
@@ -178,6 +179,7 @@ class Save(unittest.TestCase):
         p = self.project("set", set_up=True)
         r = self.run_tool("reply", p, "2b", "5b", "3c", "4b")
         self.assertIn("Saved. Save by itself: Off", r.stdout)
+        self.assertIn("commit it with your work", r.stdout)
         self.assertNotIn("Left for you", r.stdout)
         have = self.answers(p)
         self.assertEqual([have[k] for k in ("upkeep", "guard", "upkeep-step", "plan", "stage")],
@@ -214,7 +216,7 @@ class Save(unittest.TestCase):
         p = self.project("codex", set_up=True)
         text = self.run_tool("list", p, "--codex").stdout
         self.assertRegex(text, r"5 Check the AI's commits: Off in Codex until you add two lines")
-        self.assertIn("Soul's block in AGENTS.md", text)
+        self.assertIn("adds a short Soul block to AGENTS.md", text)
         self.assertIn("cannot be changed here", self.run_tool("reply", "--codex", p, "5a").stdout)
         self.put(self.env["HOME"], ".codex/config.toml", 'x = "/data/soul-guard-hooks-1"\n')
         self.assertIn("5 Check the AI's commits: \u2705 a On", self.run_tool("list", p, "--codex").stdout)
@@ -227,6 +229,12 @@ class Save(unittest.TestCase):
             out = json.loads(ask(typed))
             self.assertTrue(out["systemMessage"].startswith("Soul settings \u00b7 hook"))
             self.assertIn("init-status.py reply", out["hookSpecificOutput"]["additionalContext"])
+        self.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"  # claude -p shows no hook message
+        out = json.loads(ask("/soul-init"))
+        self.assertNotIn("systemMessage", out)
+        self.assertIn("print the list below", out["hookSpecificOutput"]["additionalContext"])
+        del self.env["CLAUDE_CODE_ENTRYPOINT"]
+        self.assertNotIn("systemMessage", json.loads(ask("/soul-init show")))
         for quiet in ("/soul-init go record=git", "/soul-init revisit stage", "paint the wall", "see /soul-init"):
             self.assertEqual(ask(quiet), "")
 

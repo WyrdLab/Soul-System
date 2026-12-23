@@ -166,4 +166,4 @@ there.
 - macOS was not tested. There the link is a plain symlink, and the allowed-folder
   and import-approval steps are assumed to carry over — that is unverified.
 
-Cited from: `tools/vault.py`, `skills/soul-init/SKILL.md` (`vault-link` and the vault move).
+Cited from: `tools/vault.py`, `skills/soul-init/details.md` (`vault-link` and the vault move).

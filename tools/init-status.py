@@ -1680,7 +1680,7 @@ def build_view(c, found, blocked):
     fixes = [words for k, words, _ in REPAIRS if k in ("settings", "import", "mind", "existing-store")
              and found.get(k) and found[k]["action"] == "repair"]
     if codex and _codex_block(c["project"]):
-        fixes.append("Soul's block in AGENTS.md, which tells Codex where the rules are")
+        view["also"].append("Saving also adds a short Soul block to AGENTS.md, which tells Codex where the rules are.")
     if fixes:
         view["also"].append("{} {}.".format("Saving also sets up" if c["fresh"] else "Saving also repairs",
                                             ", ".join(fixes)))
@@ -1773,6 +1773,9 @@ def save_picks(project, picks, *, codex=False):
             record(project, k, v)
     said = ["{}: {}".format(rows[k]["name"], next(x["label"] for x in rows[k]["choices"] if x["value"] == v))
             for k, v in write if k in picks]
+    if said and _where({"project": project, "sidecar": False, "git": True, "stores": [
+            os.path.join(".soul", "settings.md")]}) == "git":
+        said.append(".soul/settings.md changed: commit it with your work")
     return {"said": said, "go": " ".join(["go"] + ["{}={}".format(k, v) for k, v in go])
             if go or view["repairs"] else None}
 
@@ -1832,7 +1835,8 @@ def prompt_hook(data, *, codex=False):
     if not os.path.isdir(project):
         return None
     typed = INIT_RE.search(prompt)
-    if typed and typed.group("args"):  # `go ...` carries a save out, `revisit ...` asks one thing
+    args = (typed.group("args") or "").strip() if typed else ""
+    if args not in ("", "show"):  # `go ...` carries a save out, `revisit ...` asks one thing
         return None
     if not typed:
         if (prompt.lstrip().startswith(("/", "$")) or len(prompt) > 600 or "settings.md" in prompt
@@ -1853,6 +1857,14 @@ def prompt_hook(data, *, codex=False):
                    "what it prints.\n\n{}".format(
                        shlex.quote(os.path.join(ROOT, "tools", "py.sh")), "--codex " if codex else "",
                        shlex.quote(project), text))
+    if args == "show" or not codex and os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
+        # The phone, and `claude -p`, which prints the reply alone: the list the hook "showed" was
+        # nowhere to be seen (2026-12-23). There the AI's reply is what surely arrives.
+        return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
+                context.replace(SHOWN + "this project's settings as the list below: do not print it again.",
+                                "The owner has not seen this project's Soul settings yet: print the list below as it "
+                                "is, not in a code block, as your whole reply.").replace(
+                                    text, listing.render(view, md=True))}}
     return {"systemMessage": text,
             "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                    "additionalContext": context}}
