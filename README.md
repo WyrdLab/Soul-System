@@ -33,7 +33,8 @@ That third session never saw what you said on day one. With Soul's notes, the tr
 time we tried it. Without them, it usually didn't. ([How we tested](docs/park-example.md))
 
 Watch it: [the 30-second intro](https://www.youtube.com/watch?v=I25uk-HMZoM) or [the park story as a short
-film](https://www.youtube.com/watch?v=Uf7fAXBFd2Q) (2 minutes).
+film](https://www.youtube.com/watch?v=Uf7fAXBFd2Q) (2 minutes). Or download [the
+slides](https://github.com/WyrdLab/Soul-System/releases/download/v4.5.0/soul-system-deck.pptx) (PowerPoint).
 
 ## Quick start
 
