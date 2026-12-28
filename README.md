@@ -32,6 +32,9 @@ there. On day two, in a new session, you add a picnic table. On day three you sa
 That third session never saw what you said on day one. With Soul's notes, the tree ended up in the middle almost every
 time we tried it. Without them, it usually didn't. ([How we tested](docs/park-example.md))
 
+Watch it: [the 30-second intro](https://www.youtube.com/watch?v=I25uk-HMZoM) or [the park story as a short
+film](https://www.youtube.com/watch?v=Uf7fAXBFd2Q) (2 minutes).
+
 ## Quick start
 
 You need Claude Code and [Python](https://www.python.org/downloads/) 3.8 or newer, on Linux or Windows
